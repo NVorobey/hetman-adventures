@@ -1,22 +1,23 @@
 // Типи військ. Назви — власні, робочі.
-// upkeep — утримання одного солдата за тиждень (у грошинках). Значення попередні, для балансу.
+// price — ціна найму одного солдата (грошинки). Утримання за тиждень = OPTIONS.upkeepPercent % від ціни.
+// Значення попередні, для балансу.
 // Характеристики для бою й ціни найму додамо разом з армією та боєм.
 // Скільки солдатів уміщує пірамідка — див. DWELLING_MAX_BY_TIER (від 10000 найслабших до 100 найсильніших).
 export const TROOPS = [
-  { id: 'peasants',   name: 'Селяни',        tier: 1, upkeep: 1 },
-  { id: 'militia',    name: 'Ополченці',     tier: 1, upkeep: 1 },
-  { id: 'archers',    name: 'Лучники',       tier: 2, upkeep: 3 },
-  { id: 'cossacks',   name: 'Козаки',        tier: 2, upkeep: 3 },
-  { id: 'dwarves',    name: 'Гноми',         tier: 2, upkeep: 3 },
-  { id: 'elves',      name: 'Ельфи',         tier: 3, upkeep: 6 },
-  { id: 'mavkas',     name: 'Мавки',         tier: 3, upkeep: 6 },
-  { id: 'wolfmen',    name: 'Вовкулаки',     tier: 3, upkeep: 6 },
-  { id: 'knights',    name: 'Лицарі',        tier: 4, upkeep: 15 },
-  { id: 'centaurs',   name: 'Кентаври',      tier: 4, upkeep: 15 },
-  { id: 'trolls',     name: 'Тролі',         tier: 4, upkeep: 15 },
-  { id: 'giants',     name: 'Велетні',       tier: 5, upkeep: 40 },
-  { id: 'cyclopes',   name: 'Циклопи',       tier: 5, upkeep: 40 },
-  { id: 'dragons',    name: 'Змії-горинищі', tier: 6, upkeep: 100 },
+  { id: 'peasants',   name: 'Селяни',        tier: 1, price: 20 },
+  { id: 'militia',    name: 'Ополченці',     tier: 1, price: 30 },
+  { id: 'archers',    name: 'Лучники',       tier: 2, price: 70 },
+  { id: 'cossacks',   name: 'Козаки',        tier: 2, price: 90 },
+  { id: 'dwarves',    name: 'Гноми',         tier: 2, price: 80 },
+  { id: 'elves',      name: 'Ельфи',         tier: 3, price: 200 },
+  { id: 'mavkas',     name: 'Мавки',         tier: 3, price: 250 },
+  { id: 'wolfmen',    name: 'Вовкулаки',     tier: 3, price: 300 },
+  { id: 'knights',    name: 'Лицарі',        tier: 4, price: 700 },
+  { id: 'centaurs',   name: 'Кентаври',      tier: 4, price: 800 },
+  { id: 'trolls',     name: 'Тролі',         tier: 4, price: 1000 },
+  { id: 'giants',     name: 'Велетні',       tier: 5, price: 2500 },
+  { id: 'cyclopes',   name: 'Циклопи',       tier: 5, price: 3000 },
+  { id: 'dragons',    name: 'Змії-горинищі', tier: 6, price: 6000 },
 ];
 
 export const TROOP_BY_ID = Object.fromEntries(TROOPS.map((t) => [t.id, t]));

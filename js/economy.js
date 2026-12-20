@@ -6,14 +6,19 @@ export function createEconomy() {
   return { gold: OPTIONS.startGold, salary: OPTIONS.baseSalary };
 }
 
-// Армія: [{ troop: id, count }]. Утримання по кожному загону.
+// Армія: [{ troop: id, count }]. Утримання загону = upkeepPercent % від вартості найму всіх його солдатів
+// (округлення вгору, щоб невеликий загін не був безкоштовним).
 export function upkeepLines(army) {
   return army
     .filter((u) => u.count > 0)
     .map((u) => {
       const t = TROOP_BY_ID[u.troop];
-      const per = t?.upkeep ?? 0;
-      return { troop: u.troop, name: t?.name ?? u.troop, count: u.count, per, total: per * u.count };
+      const price = t?.price ?? 0;
+      const value = price * u.count;
+      return {
+        troop: u.troop, name: t?.name ?? u.troop, count: u.count, price, value,
+        total: Math.ceil(value * OPTIONS.upkeepPercent / 100),
+      };
     });
 }
 
