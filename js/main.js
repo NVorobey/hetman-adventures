@@ -269,7 +269,9 @@ function spendTime(hours) {
     });
   }
   tickChests(state.map, state.hero, state.clock.hoursLeft);
-  ambush = moveChasers(state.map, state.hero) ?? ambush;
+  const chase = moveChasers(state.map, state.hero);
+  ambush = chase.attacker ?? ambush;
+  if (chase.gaveUp.length) ui.toast('Переслідувач відстав і відмовився від погоні');
   updateClock();
 }
 
