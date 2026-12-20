@@ -61,6 +61,29 @@ export function createRenderer(canvas) {
           ctx.fillRect(px + s * 0.25, py + s * (0.4 + r * 0.4), 2, 4);
         }
         break;
+      case 'desert':
+        // Дюни — дві хвилясті лінії.
+        ctx.strokeStyle = shade(t.color, -30);
+        ctx.lineWidth = 2;
+        for (const fy of [0.35 + r * 0.1, 0.7 - r * 0.1]) {
+          ctx.beginPath();
+          ctx.moveTo(px + s * 0.12, py + s * fy);
+          ctx.quadraticCurveTo(px + s * 0.35, py + s * (fy - 0.12), px + s * 0.55, py + s * fy);
+          ctx.quadraticCurveTo(px + s * 0.72, py + s * (fy + 0.1), px + s * 0.88, py + s * fy);
+          ctx.stroke();
+        }
+        break;
+      case 'bridge':
+        // Міст: вода під ним і дерев'яний настил з поручнями.
+        ctx.fillStyle = TERRAIN.water.color;
+        ctx.fillRect(px, py, s, s);
+        ctx.fillStyle = '#9a6a3c';
+        ctx.fillRect(px, py + s * 0.25, s, s * 0.5);
+        ctx.fillStyle = '#6e4a28';
+        for (let i = 0; i < 6; i++) ctx.fillRect(px + i * s / 6, py + s * 0.25, 1.5, s * 0.5);
+        ctx.fillRect(px, py + s * 0.22, s, s * 0.06);
+        ctx.fillRect(px, py + s * 0.72, s, s * 0.06);
+        break;
       case 'sand':
         ctx.fillStyle = shade(t.color, -25);
         ctx.fillRect(px + s * 0.3, py + s * r * 0.8, 2, 2);
