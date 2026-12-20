@@ -6,7 +6,7 @@
 import { TERRAIN, TERRAIN_BY_CHAR } from './terrain.js';
 import { OPTIONS } from './config.js';
 
-export const SAVE_VERSION = 4; // 2: пірамідки; 3: гроші й армія; 4: скрині (map.chests, map.nextChestAt)
+export const SAVE_VERSION = 5; // 2: пірамідки; 3: гроші й армія; 4: скрині; 5: авторитет героя
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -32,7 +32,7 @@ export function serialize(state) {
       nextChestAt: map.nextChestAt,
       start: { ...map.start },
     },
-    hero: { x: hero.x, y: hero.y },
+    hero: { x: hero.x, y: hero.y, authority: hero.authority },
     clock: { hoursLeft: clock.hoursLeft },
     economy: { gold: state.economy.gold, salary: state.economy.salary },
     army: state.army.map((u) => ({ troop: u.troop, count: u.count })),
@@ -63,7 +63,7 @@ export function deserialize(data) {
   };
   return {
     map,
-    hero: { x: data.hero.x, y: data.hero.y },
+    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority },
     clock: { hoursLeft: data.clock.hoursLeft },
     economy: { gold: data.economy.gold, salary: data.economy.salary },
     army: data.army.map((u) => ({ troop: u.troop, count: u.count })),
@@ -84,6 +84,7 @@ function migrate(data) {
     data.map.nextChestAt = null;
     data.version = 4;
   }
+  if (data.version === 4) { data.hero.authority = OPTIONS.startAuthority; data.version = 5; } // до авторитету
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }
@@ -146,5 +147,6 @@ export function describeSave(data, weeksLeftFn) {
   const when = isNaN(d) ? '' : d.toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' });
   const weeks = data.clock ? `, тижнів: ${weeksLeftFn(data.clock)}` : '';
   const gold = data.economy ? `, гроші: ${data.economy.gold}` : '';
+  // (авторитет у підписі не показуємо, щоб рядок був коротким)
   return `${when}${weeks}${gold}`;
 }

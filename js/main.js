@@ -67,15 +67,18 @@ function enterCity(city) {
 }
 
 function takeChest(chest) {
-  const r = openChest(state.map, chest, state.economy);
+  const r = openChest(state.map, chest, state.economy, state.hero);
   updateClock();
   autosaveSoon();
   input.setEnabled(false);
+  const texts = {
+    gold: `Усередині ${formatMoney(r.amount)} грошинок.\nГроші: ${formatMoney(r.total)}`,
+    salary: `Усередині королівська грамота: зарплату підвищено на ${formatMoney(r.amount)}.\nТепер щотижня: ${formatMoney(r.total)}`,
+    authority: `Усередині знак пошани: ваш авторитет зріс на ${r.amount}.\nАвторитет: ${formatMoney(r.total)}`,
+  };
   ui.open({
     heading: 'Скриня зі скарбом',
-    text: r.kind === 'gold'
-      ? `Усередині ${formatMoney(r.amount)} грошинок.\nГроші: ${formatMoney(r.gold)}`
-      : `Усередині королівська грамота: зарплату підвищено на ${formatMoney(r.amount)}.\nТепер щотижня: ${formatMoney(r.salary)}`,
+    text: texts[r.kind],
     closeLabel: 'Забрати',
   }, () => input.setEnabled(true));
 }
@@ -161,7 +164,10 @@ function updateClock() {
   const gold = document.createElement('div');
   gold.className = 'clock-gold';
   gold.textContent = `Гроші: ${formatMoney(state.economy.gold)}`;
-  clockEl.append(big, small, gold);
+  const auth = document.createElement('div');
+  auth.className = 'clock-gold';
+  auth.textContent = `Авторитет: ${formatMoney(state.hero.authority)}`;
+  clockEl.append(big, small, gold, auth);
 }
 
 function gameOverByTime() {
@@ -207,7 +213,7 @@ function loadData(data) {
   // Збереження до появи скринь — розставляємо стартові.
   if (parts.map.nextChestAt === null) initChests(parts.map, parts.hero, parts.clock.hoursLeft);
   state.map = parts.map;
-  state.hero = createHero(parts.hero.x, parts.hero.y);
+  state.hero = createHero(parts.hero.x, parts.hero.y, parts.hero.authority);
   state.clock = parts.clock;
   state.economy = parts.economy;
   state.army = parts.army;

@@ -58,15 +58,29 @@ export function tickChests(map, hero, hoursLeft, random = Math.random) {
   return n;
 }
 
+// Вибір за вагами: { gold: 60, salary: 20, … } → 'gold' | 'salary' | …
+function pickWeighted(weights, random) {
+  const entries = Object.entries(weights).filter(([, w]) => w > 0);
+  let r = random() * entries.reduce((a, [, w]) => a + w, 0);
+  for (const [k, w] of entries) { if ((r -= w) < 0) return k; }
+  return entries[entries.length - 1][0];
+}
+
 // Відкриває скриню: прибирає з карти, нараховує вміст. Повертає опис знахідки.
-export function openChest(map, chest, economy, random = Math.random) {
+export function openChest(map, chest, economy, hero, random = Math.random) {
   map.chests = map.chests.filter((c) => c !== chest);
-  if (random() < OPTIONS.chestSalaryChance) {
+  const kind = pickWeighted(OPTIONS.chestWeights, random);
+  if (kind === 'salary') {
     const add = roundTo(rnd(OPTIONS.chestSalary[0], OPTIONS.chestSalary[1], random), 10);
     economy.salary += add;
-    return { kind: 'salary', amount: add, salary: economy.salary };
+    return { kind, amount: add, total: economy.salary };
+  }
+  if (kind === 'authority') {
+    const add = rnd(OPTIONS.chestAuthority[0], OPTIONS.chestAuthority[1], random);
+    hero.authority += add;
+    return { kind, amount: add, total: hero.authority };
   }
   const gold = roundTo(rnd(OPTIONS.chestGold[0], OPTIONS.chestGold[1], random), 50);
   economy.gold += gold;
-  return { kind: 'gold', amount: gold, gold: economy.gold };
+  return { kind: 'gold', amount: gold, total: economy.gold };
 }

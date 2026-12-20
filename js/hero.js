@@ -1,11 +1,13 @@
 // Герой: позиція на карті та рух у 8 напрямках.
-import { CONFIG } from './config.js';
+import { CONFIG, OPTIONS } from './config.js';
 import { inBounds, isPassable, terrainAt, cityAt } from './map.js';
 import { stepHours } from './terrain.js';
 
-export function createHero(x = 0, y = 0) {
+// authority — авторитет героя (зростає за перемоги в боях і зі скринь).
+export function createHero(x = 0, y = 0, authority = OPTIONS.startAuthority) {
   return {
     x, y,
+    authority,
     // Анімація кроку: звідки йдемо і скільки пройдено (0..1). Не зберігається.
     anim: null,
   };
@@ -43,4 +45,10 @@ export function heroDrawPos(hero) {
     x: hero.anim.fromX + (hero.x - hero.anim.fromX) * k,
     y: hero.anim.fromY + (hero.y - hero.anim.fromY) * k,
   };
+}
+
+// Зміна авторитету (не нижче нуля). Повертає нове значення.
+export function addAuthority(hero, delta) {
+  hero.authority = Math.max(0, hero.authority + delta);
+  return hero.authority;
 }
