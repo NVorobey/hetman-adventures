@@ -32,7 +32,7 @@ export const OPTIONS = {
   // Бій
   battleAuthorityCoef: 0.1,    // зміна авторитету = коеф × М × співвідношення (див. docs/battle.md)
   battleAuthorityMaxMult: 3,   // співвідношення обмежене цим множником
-  battleGoldPercent: 10,       // нагорода за перемогу — % вартості ворожого війська
+  battleGoldPercent: 30,       // нагорода за перемогу — % вартості ворожого війська
   retreatLossShare: 0.5,       // частка військ, що гине при відступі (і на полі, і в запасі)
   // Вороги на карті
   startEnemies: 10,
