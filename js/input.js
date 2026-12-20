@@ -22,7 +22,7 @@ export function dirFromVector(vx, vy) {
 }
 
 // opts.getHeroScreenCenter() → {x, y} у CSS-пікселях canvas.
-// opts.tileSize — щоб не реагувати на дотик до самого героя.
+// opts.getTileSize() — щоб не реагувати на дотик до самого героя.
 export function createInput(canvas, dpad, opts) {
   const heldKeys = new Set();
   let pointerDir = null;   // напрямок від дотику/миші по карті
@@ -67,7 +67,8 @@ export function createInput(canvas, dpad, opts) {
     const r = canvas.getBoundingClientRect();
     const c = opts.getHeroScreenCenter();
     const vx = e.clientX - r.left - c.x, vy = e.clientY - r.top - c.y;
-    if (Math.abs(vx) < opts.tileSize / 2 && Math.abs(vy) < opts.tileSize / 2) return null;
+    const half = opts.getTileSize() / 2;
+    if (Math.abs(vx) < half && Math.abs(vy) < half) return null;
     return dirFromVector(vx, vy);
   }
   canvas.addEventListener('pointerdown', (e) => {

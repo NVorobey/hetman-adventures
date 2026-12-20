@@ -26,14 +26,12 @@ window.game = state;
 const renderer = createRenderer(canvas);
 const ui = createUI();
 const input = createInput(canvas, document.getElementById('dpad'), {
-  tileSize: CONFIG.tileSize,
-  getHeroScreenCenter() {
-    const p = heroDrawPos(state.hero);
-    return {
-      x: (p.x + 0.5) * CONFIG.tileSize - state.camera.x,
-      y: (p.y + 0.5) * CONFIG.tileSize - state.camera.y,
-    };
-  },
+  getTileSize: () => renderer.view.tile,
+  // Герой завжди в центрі вікна огляду.
+  getHeroScreenCenter: () => ({
+    x: renderer.view.ox + renderer.view.size / 2,
+    y: renderer.view.oy + renderer.view.size / 2,
+  }),
 });
 input.onConfirm(() => { if (ui.isOpen()) ui.close(); });
 
@@ -59,7 +57,7 @@ function update(dt) {
       if (!r.moved && r.blocked) ui.toast(`Тут не пройти: ${r.blocked.name.toLowerCase()}`);
     }
   }
-  updateCamera(state.camera, renderer.view, state.map, heroDrawPos(hero), CONFIG.tileSize, dt);
+  updateCamera(state.camera, heroDrawPos(hero));
 }
 
 function updateHud() {

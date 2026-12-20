@@ -19,7 +19,8 @@ function shade(hex, amount) {
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
-  const view = { width: 0, height: 0, dpr: 1 };
+  // tile — розмір клітинки на екрані; ox, oy, size — квадратне вікно огляду.
+  const view = { width: 0, height: 0, dpr: 1, tile: 48, ox: 0, oy: 0, size: 0 };
 
   function resize() {
     view.dpr = Math.max(1, window.devicePixelRatio || 1);
@@ -29,6 +30,21 @@ export function createRenderer(canvas) {
     canvas.height = Math.round(view.height * view.dpr);
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
+    // Вікно огляду: рівно viewTiles × viewTiles клітинок, вписане в екран.
+    view.tile = Math.floor(Math.min(view.width, view.height) / CONFIG.viewTiles);
+    view.size = view.tile * CONFIG.viewTiles;
+    view.ox = Math.floor((view.width - view.size) / 2);
+    view.oy = Math.floor((view.height - view.size) / 2);
+  }
+
+  // Малює щось, намальоване в базовому розмірі artSize, у клітинці розміру view.tile.
+  function scaled(px, py, fn) {
+    const k = view.tile / CONFIG.artSize;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(k, k);
+    fn(CONFIG.artSize);
+    ctx.restore();
   }
 
   function drawTile(terrainId, x, y, px, py, s, time) {
@@ -120,7 +136,6 @@ export function createRenderer(canvas) {
 
   function drawHero(px, py, s, time) {
     const bob = Math.sin(time * 3) * s * 0.03;
-    px = Math.round(px); py = Math.round(py);
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
     ctx.ellipse(px + s / 2, py + s * 0.85, s * 0.25, s * 0.08, 0, 0, Math.PI * 2);
@@ -144,42 +159,70 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
+  const labelHeight = () => Math.max(16, Math.round(view.tile * 0.2));
   function drawLabel(text, cx, y) {
-    ctx.font = '600 12px system-ui, sans-serif';
-    const w = ctx.measureText(text).width + 8;
+    const h = labelHeight();
+    ctx.font = `600 ${Math.round(h * 0.72)}px system-ui, sans-serif`;
+    const w = ctx.measureText(text).width + h * 0.6;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(cx - w / 2, y, w, 16);
+    ctx.fillRect(cx - w / 2, y, w, h);
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, cx, y + 8);
+    ctx.fillText(text, cx, y + h / 2 + 1);
   }
 
   function render(state, time) {
     const { map, hero, camera } = state;
-    const s = CONFIG.tileSize;
+    const t = view.tile;
     ctx.fillStyle = CONFIG.background;
     ctx.fillRect(0, 0, view.width, view.height);
 
-    // Цілі пікселі, щоб між плитками не було щілин.
-    const camX = Math.round(camera.x), camY = Math.round(camera.y);
-    const x0 = Math.max(0, Math.floor(camX / s)), y0 = Math.max(0, Math.floor(camY / s));
-    const x1 = Math.min(map.width - 1, Math.floor((camX + view.width) / s));
-    const y1 = Math.min(map.height - 1, Math.floor((camY + view.height) / s));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(view.ox, view.oy, view.size, view.size);
+    ctx.clip();
+
+    // Екранна позиція клітинки (цілі пікселі, щоб між плитками не було щілин).
+    const sx = (x) => Math.round(view.ox + (x - camera.x) * t);
+    const sy = (y) => Math.round(view.oy + (y - camera.y) * t);
+    const x0 = Math.floor(camera.x), y0 = Math.floor(camera.y);
+    const x1 = Math.ceil(camera.x + CONFIG.viewTiles), y1 = Math.ceil(camera.y + CONFIG.viewTiles);
 
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
-        drawTile(map.tiles[y * map.width + x], x, y, x * s - camX, y * s - camY, s, time);
+        // За межами карти — море.
+        const inside = x >= 0 && y >= 0 && x < map.width && y < map.height;
+        const id = inside ? map.tiles[y * map.width + x] : 'water';
+        const px = sx(x), py = sy(y);
+        // Сусідні клітинки стикуються без щілин навіть при дробовому масштабі.
+        const w = sx(x + 1) - px, h = sy(y + 1) - py;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(px, py, w, h); ctx.clip();
+        scaled(px, py, (s) => drawTile(id, x, y, 0, 0, s, time));
+        ctx.restore();
       }
     }
     for (const c of map.cities) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
-      if (c.coast) drawPier(c.x * s - camX, c.y * s - camY, s, c.coast);
-      drawCity(c.x * s - camX, c.y * s - camY, s);
-      drawLabel(c.name, (c.x + 0.5) * s - camX, (c.y + 1) * s - camY + 2);
+      scaled(sx(c.x), sy(c.y), (s) => {
+        if (c.coast) drawPier(0, 0, s, c.coast);
+        drawCity(0, 0, s);
+      });
     }
     const hp = heroDrawPos(hero);
-    drawHero(hp.x * s - camX, hp.y * s - camY, s, time);
+    scaled(sx(hp.x), sy(hp.y), (s) => drawHero(0, 0, s, time));
+    // Підписи поверх усього, щоб герой їх не закривав.
+    for (const c of map.cities) {
+      if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
+      drawLabel(c.name, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
+    }
+    ctx.restore();
+
+    // Рамка вікна огляду.
+    ctx.strokeStyle = '#c9a84a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(view.ox - 1, view.oy - 1, view.size + 2, view.size + 2);
   }
 
   resize();
