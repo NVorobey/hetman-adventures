@@ -31,6 +31,18 @@
       <button data-dx="1"  data-dy="1"  aria-label="Вниз-праворуч">↘</button>
     </div>
 
+    <!-- Екран бою (поверх карти) -->
+    <div id="battle" class="battle" hidden>
+      <div id="battle-info" class="battle-info"></div>
+      <canvas id="battle-canvas"></canvas>
+      <div id="battle-log" class="battle-log"></div>
+      <div class="battle-actions">
+        <button class="btn" data-act="wait">Чекати</button>
+        <button class="btn" data-act="defend">Захист</button>
+        <button class="btn" data-act="retreat">Відступити</button>
+      </div>
+    </div>
+
     <div id="toast" class="toast" role="status"></div>
 
     <div id="modal" class="modal" hidden>

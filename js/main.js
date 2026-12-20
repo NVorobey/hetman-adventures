@@ -10,7 +10,12 @@ import { createInput } from './input.js';
 import { createUI } from './ui.js';
 import { dwellingAt, discoverDwellings, troopName, weeklyRefill } from './dwellings.js';
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
-import { chestAt, initChests, tickChests, openChest } from './chests.js';
+import { chestAt, initChests, tickChests, openChest, freeTiles } from './chests.js';
+import { enemyAt, placeEnemies, describeArmy } from './enemies.js';
+import { createBattle, survivors } from './battle/engine.js';
+import { createBattleView } from './battle/view.js';
+import { applyOutcome } from './battle/outcome.js';
+import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle } from './army.js';
 import { buildHireView, buildArmyView } from './screens.js';
 import {
@@ -30,6 +35,7 @@ window.game = state;
 
 const renderer = createRenderer(canvas);
 const ui = createUI();
+const battleView = createBattleView();
 const input = createInput(canvas, document.getElementById('dpad'), {
   getTileSize: () => renderer.view.tile,
   // Герой завжди в центрі вікна огляду.
@@ -39,6 +45,7 @@ const input = createInput(canvas, document.getElementById('dpad'), {
   }),
 });
 input.onConfirm((code) => {
+  if (battleView.isActive()) return; // під час бою — лише кнопки бою
   if (ui.isOpen()) ui.close();
   else if (overviewOpen && code === 'Escape') toggleOverview(false);
   else if (code === 'Escape') openMenu();
@@ -55,7 +62,7 @@ function toggleOverview(open = !overviewOpen) {
   hud.hidden = open;
 }
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement) return;
+  if (e.target instanceof HTMLInputElement || battleView.isActive()) return;
   if (e.code === 'KeyM' && !e.repeat) { e.preventDefault(); toggleOverview(); }
   if (e.code === 'KeyI' && !e.repeat) { e.preventDefault(); openArmy(); }
 });
@@ -146,15 +153,84 @@ function update(dt) {
     };
     showWeekReports(arrive);
   }
-  if (!isMoving(hero) && !ui.isOpen() && !overviewOpen && !isTimeOver(state.clock)) {
+  if (!isMoving(hero) && !ui.isOpen() && !overviewOpen && !battleView.isActive() && !isTimeOver(state.clock)) {
     const dir = input.takeDirection(CONFIG.comboDelay * 1000);
-    if (dir) {
+    const foe = dir && enemyAt(state.map, hero.x + dir.dx, hero.y + dir.dy);
+    if (foe) meetEnemy(foe);
+    else if (dir) {
       const r = tryMove(hero, state.map, dir.dx, dir.dy);
       if (r.moved) spendTime(r.hours);
       else if (r.blocked) ui.toast(`Тут не пройти: ${r.blocked.name.toLowerCase()}`);
     }
   }
   updateCamera(state.camera, heroDrawPos(hero));
+}
+
+// --- Вороги й бій ---
+const MOCKS = [
+  'Вороги регочуть: «Герой без війська? Іди найми хоч селян!»',
+  'Вороги свистять услід: «Самотній лицар — легка здобич для ворон!»',
+  'Вороги глузують: «Повертайся, коли матимеш армію!»',
+];
+const squadList = (list) => list.map((u) => `${TROOP_BY_ID[u.troop].name} × ${formatMoney(u.count)}`).join(', ');
+
+let lastMock = -1e9;
+function meetEnemy(enemy) {
+  const mine = state.army.filter((u) => u.inBattle && u.count > 0);
+  if (!mine.length) { // без армії вороги лише глузують (правило KB2)
+    if (performance.now() - lastMock < 1500) return;
+    lastMock = performance.now();
+    ui.toast(MOCKS[Math.floor(Math.random() * MOCKS.length)]);
+    return;
+  }
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Ворожий загін',
+    text: `Попереду: ${describeArmy(enemy.army)}.\nВаші сили в бою: ${squadList(mine)}.`,
+    closeLabel: 'Відійти',
+    buttons: [{ label: 'Атакувати', onClick() { ui.replaceClose(); startBattle(enemy, mine); } }],
+  }, resumeInput);
+}
+
+function startBattle(enemy, mine) {
+  input.setEnabled(false);
+  if (overviewOpen) toggleOverview(false);
+  spendTime(OPTIONS.stepHours); // бій — дія, забирає годину
+  const start = mine.map((u) => ({ troop: u.troop, count: u.count }));
+  const enemyStart = enemy.army.map((u) => ({ ...u }));
+  const b = createBattle(start, enemyStart, 'A');
+  state.battle = b; // для налагодження з консолі (не зберігається)
+  battleView.start(b, (result) => {
+    state.battle = null;
+    const rep = applyOutcome(state, enemy, result, {
+      mine: start, left: survivors(b, 'A'), enemyStart, enemyLeft: survivors(b, 'B'),
+    });
+    fillBattle(state.army);
+    if (result !== 'win') teleportHero();
+    afterStateChange();
+    autosaveNow();
+    showBattleReport(rep);
+  });
+}
+
+// Після поразки чи відступу герой опиняється у випадковому вільному місці.
+function teleportHero() {
+  const spots = freeTiles(state.map, state.hero);
+  if (!spots.length) return;
+  const p = spots[Math.floor(Math.random() * spots.length)];
+  state.hero.x = p.x; state.hero.y = p.y; state.hero.anim = null;
+}
+
+function showBattleReport(r) {
+  const head = { win: 'Перемога!', lose: 'Поразка', retreat: 'Відступ' }[r.result];
+  const lines = [
+    `Авторитет: ${r.delta > 0 ? '+' : '−'}${formatMoney(Math.abs(r.delta))} (${formatMoney(r.authorityBefore)} → ${formatMoney(r.authorityAfter)})`,
+  ];
+  if (r.gold) lines.push(`Трофеї: +${formatMoney(r.gold)} грошинок`);
+  lines.push(r.lost.length ? `Утрати: ${squadList(r.lost)}` : 'Утрат немає');
+  if (r.result !== 'win') lines.push('', 'Розбитий герой опинився в незнайомому місці.');
+  input.setEnabled(false);
+  ui.open({ heading: head, text: lines.join('\n'), closeLabel: 'Далі' }, afterAction);
 }
 
 // --- Час ---
@@ -253,6 +329,7 @@ function newGame() {
   state.economy = createEconomy();
   state.army = [];
   initChests(state.map, state.hero, state.clock.hoursLeft);
+  placeEnemies(state.map, state.hero);
   pendingReports.length = 0;
   afterStateChange();
 }
@@ -265,6 +342,8 @@ function loadData(data) {
   }
   // Збереження до появи скринь — розставляємо стартові.
   if (parts.map.nextChestAt === null) initChests(parts.map, parts.hero, parts.clock.hoursLeft);
+  // Збереження до появи ворогів — розставляємо їх.
+  if (parts.map.enemies === null) placeEnemies(parts.map, parts.hero);
   state.map = parts.map;
   state.hero = createHero(parts.hero.x, parts.hero.y, parts.hero.authority);
   state.clock = parts.clock;

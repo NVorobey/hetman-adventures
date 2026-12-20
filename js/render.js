@@ -3,6 +3,8 @@
 import { CONFIG } from './config.js';
 import { TERRAIN } from './terrain.js';
 import { heroDrawPos } from './hero.js';
+import { TROOP_BY_ID } from './troops.js';
+import { leaderOf, sizeWord } from './enemies.js';
 
 // Стабільне «випадкове» число для клітинки, щоб візерунок не мерехтів.
 function hash(x, y) {
@@ -231,6 +233,32 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
+  // Ворожий загін: червоний воїн зі списом і чорно-червоним прапорцем.
+  function drawEnemy(px, py, s, time) {
+    const bob = Math.sin(time * 2.2 + px) * s * 0.02;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(px + s / 2, py + s * 0.85, s * 0.25, s * 0.08, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3b2a1a';
+    ctx.fillRect(px + s * 0.3, py + s * 0.1 + bob, 2, s * 0.6);
+    ctx.fillStyle = '#1b1b1b';
+    ctx.fillRect(px + s * 0.13, py + s * 0.1 + bob, s * 0.17, s * 0.12);
+    ctx.fillStyle = '#c0322b';
+    ctx.fillRect(px + s * 0.13, py + s * 0.16 + bob, s * 0.17, s * 0.06);
+    ctx.fillStyle = '#a8322d';
+    ctx.beginPath();
+    ctx.arc(px + s / 2, py + s * 0.55 + bob, s * 0.21, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1b1b1b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#6b4d3a';
+    ctx.beginPath();
+    ctx.arc(px + s / 2, py + s * 0.32 + bob, s * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   const labelHeight = () => Math.max(16, Math.round(view.tile * 0.2));
   function drawLabel(text, cx, y) {
     const h = labelHeight();
@@ -290,12 +318,21 @@ export function createRenderer(canvas) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       scaled(sx(c.x), sy(c.y), (s) => drawChest(0, 0, s, time));
     }
+    const near = (o) => o.x >= x0 - 1 && o.x <= x1 + 1 && o.y >= y0 - 1 && o.y <= y1 + 1;
+    for (const e of map.enemies) {
+      if (near(e)) scaled(sx(e.x), sy(e.y), (s) => drawEnemy(0, 0, s, time));
+    }
     const hp = heroDrawPos(hero);
     scaled(sx(hp.x), sy(hp.y), (s) => drawHero(0, 0, s, time));
     // Підписи поверх усього, щоб герой їх не закривав.
     for (const c of map.cities) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       drawLabel(c.name, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
+    }
+    for (const e of map.enemies) {
+      if (!near(e)) continue;
+      const l = leaderOf(e);
+      drawLabel(`${TROOP_BY_ID[l.troop].name}: ${sizeWord(l.count)}`, sx(e.x) + t / 2, sy(e.y + 1) - Math.round(t * 0.02) - labelHeight());
     }
     ctx.restore();
 
@@ -357,6 +394,17 @@ export function createRenderer(canvas) {
       ctx.fillRect(ox + c.x * cell + m - 1, oy + c.y * cell + m - 1, cell - 2 * m + 2, cell - 2 * m + 2);
       ctx.fillStyle = '#e6b93a';
       ctx.fillRect(ox + c.x * cell + m, oy + c.y * cell + m, cell - 2 * m, cell - 2 * m);
+    }
+    // Вороги на відкритих клітинках — червоні кружечки.
+    for (const e of map.enemies) {
+      if (!map.explored[e.y * map.width + e.x]) continue;
+      ctx.beginPath();
+      ctx.arc(ox + (e.x + 0.5) * cell, oy + (e.y + 0.5) * cell, Math.max(2, cell * 0.35), 0, Math.PI * 2);
+      ctx.fillStyle = '#d23a2e';
+      ctx.fill();
+      ctx.strokeStyle = '#1b1f2a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
     // Рамка поточного вікна огляду 5×5.
     const half = (CONFIG.viewTiles - 1) / 2;

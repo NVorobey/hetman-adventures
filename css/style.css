@@ -169,3 +169,21 @@ html, body {
 .army-list button { white-space: nowrap; }
 .army-list td, .army-list th { white-space: nowrap; }
 .army-list td:first-child { white-space: normal; }
+
+/* --- Бій --- */
+.battle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+    calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+  background: #1b1f2a;
+}
+.battle[hidden] { display: none; }
+#battle-canvas { flex: 1 1 auto; min-height: 0; width: 100%; touch-action: none; }
+.battle-info { text-align: center; font-weight: 600; color: #f2c230; min-height: 1.3em; }
+.battle-log { white-space: pre-line; font-size: 13px; line-height: 1.35; min-height: 3.9em; opacity: 0.85; text-align: center; }
+.battle-actions { display: flex; gap: 8px; justify-content: center; }
+.battle-actions .btn { flex: 0 1 140px; min-width: 0; padding: 10px 6px; }

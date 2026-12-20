@@ -11,8 +11,8 @@ export function chestAt(map, x, y) {
   return map.chests.find((c) => c.x === x && c.y === y) ?? null;
 }
 
-// Вільна клітинка: прохідна, не місто, не пірамідка, не скриня, не герой.
-function freeTiles(map, hero) {
+// Вільна клітинка: прохідна, не місто, не пірамідка, не скриня, не ворог, не поруч з героєм.
+export function freeTiles(map, hero) {
   const out = [];
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
@@ -20,6 +20,7 @@ function freeTiles(map, hero) {
       if (map.tiles[y * map.width + x] === 'bridge') continue;
       if (cityAt(map, x, y) || chestAt(map, x, y)) continue;
       if (map.dwellings.some((d) => d.x === x && d.y === y)) continue;
+      if (map.enemies?.some((e) => e.x === x && e.y === y)) continue;
       if (hero && Math.abs(hero.x - x) <= 1 && Math.abs(hero.y - y) <= 1) continue;
       out.push({ x, y });
     }

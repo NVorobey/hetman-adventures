@@ -29,5 +29,13 @@ export const OPTIONS = {
   chestAuthority: [10, 50],    // на скільки зростає авторитет
   // Авторитет героя
   startAuthority: 100,         // на початку гри
-  battleWinAuthority: [5, 20], // за перемогу в бою (коли з'являться бої)
+  // Бій
+  battleAuthorityCoef: 0.1,    // зміна авторитету = коеф × М × співвідношення (див. docs/battle.md)
+  battleAuthorityMaxMult: 3,   // співвідношення обмежене цим множником
+  battleGoldPercent: 10,       // нагорода за перемогу — % вартості ворожого війська
+  retreatLossShare: 0.5,       // частка військ, що гине при відступі (і на полі, і в запасі)
+  // Вороги на карті
+  startEnemies: 10,
+  enemyBaseLoad: 20,           // «авторитет» ворожого війська біля старту
+  enemyLoadPerTile: 12,        // + за кожну клітинку від старту
 };

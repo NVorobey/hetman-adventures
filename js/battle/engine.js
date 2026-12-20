@@ -1,0 +1,206 @@
+// Логіка бою без графіки. Сторони: 'A' — нападник, 'B' — захисник.
+// Ходи по черзі: загін A, загін B, загін A… У кожної сторони своя циклічна черга загонів.
+import { OPTIONS } from '../config.js';
+import { TROOP_BY_ID } from '../troops.js';
+
+export const W = 8, H = 6;
+const key = (x, y) => `${x},${y}`;
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+// Рядки для розстановки до 5 загонів (по центру).
+const ROWS = [2, 3, 1, 4, 0, 5];
+
+// squadsA / squadsB: [{ troop, count }]; playerSide: 'A' | 'B' — за кого грає людина.
+export function createBattle(squadsA, squadsB, playerSide, random = Math.random) {
+  const b = {
+    units: [], obstacles: new Set(), playerSide, random,
+    ptr: { A: -1, B: -1 }, nextSide: 'A', current: null, log: [], over: null,
+  };
+  const place = (squads, side, x) => {
+    squads.forEach((s, i) => {
+      const t = TROOP_BY_ID[s.troop];
+      b.units.push({
+        id: b.units.length, side, troop: s.troop, count: s.count, startCount: s.count,
+        hpTop: t.hp, x, y: ROWS[i], shots: t.shots ?? 0, retaliated: false, defending: false,
+      });
+    });
+  };
+  place(squadsA, 'A', 0);
+  place(squadsB, 'B', W - 1);
+  // Перешкоди в середніх колонках.
+  const n = 2 + Math.floor(random() * 4);
+  for (let i = 0; i < n * 3 && b.obstacles.size < n; i++) {
+    const x = 2 + Math.floor(random() * (W - 4)), y = Math.floor(random() * H);
+    b.obstacles.add(key(x, y));
+  }
+  nextTurn(b);
+  return b;
+}
+
+export const troopOf = (u) => TROOP_BY_ID[u.troop];
+export const alive = (b, side) => b.units.filter((u) => u.count > 0 && (!side || u.side === side));
+export const unitAt = (b, x, y) => b.units.find((u) => u.count > 0 && u.x === x && u.y === y) ?? null;
+const inField = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const free = (b, x, y) => inField(x, y) && !b.obstacles.has(key(x, y)) && !unitAt(b, x, y);
+export const isObstacle = (b, x, y) => b.obstacles.has(key(x, y));
+export const currentUnit = (b) => b.units[b.current] ?? null;
+const enemySide = (s) => (s === 'A' ? 'B' : 'A');
+
+function nextTurn(b) {
+  for (const side of [b.nextSide, enemySide(b.nextSide)]) {
+    const own = b.units.filter((u) => u.side === side);
+    for (let k = 1; k <= own.length; k++) {
+      const i = (b.ptr[side] + k) % own.length;
+      if (own[i].count > 0) {
+        b.ptr[side] = i;
+        b.current = own[i].id;
+        b.nextSide = enemySide(side);
+        own[i].retaliated = false; // відповідь — раз між власними ходами
+        own[i].defending = false;
+        return;
+      }
+    }
+  }
+}
+
+function endTurn(b) {
+  if (!alive(b, 'A').length) b.over = { winner: 'B' };
+  else if (!alive(b, 'B').length) b.over = { winner: 'A' };
+  else nextTurn(b);
+}
+
+// Клітинки, куди загін може піти: Map("x,y" → відстань).
+export function reachable(b, u) {
+  const t = troopOf(u);
+  const out = new Map();
+  if (t.fly) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = cheb(u, { x, y });
+      if (d > 0 && d <= t.speed && free(b, x, y)) out.set(key(x, y), d);
+    }
+    return out;
+  }
+  const q = [[u.x, u.y, 0]];
+  const seen = new Set([key(u.x, u.y)]);
+  while (q.length) {
+    const [x, y, d] = q.shift();
+    if (d === t.speed) continue;
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx, ny = y + dy, k = key(nx, ny);
+      if (seen.has(k) || !free(b, nx, ny)) continue;
+      seen.add(k); out.set(k, d + 1); q.push([nx, ny, d + 1]);
+    }
+  }
+  return out;
+}
+
+export const adjacentEnemies = (b, u) => alive(b, enemySide(u.side)).filter((e) => cheb(u, e) === 1);
+
+// Стрілець може стріляти, якщо є стріли і жоден ворог не стоїть поруч.
+export const canShoot = (b, u) => !!troopOf(u).shots && u.shots > 0 && adjacentEnemies(b, u).length === 0;
+
+// Звідки загін може атакувати ворога врукопаш: поточна клітинка або досяжна сусідня. null — не дістає.
+export function meleeFrom(b, u, enemy, reach = reachable(b, u)) {
+  if (cheb(u, enemy) === 1) return { x: u.x, y: u.y };
+  let best = null, bestD = Infinity;
+  for (const [dx, dy] of DIRS) {
+    const x = enemy.x + dx, y = enemy.y + dy, d = reach.get(key(x, y));
+    if (d !== undefined && d < bestD) { best = { x, y }; bestD = d; }
+  }
+  return best;
+}
+
+function damage(b, att, def, ranged) {
+  const ta = troopOf(att), td = troopOf(def);
+  const [mn, mx] = ranged ? ta.shot : ta.dmg;
+  let per = mn + b.random() * (mx - mn);
+  if (!ranged && ta.shots) per /= 2; // стрільці врукопаш слабші
+  const defense = td.def * (def.defending ? 1.5 : 1);
+  const mod = Math.min(3, Math.max(0.3, 1 + 0.1 * (ta.att - defense)));
+  return Math.max(1, Math.round(att.count * per * mod));
+}
+
+// Наносить шкоду; повертає кількість загиблих.
+function hurt(def, dmg) {
+  const hp = troopOf(def).hp;
+  const total = (def.count - 1) * hp + def.hpTop - dmg;
+  const before = def.count;
+  if (total <= 0) { def.count = 0; def.hpTop = 0; return before; }
+  def.count = Math.ceil(total / hp);
+  def.hpTop = total - (def.count - 1) * hp;
+  return before - def.count;
+}
+
+// У журналі ворожі загони позначаємо, щоб не плутати однакові війська.
+const nameOf = (b, u) => `${troopOf(u).name}${u.side === b.playerSide ? '' : ' (ворог)'}`;
+
+function strike(b, att, def, ranged) {
+  const dmg = damage(b, att, def, ranged);
+  const killed = hurt(def, dmg);
+  b.log.push(`${nameOf(b, att)} ${ranged ? 'стріляють у' : 'б\u2019ють'} ${nameOf(b, def)}: ${killed ? `−${killed}` : 'лише поранені'}${def.count ? '' : ' (знищено)'}`);
+}
+
+// --- Дії поточного загону ---
+export function actMove(b, x, y) {
+  const u = currentUnit(b);
+  if (!reachable(b, u).has(key(x, y))) return false;
+  u.x = x; u.y = y;
+  b.log.push(`${nameOf(b, u)} переходять`);
+  endTurn(b);
+  return true;
+}
+
+export function actAttack(b, enemy) {
+  const u = currentUnit(b);
+  const from = meleeFrom(b, u, enemy);
+  if (!from || enemy.side === u.side) return false;
+  u.x = from.x; u.y = from.y;
+  strike(b, u, enemy, false);
+  if (enemy.count > 0 && !enemy.retaliated) { enemy.retaliated = true; strike(b, enemy, u, false); }
+  endTurn(b);
+  return true;
+}
+
+export function actShoot(b, enemy) {
+  const u = currentUnit(b);
+  if (!canShoot(b, u) || enemy.side === u.side) return false;
+  u.shots--;
+  strike(b, u, enemy, true);
+  endTurn(b);
+  return true;
+}
+
+export function actWait(b) { b.log.push(`${nameOf(b, currentUnit(b))} чекають`); endTurn(b); }
+export function actDefend(b) {
+  const u = currentUnit(b);
+  b.log.push(`${nameOf(b, u)} захищаються`);
+  endTurn(b);
+  u.defending = true; // після endTurn, бо nextTurn скидає прапорець лише загону, що ходить
+}
+
+// --- Комп'ютер ---
+const value = (u) => troopOf(u).price * u.count;
+
+export function aiAct(b) {
+  const u = currentUnit(b);
+  const foes = alive(b, enemySide(u.side));
+  if (canShoot(b, u)) {
+    return actShoot(b, foes.reduce((a, e) => (value(e) > value(a) ? e : a)));
+  }
+  const reach = reachable(b, u);
+  const targets = foes.filter((e) => meleeFrom(b, u, e, reach));
+  if (targets.length) return actAttack(b, targets.reduce((a, e) => (value(e) > value(a) ? e : a)));
+  // Іти до найближчого ворога.
+  let best = null, bestD = Infinity;
+  for (const k of reach.keys()) {
+    const [x, y] = k.split(',').map(Number);
+    const d = Math.min(...foes.map((e) => cheb({ x, y }, e)));
+    if (d < bestD) { bestD = d; best = { x, y }; }
+  }
+  if (best && bestD < Math.min(...foes.map((e) => cheb(u, e)))) return actMove(b, best.x, best.y);
+  return actWait(b);
+}
+
+// Результат для армії: [{ troop, count }] загонів сторони, що вижили (у порядку на полі).
+export const survivors = (b, side) => b.units.filter((u) => u.side === side).map((u) => ({ troop: u.troop, count: u.count }));
