@@ -43,5 +43,9 @@
   </div>
   <noscript>Для гри потрібен JavaScript.</noscript>
   <script type="module" src="js/main.js"></script>
+  <script>
+    // Свіжа версія після кожного оновлення сайту (див. sw.js).
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  </script>
 </body>
 </html>

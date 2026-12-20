@@ -284,13 +284,19 @@ export function createRenderer(canvas) {
     ctx.lineWidth = 1;
     ctx.strokeRect(ox + (hero.x - half) * cell + 0.5, oy + (hero.y - half) * cell + 0.5,
       CONFIG.viewTiles * cell - 1, CONFIG.viewTiles * cell - 1);
-    // Герой — блимаюча жовта точка.
-    if (Math.floor(time * 3) % 2 === 0) {
-      ctx.fillStyle = '#f2c230';
-      ctx.beginPath();
-      ctx.arc(ox + (hero.x + 0.5) * cell, oy + (hero.y + 0.5) * cell, Math.max(3, cell * 0.6), 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Герой — помітна блимаюча точка: червона з білою облямівкою, двічі на секунду
+    // спалахує й збільшується, а між спалахами лишається видимою (тьмяніша).
+    const hx = ox + (hero.x + 0.5) * cell, hy = oy + (hero.y + 0.5) * cell;
+    const on = Math.floor(time * 4) % 2 === 0;
+    const rad = Math.max(5, cell * (on ? 1.1 : 0.75));
+    ctx.beginPath();
+    ctx.arc(hx, hy, rad + 2, 0, Math.PI * 2);
+    ctx.fillStyle = on ? '#ffffff' : 'rgba(255,255,255,0.6)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(hx, hy, rad, 0, Math.PI * 2);
+    ctx.fillStyle = on ? '#ff2d2d' : '#a51c1c';
+    ctx.fill();
     ctx.strokeStyle = '#c9a84a';
     ctx.lineWidth = 2;
     ctx.strokeRect(ox - 1, oy - 1, w + 2, h + 2);
