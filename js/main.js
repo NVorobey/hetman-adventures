@@ -9,6 +9,7 @@ import { createCamera, updateCamera } from './camera.js';
 import { createInput } from './input.js';
 import { createUI } from './ui.js';
 import { dwellingAt, discoverDwellings, troopName } from './dwellings.js';
+import { createEconomy, settleWeek, formatMoney } from './economy.js';
 import {
   SLOTS, saveToSlot, readSlot, deserialize, exportToFile, importFromFile, describeSave,
 } from './save.js';
@@ -18,7 +19,8 @@ const hud = document.getElementById('hud');
 const clockEl = document.getElementById('clock');
 
 // Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
-const state = { map: null, hero: null, camera: createCamera(), clock: null };
+// economy — гроші й зарплата; army — найняті загони [{ troop, count }].
+const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [] };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
 window.game = state;
@@ -79,9 +81,12 @@ function update(dt) {
     autosaveSoon();
     const city = cityAt(state.map, hero.x, hero.y);
     const dwelling = dwellingAt(state.map, hero.x, hero.y);
-    if (isTimeOver(state.clock)) gameOverByTime();
-    else if (city) enterCity(city);
-    else if (dwelling) enterDwelling(dwelling);
+    const arrive = () => {
+      if (isTimeOver(state.clock)) gameOverByTime();
+      else if (city) enterCity(city);
+      else if (dwelling) enterDwelling(dwelling);
+    };
+    showWeekReports(arrive);
   }
   if (!isMoving(hero) && !ui.isOpen() && !overviewOpen && !isTimeOver(state.clock)) {
     const dir = input.takeDirection(CONFIG.comboDelay * 1000);
@@ -98,10 +103,33 @@ function update(dt) {
 function spendTime(hours) {
   const before = weeksLeft(state.clock);
   spendHours(state.clock, hours);
-  if (weeksLeft(state.clock) < before && !isTimeOver(state.clock)) {
-    ui.toast(`Минув тиждень. Лишилось тижнів: ${weeksLeft(state.clock)}`);
+  // Кожен завершений тиждень — зарплата, утримання й звіт (покажемо, коли крок завершиться).
+  for (let w = before; w > weeksLeft(state.clock); w--) {
+    pendingReports.push({ ...settleWeek(state.economy, state.army), weeksLeft: w - 1 });
   }
   updateClock();
+}
+
+// --- Тижневий звіт ---
+const pendingReports = [];
+function showWeekReports(then) {
+  const r = pendingReports.shift();
+  if (!r) { then(); return; }
+  input.setEnabled(false);
+  const lines = [
+    `Зарплата: +${formatMoney(r.income)}`,
+    r.lines.length
+      ? `Утримання військ: −${formatMoney(r.upkeep)}`
+      : 'Утримання військ: 0 (армії немає)',
+    ...r.lines.map((l) => `  • ${l.name}: ${l.count} × ${l.per} = ${formatMoney(l.total)}`),
+    ...(r.unpaid > 0 ? [`Не вистачило грошей на утримання: ${formatMoney(r.unpaid)}`] : []),
+    `Разом за тиждень: ${r.income - r.paid >= 0 ? '+' : '−'}${formatMoney(Math.abs(r.income - r.paid))}`,
+    `Гроші: ${formatMoney(r.before)} → ${formatMoney(r.after)}`,
+  ];
+  ui.open(
+    { heading: `Тиждень минув (лишилось ${r.weeksLeft})`, text: lines.join('\n'), closeLabel: 'Далі' },
+    () => { input.setEnabled(true); showWeekReports(then); },
+  );
 }
 
 function updateClock() {
@@ -113,7 +141,10 @@ function updateClock() {
   const small = document.createElement('div');
   small.className = 'clock-hours';
   small.textContent = `до кінця тижня: ${hoursToNextWeek(c)} год`;
-  clockEl.append(big, small);
+  const gold = document.createElement('div');
+  gold.className = 'clock-gold';
+  gold.textContent = `Гроші: ${formatMoney(state.economy.gold)}`;
+  clockEl.append(big, small, gold);
 }
 
 function gameOverByTime() {
@@ -143,6 +174,9 @@ function newGame() {
   state.map = map;
   state.hero = createHero(map.start.x, map.start.y);
   state.clock = createClock(OPTIONS.totalWeeks);
+  state.economy = createEconomy();
+  state.army = [];
+  pendingReports.length = 0;
   afterStateChange();
 }
 
@@ -155,6 +189,9 @@ function loadData(data) {
   state.map = parts.map;
   state.hero = createHero(parts.hero.x, parts.hero.y);
   state.clock = parts.clock;
+  state.economy = parts.economy;
+  state.army = parts.army;
+  pendingReports.length = 0;
   afterStateChange();
 }
 

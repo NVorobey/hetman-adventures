@@ -4,8 +4,9 @@
 // Формат має номер версії. Коли додамо ресурси, війська тощо — підвищимо версію
 // і допишемо міграцію старих збережень у migrate().
 import { TERRAIN, TERRAIN_BY_CHAR } from './terrain.js';
+import { OPTIONS } from './config.js';
 
-export const SAVE_VERSION = 2; // 2: додано пірамідки найму (map.dwellings)
+export const SAVE_VERSION = 3; // 2: пірамідки (map.dwellings); 3: гроші (economy) і армія (army)
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -31,7 +32,9 @@ export function serialize(state) {
     },
     hero: { x: hero.x, y: hero.y },
     clock: { hoursLeft: clock.hoursLeft },
-    // Згодом: resources (золото, товари), army (загони), workers, spells, continents (доступні карти)…
+    economy: { gold: state.economy.gold, salary: state.economy.salary },
+    army: state.army.map((u) => ({ troop: u.troop, count: u.count })),
+    // Згодом: товари, робітники, заклинання, доступні континенти…
   };
 }
 
@@ -58,6 +61,8 @@ export function deserialize(data) {
     map,
     hero: { x: data.hero.x, y: data.hero.y },
     clock: { hoursLeft: data.clock.hoursLeft },
+    economy: { gold: data.economy.gold, salary: data.economy.salary },
+    army: data.army.map((u) => ({ troop: u.troop, count: u.count })),
   };
 }
 
@@ -65,6 +70,11 @@ function migrate(data) {
   if (!data || typeof data !== 'object') throw new Error('Це не файл збереження');
   if (data.version > SAVE_VERSION) throw new Error('Збереження з новішої версії гри');
   if (data.version === 1) { data.map.dwellings = []; data.version = 2; } // старі карти без пірамідок
+  if (data.version === 2) { // до появи грошей
+    data.economy = { gold: OPTIONS.startGold, salary: OPTIONS.baseSalary };
+    data.army = [];
+    data.version = 3;
+  }
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }
@@ -126,5 +136,6 @@ export function describeSave(data, weeksLeftFn) {
   const d = new Date(data.savedAt);
   const when = isNaN(d) ? '' : d.toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' });
   const weeks = data.clock ? `, тижнів: ${weeksLeftFn(data.clock)}` : '';
-  return `${when}${weeks}`;
+  const gold = data.economy ? `, гроші: ${data.economy.gold}` : '';
+  return `${when}${weeks}${gold}`;
 }

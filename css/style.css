@@ -147,3 +147,6 @@ html, body {
 .btn-wide small { font-size: 12px; font-weight: 400; opacity: 0.75; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 #modal-close { background: transparent; color: #e8e4d8; border: 1px solid #c9a84a; }
+
+.clock-gold { font-size: 15px; font-weight: 600; color: #f4e6c0; margin-top: 2px; }
+#modal-body { white-space: pre-line; text-align: left; }
