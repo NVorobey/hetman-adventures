@@ -5,10 +5,11 @@
 // і допишемо міграцію старих збережень у migrate().
 import { TERRAIN, TERRAIN_BY_CHAR, LEGACY_CHARS } from './terrain.js';
 import { initCityWorkers, emptyWorkers } from './workers.js';
+import { initMarkets, emptyCargo } from './trade.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 10; // 10: корабель
+export const SAVE_VERSION = 11; // 11: торгівля (ціни міст, трюм героя)
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -28,7 +29,10 @@ export function serialize(state) {
       height: map.height,
       tiles: map.tiles.map((id) => CHAR_BY_TERRAIN[id]).join(''),
       explored: Array.from(map.explored).join(''),
-      cities: map.cities.map((c) => ({ ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers } })),
+      cities: map.cities.map((c) => ({
+      ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers },
+      market: Object.fromEntries(Object.entries(c.market).map(([k, v]) => [k, { ...v }])),
+    })),
       dwellings: map.dwellings.map((d) => ({ ...d })),
       chests: map.chests.map((c) => ({ x: c.x, y: c.y })),
       nextChestAt: map.nextChestAt,
@@ -44,6 +48,7 @@ export function serialize(state) {
     army: state.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
     workers: { ...state.workers },
     ship: state.ship ? { x: state.ship.x, y: state.ship.y } : null,
+    cargo: { ...state.cargo },
     // Згодом: товари, робітники, заклинання, доступні континенти…
   };
 }
@@ -63,7 +68,10 @@ export function deserialize(data) {
   const map = {
     name: m.name, width: m.width, height: m.height, tiles,
     explored: Uint8Array.from(m.explored, (ch) => (ch === '1' ? 1 : 0)),
-    cities: m.cities.map((c) => ({ ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers } })),
+    cities: m.cities.map((c) => ({
+      ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers },
+      market: Object.fromEntries(Object.entries(c.market).map(([k, v]) => [k, { ...v }])),
+    })),
     dwellings: (m.dwellings ?? []).map((d) => ({ ...d })),
     chests: m.chests.map((c) => ({ x: c.x, y: c.y })),
     nextChestAt: m.nextChestAt,
@@ -77,6 +85,7 @@ export function deserialize(data) {
     map,
     hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0, onShip: !!data.hero.onShip },
     ship: data.ship ? { x: data.ship.x, y: data.ship.y } : null,
+    cargo: { ...emptyCargo(), ...data.cargo },
     clock: { hoursLeft: data.clock.hoursLeft },
     economy: { gold: data.economy.gold, salary: data.economy.salary },
     army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
@@ -114,6 +123,7 @@ function migrate(data) {
     data.version = 9;
   }
   if (data.version === 9) { data.ship = null; data.version = 10; } // до кораблів
+  if (data.version === 10) { initMarkets(data.map); data.cargo = emptyCargo(); data.version = 11; } // до торгівлі
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

@@ -4,6 +4,7 @@ import { TROOP_BY_ID, troopWeight } from './troops.js';
 import { armyLoad, hireLimit, battleCount } from './army.js';
 import { upkeepLines, formatMoney } from './economy.js';
 import { WORKERS } from './workers.js';
+import { GOODS, buyPrice, sellPrice } from './trade.js';
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -150,5 +151,34 @@ export function buildBuildView(state, jobAt, onPick) {
     grid.append(b);
   }
   root.append(grid);
+  return root;
+}
+
+// Ринок міста. onDeal('buy' | 'sell', id, n).
+export function buildMarketView(state, city, onDeal) {
+  const root = el('div', 'hire');
+  root.append(el('div', '', `Гроші: ${formatMoney(state.economy.gold)}`));
+  root.append(el('div', 'hire-note', `Кожна угода змінює ціну на 5–20% і забирає годину. Продаєте за ${OPTIONS.sellPercent}% ціни.`));
+  for (const g of GOODS) {
+    const item = city.market[g.id];
+    const have = state.cargo[g.id];
+    const row = el('div', 'market-row');
+    const trend = item.price > item.base ? ' ▲' : item.price < item.base ? ' ▼' : '';
+    row.append(el('div', 'market-name', g.name),
+      el('div', 'market-info', `купити ${formatMoney(buyPrice(item))}${trend} · продати ${formatMoney(sellPrice(item))} · у вас ${formatMoney(have)}`));
+    const btns = el('div', 'market-btns');
+    const maxBuy = Math.floor(state.economy.gold / buyPrice(item));
+    for (const [label, kind, n, ok] of [
+      ['+1', 'buy', 1, maxBuy >= 1], ['+10', 'buy', 10, maxBuy >= 10], ['Купити макс', 'buy', maxBuy, maxBuy >= 1],
+      ['−1', 'sell', 1, have >= 1], ['Продати все', 'sell', have, have >= 1],
+    ]) {
+      const b = el('button', kind === 'sell' ? 'sell' : '', label);
+      b.disabled = !ok;
+      b.addEventListener('click', () => onDeal(kind, g.id, n));
+      btns.append(b);
+    }
+    row.append(btns);
+    root.append(row);
+  }
   return root;
 }

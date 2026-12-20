@@ -201,3 +201,12 @@ html, body {
 .build-grid button:disabled { opacity: 0.4; cursor: default; }
 .build-hero { display: flex; align-items: center; justify-content: center; color: #f2c230; font-weight: 600; }
 .army-list button:disabled { opacity: 0.4; }
+
+/* --- Ринок --- */
+.market-row { padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.market-name { font-weight: 600; color: #f2c230; }
+.market-info { font-size: 13px; opacity: 0.9; margin: 2px 0 6px; }
+.market-btns { display: flex; flex-wrap: wrap; gap: 5px; }
+.market-btns button { padding: 6px 8px; border: 1px solid #c9a84a; border-radius: 6px; background: transparent; color: #f2e6c4; font-size: 13px; cursor: pointer; }
+.market-btns button.sell { border-color: #7fa8d8; }
+.market-btns button:disabled { opacity: 0.35; cursor: default; }

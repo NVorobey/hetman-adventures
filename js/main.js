@@ -18,7 +18,8 @@ import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle } from './army.js';
 import { shipOption, rentOrCallShip } from './ship.js';
-import { buildHireView, buildArmyView, buildCityView, buildBuildView } from './screens.js';
+import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
+import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
 import {
   WORKER_BY_ID, emptyWorkers, initCityWorkers, weeklyWorkers, hireWorkers, jobAt, doJob,
 } from './workers.js';
@@ -32,7 +33,7 @@ const clockEl = document.getElementById('clock');
 
 // Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
 // economy — гроші й зарплата; army — найняті загони [{ troop, count }].
-const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null };
+const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null, cargo: emptyCargo() };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
 window.game = state;
@@ -99,8 +100,29 @@ function enterCity(city) {
   }] : [];
   ui.open({
     heading: city.name,
-    text: [shipText, 'Згодом тут будуть торгівля й контракти.'].filter(Boolean).join('\n'),
-    buttons: shipBtn,
+    text: [shipText, 'Згодом тут будуть контракти.'].filter(Boolean).join('\n'),
+    buttons: [
+      { label: 'Ринок', note: 'купити й продати товари', onClick() { ui.replaceClose(); openMarket(city); } },
+      { label: 'Робітники', note: 'найм для будівництва', onClick() { ui.replaceClose(); openWorkers(city); } },
+      ...shipBtn,
+    ],
+    closeLabel: 'Вийти з міста',
+  }, afterAction);
+}
+
+// Перемальовує підвікно міста, зберігаючи прокрутку (щоб на телефоні не стрибало вгору).
+function reopen(fn) {
+  const box = document.querySelector('.modal-box');
+  const top = box.scrollTop;
+  ui.replaceClose();
+  fn();
+  box.scrollTop = top;
+}
+
+function openWorkers(city) {
+  input.setEnabled(false);
+  ui.open({
+    heading: `${city.name}: робітники`,
     content: buildCityView(state, city, (id, n) => {
       const got = hireWorkers(city, state.economy, state.workers, id, n);
       if (got) {
@@ -108,11 +130,29 @@ function enterCity(city) {
         autosaveSoon();
         ui.toast(`Найнято: ${WORKER_BY_ID[id].name.toLowerCase()} × ${got}`);
       }
-      ui.replaceClose();
-      enterCity(city); // оновити вікно
+      reopen(() => openWorkers(city));
     }),
-    closeLabel: 'Вийти з міста',
-  }, afterAction);
+    closeLabel: 'Назад',
+  }, () => enterCity(city));
+}
+
+function openMarket(city) {
+  input.setEnabled(false);
+  ui.open({
+    heading: `${city.name}: ринок`,
+    content: buildMarketView(state, city, (kind, id, n) => {
+      const r = kind === 'buy' ? buy(state, city, id, n) : sell(state, city, id, n);
+      if (r.n) {
+        spendTime(OPTIONS.stepHours); // угода — дія, забирає годину
+        autosaveSoon();
+        const g = GOOD_BY_ID[id].name.toLowerCase();
+        ui.toast(`${kind === 'buy' ? 'Куплено' : 'Продано'}: ${g} × ${formatMoney(r.n)} за ${formatMoney(r.cost)}. `
+          + `Ціна ${formatMoney(r.before)} → ${formatMoney(r.after)}`);
+      }
+      reopen(() => openMarket(city));
+    }),
+    closeLabel: 'Назад',
+  }, () => enterCity(city));
 }
 
 // --- Будівництво (B або кнопка «Будувати») ---
@@ -363,6 +403,7 @@ function spendTime(hours) {
     });
   }
   tickChests(state.map, state.hero, state.clock.hoursLeft);
+  tickMarkets(state.map, state.clock.hoursLeft);
   const chase = moveChasers(state.map, state.hero);
   ambush = chase.attacker ?? ambush;
   if (chase.gaveUp.length) ui.toast('Переслідувач відстав і відмовився від погоні');
@@ -454,7 +495,9 @@ function newGame() {
   state.army = [];
   state.workers = emptyWorkers();
   state.ship = null;
+  state.cargo = emptyCargo();
   initCityWorkers(state.map);
+  initMarkets(state.map);
   initChests(state.map, state.hero, state.clock.hoursLeft);
   placeEnemies(state.map, state.hero);
   pendingReports.length = 0;
@@ -480,6 +523,7 @@ function loadData(data) {
   state.army = parts.army;
   state.workers = parts.workers;
   state.ship = parts.ship;
+  state.cargo = parts.cargo;
   state.hero.onShip = parts.hero.onShip && !!parts.ship;
   pendingReports.length = 0;
   ambush = null;
