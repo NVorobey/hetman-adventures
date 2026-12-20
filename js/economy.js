@@ -17,16 +17,23 @@ export function upkeepLines(army) {
     });
 }
 
-// Кінець тижня: нараховує зарплату, списує утримання. Повертає звіт.
+// Кінець тижня: нараховує зарплату, по черзі платить кожному загону.
+// Загін, якому не вистачило грошей на повне утримання, іде з армії (гроші за нього не списуються).
+// Змінює economy і army. Повертає звіт.
 export function settleWeek(economy, army) {
-  const lines = upkeepLines(army);
-  const upkeep = lines.reduce((a, l) => a + l.total, 0);
   const before = economy.gold;
   const income = economy.salary;
-  const available = before + income;
-  const paid = Math.min(upkeep, available); // у мінус не йдемо
-  economy.gold = available - paid;
-  return { before, income, lines, upkeep, paid, unpaid: upkeep - paid, after: economy.gold };
+  let gold = before + income;
+  const lines = upkeepLines(army);
+  const left = [];
+  for (const l of lines) {
+    if (l.total <= gold) { gold -= l.total; l.paid = true; } else { l.paid = false; left.push(l); }
+  }
+  const leftIds = new Set(left.map((l) => l.troop));
+  for (let i = army.length - 1; i >= 0; i--) if (leftIds.has(army[i].troop)) army.splice(i, 1);
+  economy.gold = gold;
+  const paid = lines.filter((l) => l.paid).reduce((a, l) => a + l.total, 0);
+  return { before, income, lines, paid, left, after: gold };
 }
 
 export function formatMoney(n) {

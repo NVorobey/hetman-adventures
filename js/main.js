@@ -118,11 +118,10 @@ function showWeekReports(then) {
   input.setEnabled(false);
   const lines = [
     `Зарплата: +${formatMoney(r.income)}`,
-    r.lines.length
-      ? `Утримання військ: −${formatMoney(r.upkeep)}`
-      : 'Утримання військ: 0 (армії немає)',
-    ...r.lines.map((l) => `  • ${l.name}: ${l.count} × ${l.per} = ${formatMoney(l.total)}`),
-    ...(r.unpaid > 0 ? [`Не вистачило грошей на утримання: ${formatMoney(r.unpaid)}`] : []),
+    r.lines.length ? `Утримання військ: −${formatMoney(r.paid)}` : 'Утримання військ: 0 (армії немає)',
+    ...r.lines.map((l) => l.paid
+      ? `  • ${l.name}: ${l.count} × ${l.per} = ${formatMoney(l.total)}`
+      : `  • ${l.name}: не вистачило ${formatMoney(l.total)} — загін пішов з армії`),
     `Разом за тиждень: ${r.income - r.paid >= 0 ? '+' : '−'}${formatMoney(Math.abs(r.income - r.paid))}`,
     `Гроші: ${formatMoney(r.before)} → ${formatMoney(r.after)}`,
   ];
