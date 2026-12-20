@@ -53,18 +53,10 @@ export function jobAt(map, x, y, heroWorkers, hero) {
     || map.enemies.some((e) => e.x === x && e.y === y) || (hero.x === x && hero.y === y)) {
     return { reason: 'зайнято' };
   }
-  if (w.id === 'digger' && !nextToWater(map, x, y)) return { reason: 'рівнина (канал — лише біля води)' };
   if (!heroWorkers[w.id]) return { worker: w, reason: `немає: ${w.name.toLowerCase()}` };
   return { worker: w, to: w.from[tile] };
 }
 
-function nextToWater(map, x, y) {
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const nx = x + dx, ny = y + dy;
-    if (inBounds(map, nx, ny) && map.tiles[ny * map.width + nx] === 'water') return true;
-  }
-  return false;
-}
 
 export function doJob(map, x, y, heroWorkers, job) {
   map.tiles[y * map.width + x] = job.to;
