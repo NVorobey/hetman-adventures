@@ -34,11 +34,12 @@ export function leaderOf(enemy) {
   return enemy.army.reduce((a, u) => (TROOP_BY_ID[u.troop].tier > TROOP_BY_ID[a.troop].tier ? u : a));
 }
 
-function makeArmy(dist, random) {
-  const maxTier = Math.min(6, 1 + Math.floor(dist / 7));
-  const pool = TROOPS.filter((t) => t.tier <= maxTier && t.tier >= Math.max(1, maxTier - 2));
-  const load = Math.round((OPTIONS.enemyBaseLoad + dist * OPTIONS.enemyLoadPerTile) * (0.7 + random() * 0.6));
+// Військо заданої сили (load — сума вага × кількість). Рівень військ — з тих, що дають хоча б ~4 солдати на загін.
+function armyOfLoad(load, random, maxTier = 6) {
   const squads = 1 + Math.floor(random() * 3);
+  const fit = TROOPS.filter((t) => t.tier <= maxTier && troopWeight(t.id) * 4 * squads <= load);
+  const top = fit.length ? Math.max(...fit.map((t) => t.tier)) : 1;
+  const pool = TROOPS.filter((t) => t.tier <= top && t.tier >= Math.max(1, top - 2));
   const army = [];
   for (let i = 0; i < squads; i++) {
     const t = pool[Math.floor(random() * pool.length)];
@@ -49,31 +50,65 @@ function makeArmy(dist, random) {
   return army;
 }
 
-// Новий ворожий загін у випадковому вільному місці (не ближче ніж за 4 клітинки від героя,
-// не в пустелі). Сила залежить від відстані до старту героя. Повертає ворога або null.
-export function spawnEnemy(map, hero, random = Math.random) {
+// Стартові вороги: сила й рівень військ — за відстанню від старту героя.
+function makeArmy(dist, random) {
+  const maxTier = Math.min(6, 1 + Math.floor(dist / 7));
+  const load = Math.round((OPTIONS.enemyBaseLoad + dist * OPTIONS.enemyLoadPerTile) * (0.7 + random() * 0.6));
+  return armyOfLoad(load, random, maxTier);
+}
+
+// Сила бойової частини армії героя (те, що вийде на поле).
+export const playerPower = (army) => armyLoadOf(army.filter((u) => u.inBattle && u.count > 0));
+
+// Новий ворожий загін у випадковому вільному місці (не ближче ніж за 4 клітинки від героя, не в пустелі).
+// load задано — сила саме така; інакше — за відстанню від старту. Повертає ворога або null.
+export function spawnEnemy(map, hero, random = Math.random, load = null) {
   const spots = freeTiles(map, hero).filter((p) => enemyCanStand(map, p.x, p.y)
     && Math.max(Math.abs(p.x - hero.x), Math.abs(p.y - hero.y)) >= 4);
   if (!spots.length) return null;
   const p = spots[Math.floor(random() * spots.length)];
   const dist = Math.hypot(p.x - map.start.x, p.y - map.start.y);
   const id = map.enemies.reduce((m, e) => Math.max(m, e.id + 1), 0);
-  const enemy = { id, x: p.x, y: p.y, army: makeArmy(dist, random) };
+  const army = load === null ? makeArmy(dist, random) : armyOfLoad(Math.max(5, Math.round(load)), random);
+  const enemy = { id, x: p.x, y: p.y, army };
   map.enemies.push(enemy);
   return enemy;
 }
 
-// На карті завжди OPTIONS.startEnemies ворогів: переможених замінюють нові. Повертає кількість нових.
-export function refillEnemies(map, hero, random = Math.random) {
+// На карті завжди OPTIONS.startEnemies ворогів. Замість переможеного з'являється новий:
+// сила = середнє (сила армії героя, сила переможеного) × 0,9…1,4. Потім — перевірка «сильніших».
+// Повертає кількість нових.
+export function refillEnemies(map, hero, army, defeatedLoad = null, random = Math.random) {
   let n = 0;
-  while (map.enemies.length < OPTIONS.startEnemies && spawnEnemy(map, hero, random)) n++;
+  while (map.enemies.length < OPTIONS.startEnemies) {
+    const load = defeatedLoad === null ? null
+      : (playerPower(army) + defeatedLoad) / 2 * (0.9 + random() * 0.5);
+    if (!spawnEnemy(map, hero, random, load)) break;
+    n++;
+  }
+  ensureStronger(map, hero, army, random);
   return n;
 }
 
+// Щонайменше OPTIONS.strongerEnemies ворогів мають бути сильніші за бойову армію героя.
+// Бракує — найслабший з невидимих герою ворогів (поза вікном 5×5) посилюється до ×1,2…1,6 сили героя.
+export function ensureStronger(map, hero, army, random = Math.random) {
+  const P = playerPower(army);
+  const stronger = () => map.enemies.filter((e) => armyLoadOf(e.army) > P).length;
+  while (stronger() < OPTIONS.strongerEnemies) {
+    const weak = map.enemies
+      .filter((e) => armyLoadOf(e.army) <= P && Math.max(Math.abs(e.x - hero.x), Math.abs(e.y - hero.y)) > 2)
+      .sort((a, b) => armyLoadOf(a.army) - armyLoadOf(b.army))[0];
+    if (!weak) break;
+    weak.army = armyOfLoad(Math.max(5, Math.ceil(P * (1.2 + random() * 0.4))), random);
+    weak.chasing = false;
+  }
+}
+
 // Розставляє ворогів на новій карті.
-export function placeEnemies(map, hero, random = Math.random) {
+export function placeEnemies(map, hero, army = [], random = Math.random) {
   map.enemies = [];
-  refillEnemies(map, hero, random);
+  refillEnemies(map, hero, army, null, random);
 }
 
 // --- Переслідування ---

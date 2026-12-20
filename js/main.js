@@ -11,7 +11,9 @@ import { createUI } from './ui.js';
 import { dwellingAt, discoverDwellings, troopName, weeklyRefill } from './dwellings.js';
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
 import { chestAt, initChests, tickChests, openChest, freeTiles } from './chests.js';
-import { enemyAt, placeEnemies, refillEnemies, describeArmy, refuseBattle, moveChasers } from './enemies.js';
+import {
+  enemyAt, placeEnemies, refillEnemies, ensureStronger, describeArmy, refuseBattle, moveChasers, armyLoadOf,
+} from './enemies.js';
 import { createBattle, survivors } from './battle/engine.js';
 import { createBattleView } from './battle/view.js';
 import { applyOutcome } from './battle/outcome.js';
@@ -335,7 +337,8 @@ function startBattle(enemy, mine, enemyAttacks) {
     });
     fillBattle(state.army);
     if (result !== 'win') teleportHero();
-    refillEnemies(state.map, state.hero); // замість переможеного десь з'являється новий
+    // Замість переможеного десь з'являється новий — за силою героя й переможеного.
+    refillEnemies(state.map, state.hero, state.army, result === 'win' ? armyLoadOf(enemyStart) : null);
     afterStateChange();
     autosaveNow();
     showBattleReport(rep);
@@ -405,6 +408,7 @@ function spendTime(hours) {
   }
   tickChests(state.map, state.hero, state.clock.hoursLeft);
   tickMarkets(state.map, state.clock.hoursLeft);
+  ensureStronger(state.map, state.hero, state.army); // армія могла вирости — завжди є хоча б 2 сильніші вороги
   const chase = moveChasers(state.map, state.hero);
   ambush = chase.attacker ?? ambush;
   if (chase.gaveUp.length) ui.toast('Переслідувач відстав і відмовився від погоні');
@@ -500,7 +504,7 @@ function newGame() {
   initCityWorkers(state.map);
   initMarkets(state.map);
   initChests(state.map, state.hero, state.clock.hoursLeft);
-  placeEnemies(state.map, state.hero);
+  placeEnemies(state.map, state.hero, state.army);
   pendingReports.length = 0;
   ambush = null;
   afterStateChange();
@@ -515,8 +519,8 @@ function loadData(data) {
   // Збереження до появи скринь — розставляємо стартові.
   if (parts.map.nextChestAt === null) initChests(parts.map, parts.hero, parts.clock.hoursLeft);
   // Збереження до появи ворогів — розставляємо їх.
-  if (parts.map.enemies === null) placeEnemies(parts.map, parts.hero);
-  else refillEnemies(parts.map, parts.hero);
+  if (parts.map.enemies === null) placeEnemies(parts.map, parts.hero, parts.army);
+  else refillEnemies(parts.map, parts.hero, parts.army);
   state.map = parts.map;
   state.hero = createHero(parts.hero.x, parts.hero.y, parts.hero.authority);
   state.hero.refusals = parts.hero.refusals;
