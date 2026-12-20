@@ -16,6 +16,7 @@ import {
 } from './enemies.js';
 import { createBattle, survivors } from './battle/engine.js';
 import { createBattleView } from './battle/view.js';
+import { estimateOdds, oddsWord } from './battle/odds.js';
 import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
@@ -283,6 +284,13 @@ const MOCKS = [
 const squadList = (list) => list.map((u) => `${TROOP_BY_ID[u.troop].name} × ${formatMoney(u.count)}`).join(', ');
 
 let lastMock = -1e9;
+// Оцінка шансів (пробні бої комп'ютер проти комп'ютера), рядок для вікна.
+function oddsLine(enemy, mine, enemyAttacks) {
+  const squads = mine.map((u) => ({ troop: u.troop, count: u.count, cap: authorityCap(state.hero, u.troop) }));
+  const p = estimateOdds(squads, enemy.army.map((u) => ({ ...u })), enemyAttacks);
+  return `Шанси на перемогу: ${oddsWord(p)} (≈${Math.round(p * 20) * 5}%)`;
+}
+
 // Переслідувач дістав героя: без армії лише глузує, з армією — нападає.
 let ambush = null;
 function enemyAmbush(enemy) {
@@ -293,7 +301,7 @@ function enemyAmbush(enemy) {
   input.setEnabled(false);
   ui.open({
     heading: 'Напад!',
-    text: `Вас наздогнали: ${describeArmy(enemy.army)}.\nБою не уникнути.`,
+    text: `Вас наздогнали: ${describeArmy(enemy.army)}.\n${oddsLine(enemy, mine, true)}\nБою не уникнути.`,
     closeLabel: 'До бою',
   }, () => startBattle(enemy, mine, true));
 }
@@ -309,7 +317,7 @@ function meetEnemy(enemy) {
   input.setEnabled(false);
   ui.open({
     heading: 'Ворожий загін',
-    text: `Попереду: ${describeArmy(enemy.army)}.\nВаші сили в бою: ${squadList(mine)}.`,
+    text: `Попереду: ${describeArmy(enemy.army)}.\nВаші сили в бою: ${squadList(mine)}.\n${oddsLine(enemy, mine, false)}`,
     closeLabel: 'Відійти',
     buttons: [{ label: 'Атакувати', onClick() { ui.replaceClose(); startBattle(enemy, mine, false); } }],
   }, () => { // відмова битися
