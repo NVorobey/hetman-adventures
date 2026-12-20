@@ -11,7 +11,7 @@ import { createUI } from './ui.js';
 import { dwellingAt, discoverDwellings, troopName, weeklyRefill } from './dwellings.js';
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
 import { chestAt, initChests, tickChests, openChest, freeTiles } from './chests.js';
-import { enemyAt, placeEnemies, describeArmy, refuseBattle, moveChasers } from './enemies.js';
+import { enemyAt, placeEnemies, refillEnemies, describeArmy, refuseBattle, moveChasers } from './enemies.js';
 import { createBattle, survivors } from './battle/engine.js';
 import { createBattleView } from './battle/view.js';
 import { applyOutcome } from './battle/outcome.js';
@@ -335,6 +335,7 @@ function startBattle(enemy, mine, enemyAttacks) {
     });
     fillBattle(state.army);
     if (result !== 'win') teleportHero();
+    refillEnemies(state.map, state.hero); // замість переможеного десь з'являється новий
     afterStateChange();
     autosaveNow();
     showBattleReport(rep);
@@ -515,6 +516,7 @@ function loadData(data) {
   if (parts.map.nextChestAt === null) initChests(parts.map, parts.hero, parts.clock.hoursLeft);
   // Збереження до появи ворогів — розставляємо їх.
   if (parts.map.enemies === null) placeEnemies(parts.map, parts.hero);
+  else refillEnemies(parts.map, parts.hero);
   state.map = parts.map;
   state.hero = createHero(parts.hero.x, parts.hero.y, parts.hero.authority);
   state.hero.refusals = parts.hero.refusals;

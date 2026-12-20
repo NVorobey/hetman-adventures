@@ -49,15 +49,31 @@ function makeArmy(dist, random) {
   return army;
 }
 
-// Розставляє ворогів (не ближче ніж за 4 клітинки від героя).
+// Новий ворожий загін у випадковому вільному місці (не ближче ніж за 4 клітинки від героя,
+// не в пустелі). Сила залежить від відстані до старту героя. Повертає ворога або null.
+export function spawnEnemy(map, hero, random = Math.random) {
+  const spots = freeTiles(map, hero).filter((p) => enemyCanStand(map, p.x, p.y)
+    && Math.max(Math.abs(p.x - hero.x), Math.abs(p.y - hero.y)) >= 4);
+  if (!spots.length) return null;
+  const p = spots[Math.floor(random() * spots.length)];
+  const dist = Math.hypot(p.x - map.start.x, p.y - map.start.y);
+  const id = map.enemies.reduce((m, e) => Math.max(m, e.id + 1), 0);
+  const enemy = { id, x: p.x, y: p.y, army: makeArmy(dist, random) };
+  map.enemies.push(enemy);
+  return enemy;
+}
+
+// На карті завжди OPTIONS.startEnemies ворогів: переможених замінюють нові. Повертає кількість нових.
+export function refillEnemies(map, hero, random = Math.random) {
+  let n = 0;
+  while (map.enemies.length < OPTIONS.startEnemies && spawnEnemy(map, hero, random)) n++;
+  return n;
+}
+
+// Розставляє ворогів на новій карті.
 export function placeEnemies(map, hero, random = Math.random) {
   map.enemies = [];
-  const spots = freeTiles(map, hero).filter((p) => Math.max(Math.abs(p.x - hero.x), Math.abs(p.y - hero.y)) >= 4);
-  for (let i = 0; i < OPTIONS.startEnemies && spots.length; i++) {
-    const p = spots.splice(Math.floor(random() * spots.length), 1)[0];
-    const dist = Math.hypot(p.x - map.start.x, p.y - map.start.y);
-    map.enemies.push({ id: i, x: p.x, y: p.y, army: makeArmy(dist, random) });
-  }
+  refillEnemies(map, hero, random);
 }
 
 // --- Переслідування ---
