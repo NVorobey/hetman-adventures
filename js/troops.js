@@ -13,6 +13,7 @@ export const TROOPS = [
   { id: 'mavkas',     name: 'Мавки',         tier: 3, price: 250 },
   { id: 'wolfmen',    name: 'Вовкулаки',     tier: 3, price: 300 },
   { id: 'knights',    name: 'Лицарі',        tier: 4, price: 700 },
+  { id: 'chuhaisters', name: 'Чугайстри',     tier: 4, price: 900 }, // лісовий велетень-дух з гуцульських легенд
   { id: 'centaurs',   name: 'Кентаври',      tier: 4, price: 800 },
   { id: 'trolls',     name: 'Тролі',         tier: 4, price: 1000 },
   { id: 'giants',     name: 'Велетні',       tier: 5, price: 2500 },
