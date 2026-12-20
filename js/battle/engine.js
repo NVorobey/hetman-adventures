@@ -11,7 +11,9 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -
 // Рядки для розстановки до 5 загонів (по центру).
 const ROWS = [2, 3, 1, 4, 0, 5];
 
-// squadsA / squadsB: [{ troop, count }]; playerSide: 'A' | 'B' — за кого грає людина.
+// squadsA / squadsB: [{ troop, count, cap? }]; cap — скільки солдатів загону слухаються героя (авторитет ÷ вага).
+// Якщо count > cap, загін некерований: ходить сам і може атакувати будь-кого, навіть своїх.
+// playerSide: 'A' | 'B' — за кого грає людина.
 export function createBattle(squadsA, squadsB, playerSide, random = Math.random) {
   const b = {
     units: [], obstacles: new Set(), playerSide, random,
@@ -22,7 +24,7 @@ export function createBattle(squadsA, squadsB, playerSide, random = Math.random)
       const t = TROOP_BY_ID[s.troop];
       b.units.push({
         id: b.units.length, side, troop: s.troop, count: s.count, startCount: s.count,
-        hpTop: t.hp, x, y: ROWS[i], shots: t.shots ?? 0, retaliated: false, defending: false,
+        hpTop: t.hp, x, y: ROWS[i], shots: t.shots ?? 0, retaliated: false, defending: false, cap: s.cap ?? null,
       });
     });
   };
@@ -45,6 +47,7 @@ const inField = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 const free = (b, x, y) => inField(x, y) && !b.obstacles.has(key(x, y)) && !unitAt(b, x, y);
 export const isObstacle = (b, x, y) => b.obstacles.has(key(x, y));
 export const currentUnit = (b) => b.units[b.current] ?? null;
+export const isWild = (u) => u.cap !== null && u.count > u.cap;
 const enemySide = (s) => (s === 'A' ? 'B' : 'A');
 
 function nextTurn(b) {
@@ -137,8 +140,10 @@ const nameOf = (b, u) => `${troopOf(u).name}${u.side === b.playerSide ? '' : ' (
 
 function strike(b, att, def, ranged) {
   const dmg = damage(b, att, def, ranged);
+  const wasWild = isWild(def);
   const killed = hurt(def, dmg);
   b.log.push(`${nameOf(b, att)} ${ranged ? 'стріляють у' : 'б\u2019ють'} ${nameOf(b, def)}: ${killed ? `−${killed}` : 'лише поранені'}${def.count ? '' : ' (знищено)'}`);
+  if (wasWild && def.count > 0 && !isWild(def)) b.log.push(`${nameOf(b, def)} знову слухаються героя`);
 }
 
 // --- Дії поточного загону ---
@@ -154,7 +159,7 @@ export function actMove(b, x, y) {
 export function actAttack(b, enemy) {
   const u = currentUnit(b);
   const from = meleeFrom(b, u, enemy);
-  if (!from || enemy.side === u.side) return false;
+  if (!from || enemy === u || (enemy.side === u.side && !isWild(u))) return false;
   u.x = from.x; u.y = from.y;
   strike(b, u, enemy, false);
   if (enemy.count > 0 && !enemy.retaliated) { enemy.retaliated = true; strike(b, enemy, u, false); }
@@ -164,7 +169,8 @@ export function actAttack(b, enemy) {
 
 export function actShoot(b, enemy) {
   const u = currentUnit(b);
-  if (!canShoot(b, u) || enemy.side === u.side) return false;
+  if (enemy === u || (enemy.side === u.side && !isWild(u))) return false;
+  if (!(isWild(u) ? wildCanShoot(b, u) : canShoot(b, u))) return false;
   u.shots--;
   strike(b, u, enemy, true);
   endTurn(b);
@@ -182,8 +188,29 @@ export function actDefend(b) {
 // --- Комп'ютер ---
 const value = (u) => troopOf(u).price * u.count;
 
+// Некерований загін: стріляє чи б'є випадковий загін (свій чи чужий), інакше йде до випадкового.
+const wildCanShoot = (b, u) => !!troopOf(u).shots && u.shots > 0 && !alive(b).some((v) => v !== u && cheb(u, v) === 1);
+function wildAct(b, u) {
+  const others = alive(b).filter((v) => v !== u);
+  const pick = (list) => list[Math.floor(b.random() * list.length)];
+  b.log.push(`${nameOf(b, u)} не слухаються наказів!`);
+  if (wildCanShoot(b, u)) return actShoot(b, pick(others));
+  const reach = reachable(b, u);
+  const targets = others.filter((v) => meleeFrom(b, u, v, reach));
+  if (targets.length) return actAttack(b, pick(targets));
+  const goal = pick(others);
+  let best = null, bestD = cheb(u, goal);
+  for (const k of reach.keys()) {
+    const [x, y] = k.split(',').map(Number);
+    const d = cheb({ x, y }, goal);
+    if (d < bestD) { bestD = d; best = { x, y }; }
+  }
+  return best ? actMove(b, best.x, best.y) : actWait(b);
+}
+
 export function aiAct(b) {
   const u = currentUnit(b);
+  if (isWild(u)) return wildAct(b, u);
   const foes = alive(b, enemySide(u.side));
   if (canShoot(b, u)) {
     return actShoot(b, foes.reduce((a, e) => (value(e) > value(a) ? e : a)));

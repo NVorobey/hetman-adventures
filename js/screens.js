@@ -67,6 +67,7 @@ export function buildHireView(state, dwelling, onHire) {
 export function buildArmyView(state, onDismiss, onToggle) {
   const root = el('div', 'hire');
   root.append(el('div', '', `Авторитет: ${formatMoney(state.hero.authority)} — це межа ваги для кожного загону окремо`));
+  root.append(el('div', 'hire-note', 'Загін, більший за «Макс.», некерований: у бою ходить сам і може атакувати своїх.'));
   root.append(el('div', '', `У бою: ${battleCount(state.army)} з ${OPTIONS.battleSquads} загонів · у запасі: ${state.army.length - battleCount(state.army)}`));
   if (!state.army.length) {
     root.append(el('div', 'hire-note', 'Армії поки немає. Наймайте війська в цегляних пірамідках.'));
@@ -79,7 +80,10 @@ export function buildArmyView(state, onDismiss, onToggle) {
   const lines = upkeepLines(state.army);
   for (const l of lines) {
     const tr = el('tr');
-    tr.append(el('td', '', l.name), el('td', '', formatMoney(l.count)),
+    const wild = l.count > authorityCap(state.hero, l.troop);
+    const nameTd = el('td', '', l.name);
+    if (wild) { nameTd.append(el('div', 'wild', 'некеровані')); nameTd.title = 'Авторитету не вистачає — у бою діють самі'; }
+    tr.append(nameTd, el('td', '', formatMoney(l.count)),
       el('td', '', formatMoney(authorityCap(state.hero, l.troop))), el('td', '', formatMoney(l.total)));
     const squad = state.army.find((u) => u.troop === l.troop);
     const where = el('td');

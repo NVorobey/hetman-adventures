@@ -16,7 +16,7 @@ import { createBattle, survivors } from './battle/engine.js';
 import { createBattleView } from './battle/view.js';
 import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
-import { hire, dismiss, toggleBattle, fillBattle } from './army.js';
+import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
 import { shipOption, rentOrCallShip } from './ship.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
@@ -322,7 +322,7 @@ function startBattle(enemy, mine, enemyAttacks) {
   input.setEnabled(false);
   if (overviewOpen) toggleOverview(false);
   if (!enemyAttacks) spendTime(OPTIONS.stepHours); // бій — дія, забирає годину
-  const start = mine.map((u) => ({ troop: u.troop, count: u.count }));
+  const start = mine.map((u) => ({ troop: u.troop, count: u.count, cap: authorityCap(state.hero, u.troop) }));
   const enemyStart = enemy.army.map((u) => ({ ...u }));
   const side = enemyAttacks ? 'B' : 'A';
   const b = enemyAttacks ? createBattle(enemyStart, start, 'B') : createBattle(start, enemyStart, 'A');

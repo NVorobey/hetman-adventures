@@ -1,7 +1,7 @@
 // Екран бою: малювання поля, вибір дій гравцем, ходи комп'ютера.
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, meleeFrom, isObstacle,
-  actMove, actAttack, actShoot, actWait, actDefend, aiAct,
+  actMove, actAttack, actShoot, actWait, actDefend, aiAct, isWild,
 } from './engine.js';
 
 const AI_DELAY = 550; // мс між ходами комп'ютера
@@ -23,7 +23,8 @@ export function createBattleView() {
     ox = Math.floor((w - cell * W) / 2); oy = Math.floor((h - cell * H) / 2);
   }
 
-  const isPlayerTurn = () => b && !b.over && currentUnit(b).side === b.playerSide;
+  // Хід гравця — лише для керованих загонів; некеровані ходять самі.
+  const isPlayerTurn = () => b && !b.over && currentUnit(b).side === b.playerSide && !isWild(currentUnit(b));
 
   // Що станеться, якщо гравець торкнеться клітинки.
   function actionAt(x, y) {
@@ -90,9 +91,13 @@ export function createBattleView() {
       ctx.fillStyle = `rgba(242,194,48,${0.35 + 0.25 * Math.sin(time * 5)})`;
       ctx.fillRect(ox + v.x * cell, oy + v.y * cell, cell, cell);
     }
-    ctx.fillStyle = mine ? '#2a4fa8' : '#a8322d';
+    const wild = isWild(v); // некерований — фіолетовий з пунктиром
+    ctx.fillStyle = wild ? '#6b3fa0' : mine ? '#2a4fa8' : '#a8322d';
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = mine ? '#9cc0ff' : '#ffb0a8'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = wild ? '#e0b0ff' : mine ? '#9cc0ff' : '#ffb0a8'; ctx.lineWidth = 2;
+    if (wild) ctx.setLineDash([4, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
     if (t.fly) { // крила
       ctx.fillStyle = mine ? '#9cc0ff' : '#ffb0a8';
       for (const s of [-1, 1]) {
@@ -122,7 +127,7 @@ export function createBattleView() {
     logEl.textContent = b.log.slice(-3).join('\n');
     if (b.over) { info.textContent = 'Бій закінчено'; return; }
     const u = currentUnit(b), t = troopOf(u);
-    const who = u.side === b.playerSide ? 'Ваш хід' : 'Хід ворога';
+    const who = isWild(u) ? `Некеровані (слухаються до ${u.cap})` : u.side === b.playerSide ? 'Ваш хід' : 'Хід ворога';
     const extra = t.shots ? ` · стріл: ${u.shots}${canShoot(b, u) ? '' : ' (ворог поруч — лише врукопаш)'}` : '';
     info.textContent = `${who}: ${t.name} × ${u.count}${t.fly ? ' · літають' : ''}${extra}`;
     for (const btn of root.querySelectorAll('[data-act]')) btn.disabled = !isPlayerTurn();
