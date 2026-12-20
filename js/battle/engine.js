@@ -38,6 +38,8 @@ export function createBattle(squadsA, squadsB, playerSide, random = Math.random)
     const x = 2 + Math.floor(random() * (W - 4)), y = Math.floor(random() * H);
     b.obstacles.add(key(x, y));
   }
+  // Нападник б'є першим: на початку бою всі його загони ходять один цикл раніше за захисника.
+  b.opening = squadsA.length;
   nextTurn(b);
   return b;
 }
@@ -59,6 +61,7 @@ function startTurn(u) {
 }
 
 function nextTurn(b) {
+  if (b.opening > 0) { b.opening--; b.nextSide = 'A'; }
   const side = b.nextSide;
   const own = alive(b, side);
   let fresh = own.filter((u) => !u.acted);
