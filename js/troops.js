@@ -29,3 +29,10 @@ export const DWELLING_MAX_BY_TIER = { 1: 10000, 2: 4000, 3: 1600, 4: 630, 5: 250
 export function dwellingMax(troopId) {
   return DWELLING_MAX_BY_TIER[TROOP_BY_ID[troopId]?.tier] ?? 0;
 }
+
+// «Вага» солдата для ліміту авторитету: сума (вага × кількість) по всій армії ≤ авторитет.
+export const WEIGHT_BY_TIER = { 1: 1, 2: 2, 3: 4, 4: 8, 5: 15, 6: 30 };
+
+export function troopWeight(troopId) {
+  return WEIGHT_BY_TIER[TROOP_BY_ID[troopId]?.tier] ?? 1;
+}

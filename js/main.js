@@ -11,6 +11,8 @@ import { createUI } from './ui.js';
 import { dwellingAt, discoverDwellings, troopName, weeklyRefill } from './dwellings.js';
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
 import { chestAt, initChests, tickChests, openChest } from './chests.js';
+import { hire, dismiss } from './army.js';
+import { buildHireView, buildArmyView } from './screens.js';
 import {
   SLOTS, saveToSlot, readSlot, deserialize, exportToFile, importFromFile, describeSave,
 } from './save.js';
@@ -53,7 +55,9 @@ function toggleOverview(open = !overviewOpen) {
   hud.hidden = open;
 }
 window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement) return;
   if (e.code === 'KeyM' && !e.repeat) { e.preventDefault(); toggleOverview(); }
+  if (e.code === 'KeyI' && !e.repeat) { e.preventDefault(); openArmy(); }
 });
 mapBtn.addEventListener('click', () => toggleOverview());
 canvas.addEventListener('pointerdown', () => { if (overviewOpen) toggleOverview(false); });
@@ -83,13 +87,41 @@ function takeChest(chest) {
   }, () => input.setEnabled(true));
 }
 
+// Після вікна, де минав час (найм), показуємо тижневі звіти, якщо тиждень скінчився.
+const afterAction = () => showWeekReports(() => input.setEnabled(!isTimeOver(state.clock)));
+
 function enterDwelling(d) {
   input.setEnabled(false);
-  ui.open(
-    { heading: 'Пірамідка', text: `Тут можна найняти: ${troopName(d)}.\nДоступно: ${formatMoney(d.stock)}.\nСам найм з'явиться найближчим часом.` },
-    () => input.setEnabled(true),
-  );
+  ui.open({
+    heading: 'Пірамідка',
+    content: buildHireView(state, d, (n) => {
+      const cost = hire(state, d, n);
+      spendTime(OPTIONS.stepHours); // найм — дія, забирає годину
+      updateClock();
+      autosaveSoon();
+      ui.toast(`Найнято: ${troopName(d)} × ${formatMoney(n)} за ${formatMoney(cost)}`);
+      ui.replaceClose();
+      enterDwelling(d); // оновити вікно
+    }),
+  }, afterAction);
 }
+
+function openArmy() {
+  if (ui.isOpen()) return;
+  if (overviewOpen) toggleOverview(false);
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Армія',
+    content: buildArmyView(state, (troopId) => {
+      dismiss(state.army, troopId);
+      autosaveSoon();
+      ui.replaceClose();
+      openArmy();
+    }),
+    closeLabel: 'Повернутися',
+  }, () => input.setEnabled(!isTimeOver(state.clock)));
+}
+document.getElementById('army-btn').addEventListener('click', openArmy);
 
 function update(dt) {
   const { hero } = state;
