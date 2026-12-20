@@ -12,7 +12,7 @@ import { dwellingAt, discoverDwellings, troopName, weeklyRefill } from './dwelli
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
 import { chestAt, initChests, tickChests, openChest, freeTiles } from './chests.js';
 import {
-  enemyAt, placeEnemies, refillEnemies, ensureStronger, describeArmy, refuseBattle, moveChasers, armyLoadOf,
+  enemyAt, placeEnemies, refillEnemies, describeArmy, refuseBattle, moveChasers, armyLoadOf,
 } from './enemies.js';
 import { createBattle, survivors } from './battle/engine.js';
 import { createBattleView } from './battle/view.js';
@@ -408,7 +408,6 @@ function spendTime(hours) {
   }
   tickChests(state.map, state.hero, state.clock.hoursLeft);
   tickMarkets(state.map, state.clock.hoursLeft);
-  ensureStronger(state.map, state.hero, state.army); // армія могла вирости — завжди є хоча б 2 сильніші вороги
   const chase = moveChasers(state.map, state.hero);
   ambush = chase.attacker ?? ambush;
   if (chase.gaveUp.length) ui.toast('Переслідувач відстав і відмовився від погоні');

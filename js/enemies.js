@@ -75,34 +75,24 @@ export function spawnEnemy(map, hero, random = Math.random, load = null) {
   return enemy;
 }
 
-// На карті завжди OPTIONS.startEnemies ворогів. Замість переможеного з'являється новий:
-// сила = середнє (сила армії героя, сила переможеного) × 0,9…1,4. Потім — перевірка «сильніших».
+// На карті завжди OPTIONS.startEnemies ворогів. Замість переможеного з'являється новий.
+// Сила ворога визначається лише в момент появи і далі не змінюється:
+//  • якщо на карті менше ніж OPTIONS.strongerEnemies ворогів, сильніших за бойову армію героя, —
+//    новий буде сильнішим: сила героя × 1,2…1,6;
+//  • інакше — (сила армії героя + сила переможеного) ÷ 2 × 0,9…1,4 (або за відстанню, якщо переможеного немає).
 // Повертає кількість нових.
 export function refillEnemies(map, hero, army, defeatedLoad = null, random = Math.random) {
+  const P = playerPower(army);
   let n = 0;
   while (map.enemies.length < OPTIONS.startEnemies) {
-    const load = defeatedLoad === null ? null
-      : (playerPower(army) + defeatedLoad) / 2 * (0.9 + random() * 0.5);
+    const stronger = map.enemies.filter((e) => armyLoadOf(e.army) > P).length;
+    let load = null;
+    if (P > 0 && stronger < OPTIONS.strongerEnemies) load = Math.ceil(P * (1.2 + random() * 0.4));
+    else if (defeatedLoad !== null) load = (P + defeatedLoad) / 2 * (0.9 + random() * 0.5);
     if (!spawnEnemy(map, hero, random, load)) break;
     n++;
   }
-  ensureStronger(map, hero, army, random);
   return n;
-}
-
-// Щонайменше OPTIONS.strongerEnemies ворогів мають бути сильніші за бойову армію героя.
-// Бракує — найслабший з невидимих герою ворогів (поза вікном 5×5) посилюється до ×1,2…1,6 сили героя.
-export function ensureStronger(map, hero, army, random = Math.random) {
-  const P = playerPower(army);
-  const stronger = () => map.enemies.filter((e) => armyLoadOf(e.army) > P).length;
-  while (stronger() < OPTIONS.strongerEnemies) {
-    const weak = map.enemies
-      .filter((e) => armyLoadOf(e.army) <= P && Math.max(Math.abs(e.x - hero.x), Math.abs(e.y - hero.y)) > 2)
-      .sort((a, b) => armyLoadOf(a.army) - armyLoadOf(b.army))[0];
-    if (!weak) break;
-    weak.army = armyOfLoad(Math.max(5, Math.ceil(P * (1.2 + random() * 0.4))), random);
-    weak.chasing = false;
-  }
 }
 
 // Розставляє ворогів на новій карті.
