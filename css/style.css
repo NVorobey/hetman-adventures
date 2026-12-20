@@ -187,3 +187,7 @@ html, body {
 .battle-log { white-space: pre-line; font-size: 13px; line-height: 1.35; min-height: 3.9em; opacity: 0.85; text-align: center; }
 .battle-actions { display: flex; gap: 8px; justify-content: center; }
 .battle-actions .btn { flex: 0 1 140px; min-width: 0; padding: 10px 6px; }
+
+/* Кнопки праворуч угорі — сіткою 2×2, щоб не залазили на карту на телефоні. */
+.top-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.top-buttons .map-btn { padding: 8px 10px; }

@@ -65,6 +65,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || battleView.isActive()) return;
   if (e.code === 'KeyM' && !e.repeat) { e.preventDefault(); toggleOverview(); }
   if (e.code === 'KeyI' && !e.repeat) { e.preventDefault(); openArmy(); }
+  if (e.code === 'KeyE' && !e.repeat) { e.preventDefault(); endWeek(); }
 });
 mapBtn.addEventListener('click', () => toggleOverview());
 canvas.addEventListener('pointerdown', () => { if (overviewOpen) toggleOverview(false); });
@@ -255,6 +256,33 @@ function showBattleReport(r) {
   input.setEnabled(false);
   ui.open({ heading: head, text: lines.join('\n'), closeLabel: 'Далі' }, afterAction);
 }
+
+// --- Кінець тижня (E або кнопка «Тиждень») ---
+// Герой чекає до кінця поточного тижня: минає решта годин, далі звичайний тижневий звіт.
+function canAct() {
+  return state.map && !ui.isOpen() && !overviewOpen && !battleView.isActive()
+    && !isMoving(state.hero) && !isTimeOver(state.clock);
+}
+function endWeek() {
+  if (!canAct()) return;
+  input.setEnabled(false);
+  spendTime(hoursToNextWeek(state.clock));
+  autosaveSoon();
+  showWeekReports(() => {
+    if (isTimeOver(state.clock)) gameOverByTime();
+    else input.setEnabled(true);
+  });
+}
+document.getElementById('week-btn').addEventListener('click', () => {
+  if (!canAct()) return;
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Закінчити тиждень?',
+    text: `Герой відпочиватиме ${hoursToNextWeek(state.clock)} год до кінця тижня.`,
+    closeLabel: 'Скасувати',
+    buttons: [{ label: 'Так, чекати', onClick() { ui.replaceClose(); input.setEnabled(true); endWeek(); } }],
+  }, resumeInput);
+});
 
 // --- Час ---
 function spendTime(hours) {
