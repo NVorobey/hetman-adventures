@@ -33,10 +33,21 @@ export function createRenderer(canvas) {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
     // Вікно огляду: рівно viewTiles × viewTiles клітинок, вписане в екран.
-    view.tile = Math.floor(Math.min(view.width, view.height) / CONFIG.viewTiles);
+    // У портретному режимі (телефон) не ховаємо карту під кнопками вгорі й хрестиком унизу.
+    let top = 0, bottom = view.height;
+    if (view.height > view.width) {
+      const bar = document.querySelector('.top-right')?.getBoundingClientRect();
+      const pad = document.getElementById('dpad');
+      const padRect = pad && pad.offsetParent ? pad.getBoundingClientRect() : null;
+      if (bar) top = Math.ceil(bar.bottom) + 6;
+      if (padRect) bottom = Math.floor(padRect.top) - 6;
+      if (bottom - top < view.width * 0.75) { top = 0; bottom = view.height; } // місця замало — як раніше
+    }
+    const avail = bottom - top;
+    view.tile = Math.floor(Math.min(view.width, avail) / CONFIG.viewTiles);
     view.size = view.tile * CONFIG.viewTiles;
     view.ox = Math.floor((view.width - view.size) / 2);
-    view.oy = Math.floor((view.height - view.size) / 2);
+    view.oy = top + Math.floor((avail - view.size) / 2);
   }
 
   // Малює щось, намальоване в базовому розмірі artSize, у клітинці розміру view.tile.
@@ -76,8 +87,9 @@ export function createRenderer(canvas) {
         }
         break;
       case 'bridge':
-        // Міст: вода під ним і дерев'яний настил з поручнями.
-        ctx.fillStyle = TERRAIN.water.color;
+      case 'sandBridge':
+        // Міст: вода (або пісок) під ним і дерев'яний настил з поручнями.
+        ctx.fillStyle = terrainId === 'bridge' ? TERRAIN.water.color : TERRAIN.desert.color;
         ctx.fillRect(px, py, s, s);
         ctx.fillStyle = '#9a6a3c';
         ctx.fillRect(px, py + s * 0.25, s, s * 0.5);

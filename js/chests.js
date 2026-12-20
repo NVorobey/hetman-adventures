@@ -17,7 +17,7 @@ export function freeTiles(map, hero) {
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       if (!isPassable(map, x, y)) continue;
-      if (map.tiles[y * map.width + x] === 'bridge') continue;
+      if (map.tiles[y * map.width + x] === 'bridge' || map.tiles[y * map.width + x] === 'sandBridge') continue;
       if (cityAt(map, x, y) || chestAt(map, x, y)) continue;
       if (map.dwellings.some((d) => d.x === x && d.y === y)) continue;
       if (map.enemies?.some((e) => e.x === x && e.y === y)) continue;

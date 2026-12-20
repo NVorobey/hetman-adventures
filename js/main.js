@@ -17,7 +17,10 @@ import { createBattleView } from './battle/view.js';
 import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle } from './army.js';
-import { buildHireView, buildArmyView } from './screens.js';
+import { buildHireView, buildArmyView, buildCityView, buildBuildView } from './screens.js';
+import {
+  WORKER_BY_ID, emptyWorkers, initCityWorkers, weeklyWorkers, hireWorkers, jobAt, doJob,
+} from './workers.js';
 import {
   SLOTS, saveToSlot, readSlot, deserialize, exportToFile, importFromFile, describeSave,
 } from './save.js';
@@ -28,7 +31,7 @@ const clockEl = document.getElementById('clock');
 
 // Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
 // economy — гроші й зарплата; army — найняті загони [{ troop, count }].
-const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [] };
+const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers() };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
 window.game = state;
@@ -66,17 +69,54 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) { e.preventDefault(); toggleOverview(); }
   if (e.code === 'KeyI' && !e.repeat) { e.preventDefault(); openArmy(); }
   if (e.code === 'KeyE' && !e.repeat) { e.preventDefault(); endWeek(); }
+  if (e.code === 'KeyB' && !e.repeat) { e.preventDefault(); openBuild(); }
 });
 mapBtn.addEventListener('click', () => toggleOverview());
 canvas.addEventListener('pointerdown', () => { if (overviewOpen) toggleOverview(false); });
 
 function enterCity(city) {
   input.setEnabled(false);
-  ui.open(
-    { heading: city.name, text: 'Тут згодом будуть найм військ, торгівля й контракти.' },
-    () => input.setEnabled(true),
-  );
+  ui.open({
+    heading: city.name,
+    text: 'Згодом тут будуть торгівля, корабель і контракти.',
+    content: buildCityView(state, city, (id, n) => {
+      const got = hireWorkers(city, state.economy, state.workers, id, n);
+      if (got) {
+        spendTime(OPTIONS.stepHours); // найм — дія, забирає годину
+        autosaveSoon();
+        ui.toast(`Найнято: ${WORKER_BY_ID[id].name.toLowerCase()} × ${got}`);
+      }
+      ui.replaceClose();
+      enterCity(city); // оновити вікно
+    }),
+    closeLabel: 'Вийти з міста',
+  }, afterAction);
 }
+
+// --- Будівництво (B або кнопка «Будувати») ---
+function openBuild() {
+  if (!canAct()) return;
+  input.setEnabled(false);
+  const job = (x, y) => jobAt(state.map, x, y, state.workers, state.hero);
+  ui.open({
+    heading: 'Будівництво',
+    content: buildBuildView(state, job, (dx, dy) => {
+      const x = state.hero.x + dx, y = state.hero.y + dy;
+      const j = job(x, y);
+      ui.replaceClose();
+      if (!j.to) { resumeInput(); return; }
+      doJob(state.map, x, y, state.workers, j);
+      ui.toast(`${j.worker.name}: готово (${j.worker.verb})`);
+      spendTime(OPTIONS.workHours);
+      revealAroundHero();
+      updateHud();
+      autosaveSoon();
+      afterAction();
+    }),
+    closeLabel: 'Скасувати',
+  }, resumeInput);
+}
+document.getElementById('build-btn').addEventListener('click', openBuild);
 
 function takeChest(chest) {
   const r = openChest(state.map, chest, state.economy, state.hero);
@@ -293,6 +333,7 @@ function spendTime(hours) {
     pendingReports.push({
       ...settleWeekAndFill(),
       refill: weeklyRefill(state.map),
+      workers: weeklyWorkers(state.map),
       weeksLeft: w - 1,
     });
   }
@@ -329,6 +370,10 @@ function showWeekReports(then) {
       ? `Пірамідки з цим військом поповнено до максимуму (${r.refill.refilled}).`
       : 'Знайдених пірамідок з цим військом поки немає.',
   ];
+  if (r.workers) {
+    lines.push('', `До міста ${r.workers.city} прибули робітники: `
+      + Object.entries(r.workers.added).map(([id, n]) => `${WORKER_BY_ID[id].name.toLowerCase()} +${n}`).join(', ') + '.');
+  }
   ui.open(
     { heading: `Тиждень минув (лишилось ${r.weeksLeft})`, text: lines.join('\n'), closeLabel: 'Далі' },
     () => { input.setEnabled(true); showWeekReports(then); },
@@ -382,6 +427,8 @@ function newGame() {
   state.clock = createClock(OPTIONS.totalWeeks);
   state.economy = createEconomy();
   state.army = [];
+  state.workers = emptyWorkers();
+  initCityWorkers(state.map);
   initChests(state.map, state.hero, state.clock.hoursLeft);
   placeEnemies(state.map, state.hero);
   pendingReports.length = 0;
@@ -405,6 +452,7 @@ function loadData(data) {
   state.clock = parts.clock;
   state.economy = parts.economy;
   state.army = parts.army;
+  state.workers = parts.workers;
   pendingReports.length = 0;
   ambush = null;
   afterStateChange();
@@ -416,6 +464,7 @@ function afterStateChange() {
   revealAroundHero();
   updateHud();
   updateClock();
+  renderer.resize(); // розмір панелі вгорі вже відомий — вписуємо карту між нею і хрестиком
 }
 
 // Автозбереження: не частіше ніж раз на 2 секунди, а також коли вкладку ховають/закривають.

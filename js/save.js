@@ -4,10 +4,11 @@
 // Формат має номер версії. Коли додамо ресурси, війська тощо — підвищимо версію
 // і допишемо міграцію старих збережень у migrate().
 import { TERRAIN, TERRAIN_BY_CHAR, LEGACY_CHARS } from './terrain.js';
+import { initCityWorkers, emptyWorkers } from './workers.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 8; // 8: вороги на карті (map.enemies); // 2: пірамідки; 3: гроші й армія; 4: скрині; 5: авторитет; 6: запас у пірамідках; 7: бій/запас загонів
+export const SAVE_VERSION = 9; // 9: робітники (у містах і в героя)
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -27,7 +28,7 @@ export function serialize(state) {
       height: map.height,
       tiles: map.tiles.map((id) => CHAR_BY_TERRAIN[id]).join(''),
       explored: Array.from(map.explored).join(''),
-      cities: map.cities.map((c) => ({ ...c })),
+      cities: map.cities.map((c) => ({ ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers } })),
       dwellings: map.dwellings.map((d) => ({ ...d })),
       chests: map.chests.map((c) => ({ x: c.x, y: c.y })),
       nextChestAt: map.nextChestAt,
@@ -41,6 +42,7 @@ export function serialize(state) {
     clock: { hoursLeft: clock.hoursLeft },
     economy: { gold: state.economy.gold, salary: state.economy.salary },
     army: state.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
+    workers: { ...state.workers },
     // Згодом: товари, робітники, заклинання, доступні континенти…
   };
 }
@@ -60,7 +62,7 @@ export function deserialize(data) {
   const map = {
     name: m.name, width: m.width, height: m.height, tiles,
     explored: Uint8Array.from(m.explored, (ch) => (ch === '1' ? 1 : 0)),
-    cities: m.cities.map((c) => ({ ...c })),
+    cities: m.cities.map((c) => ({ ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers } })),
     dwellings: (m.dwellings ?? []).map((d) => ({ ...d })),
     chests: m.chests.map((c) => ({ x: c.x, y: c.y })),
     nextChestAt: m.nextChestAt,
@@ -76,6 +78,7 @@ export function deserialize(data) {
     clock: { hoursLeft: data.clock.hoursLeft },
     economy: { gold: data.economy.gold, salary: data.economy.salary },
     army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
+    workers: { ...emptyWorkers(), ...data.workers },
   };
 }
 
@@ -103,6 +106,11 @@ function migrate(data) {
     data.version = 7;
   }
   if (data.version === 7) { data.map.enemies = null; data.version = 8; } // main.js розставить ворогів
+  if (data.version === 8) { // до робітників: міста отримують стартовий запас
+    initCityWorkers(data.map);
+    data.workers = emptyWorkers();
+    data.version = 9;
+  }
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

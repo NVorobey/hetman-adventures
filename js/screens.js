@@ -3,6 +3,7 @@ import { OPTIONS } from './config.js';
 import { TROOP_BY_ID, troopWeight } from './troops.js';
 import { armyLoad, hireLimit, battleCount } from './army.js';
 import { upkeepLines, formatMoney } from './economy.js';
+import { WORKERS } from './workers.js';
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -100,5 +101,54 @@ export function buildArmyView(state, onDismiss, onToggle) {
   }
   root.append(table, el('div', 'hire-note', `«У бою» / «Запас» — змінити склад; ✕ — розпустити (двічі). Запас у бою викликати не можна.`),
     el('div', 'hire-total', `Утримання армії: ${formatMoney(lines.reduce((a, l) => a + l.total, 0))} на тиждень`));
+  return root;
+}
+
+// Вікно міста: найм робітників. onHire(id, n).
+export function buildCityView(state, city, onHire) {
+  const root = el('div', 'hire');
+  root.append(el('div', '', `Гроші: ${formatMoney(state.economy.gold)}`));
+  root.append(el('div', 'hire-note', 'Робітники: 1 робітник = 1 клітинка роботи (потім іде). Утримання не потрібне. Робота забирає день.'));
+  const table = el('table', 'army-list');
+  const head = el('tr');
+  for (const h of ['Робітники', 'Ціна', 'У місті', 'У вас', '']) head.append(el('th', '', h));
+  table.append(head);
+  for (const w of WORKERS) {
+    const tr = el('tr');
+    const can = Math.min(city.workers[w.id], Math.floor(state.economy.gold / w.price));
+    const cell = el('td');
+    for (const [label, n] of [['+1', 1], ['Усі', can]]) {
+      const b = el('button', '', label);
+      b.disabled = can < 1;
+      b.addEventListener('click', () => onHire(w.id, n));
+      cell.append(b, ' ');
+    }
+    tr.append(el("td", "", w.name), el('td', '', formatMoney(w.price)), el('td', '', String(city.workers[w.id])),
+      el('td', '', String(state.workers[w.id])), cell);
+    tr.firstChild.title = w.verb;
+    table.append(tr);
+  }
+  root.append(table);
+  root.append(el('div', 'hire-note', WORKERS.map((w) => `${w.name} — ${w.verb}`).join(' · ')));
+  root.append(el('div', 'hire-note', 'Будувати: кнопка «Будувати» або клавіша B, стоячи поруч із клітинкою.'));
+  return root;
+}
+
+// Вікно будівництва: 3×3 напрямки навколо героя. onPick(dx, dy).
+const ARROWS = { '-1,-1': '↖', '0,-1': '↑', '1,-1': '↗', '-1,0': '←', '1,0': '→', '-1,1': '↙', '0,1': '↓', '1,1': '↘' };
+export function buildBuildView(state, jobAt, onPick) {
+  const root = el('div', 'hire');
+  root.append(el('div', '', 'У вас: ' + WORKERS.map((w) => `${w.name.toLowerCase()} ${state.workers[w.id]}`).join(', ')));
+  const grid = el('div', 'build-grid');
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) { grid.append(el('div', 'build-hero', 'Герой')); continue; }
+    const job = jobAt(state.hero.x + dx, state.hero.y + dy);
+    const b = el('button', '', '');
+    b.append(el('b', '', ARROWS[`${dx},${dy}`]), el('small', '', job.to ? job.worker.verb : job.reason));
+    b.disabled = !job.to;
+    b.addEventListener('click', () => onPick(dx, dy));
+    grid.append(b);
+  }
+  root.append(grid);
   return root;
 }

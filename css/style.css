@@ -188,6 +188,16 @@ html, body {
 .battle-actions { display: flex; gap: 8px; justify-content: center; }
 .battle-actions .btn { flex: 0 1 140px; min-width: 0; padding: 10px 6px; }
 
-/* Кнопки праворуч угорі — сіткою 2×2, щоб не залазили на карту на телефоні. */
-.top-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.top-buttons .map-btn { padding: 8px 10px; }
+/* Кнопки праворуч угорі — сіткою по 3 в ряд, щоб не залазили на карту на телефоні. */
+.top-buttons { display: grid; grid-template-columns: repeat(3, auto); gap: 6px; }
+.top-buttons .map-btn { padding: 7px 9px; font-size: 14px; }
+
+/* --- Будівництво --- */
+.build-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0; }
+.build-grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; padding: 6px 4px;
+  border: 1px solid #c9a84a; border-radius: 8px; background: transparent; color: #f2e6c4; cursor: pointer; }
+.build-grid button b { font-size: 20px; }
+.build-grid button small { font-size: 12px; line-height: 1.2; }
+.build-grid button:disabled { opacity: 0.4; cursor: default; }
+.build-hero { display: flex; align-items: center; justify-content: center; color: #f2c230; font-weight: 600; }
+.army-list button:disabled { opacity: 0.4; }
