@@ -90,6 +90,14 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Дерев'яний причал у бік води.
+  function drawPier(px, py, s, { dx, dy }) {
+    ctx.fillStyle = '#8a6239';
+    const cx = px + s / 2, cy = py + s / 2;
+    if (dx) ctx.fillRect(dx > 0 ? cx : cx - s * 0.95, cy + s * 0.2, s * 0.95, s * 0.14);
+    else ctx.fillRect(cx - s * 0.07, dy > 0 ? cy : cy - s * 0.95, s * 0.14, s * 0.95);
+  }
+
   function drawCity(px, py, s) {
     const wall = '#c9b48a', dark = '#7a6847', roof = '#a8322d';
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -166,6 +174,7 @@ export function createRenderer(canvas) {
     }
     for (const c of map.cities) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
+      if (c.coast) drawPier(c.x * s - camX, c.y * s - camY, s, c.coast);
       drawCity(c.x * s - camX, c.y * s - camY, s);
       drawLabel(c.name, (c.x + 0.5) * s - camX, (c.y + 1) * s - camY + 2);
     }

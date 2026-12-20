@@ -27,6 +27,18 @@ export function createMapFromRows(def) {
     }
   }
 
+  // Місто на березі: поруч (по сторонах) є вода. Знадобиться для кораблів.
+  for (const c of cities) {
+    c.coast = null;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = c.x + dx, ny = c.y + dy;
+      if (nx >= 0 && ny >= 0 && nx < width && ny < height && tiles[ny * width + nx] === TERRAIN.water.id) {
+        c.coast = { dx, dy };
+        break;
+      }
+    }
+  }
+
   return { name: def.name, width, height, tiles, cities, start };
 }
 

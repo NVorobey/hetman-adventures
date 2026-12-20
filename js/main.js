@@ -20,6 +20,9 @@ const state = {
   camera: createCamera(),
 };
 
+// Для налагодження з консолі браузера: game.hero, game.map …
+window.game = state;
+
 const renderer = createRenderer(canvas);
 const ui = createUI();
 const input = createInput(canvas, document.getElementById('dpad'), {
