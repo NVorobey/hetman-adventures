@@ -55,6 +55,7 @@ const enemySide = (s) => (s === 'A' ? 'B' : 'A');
 function startTurn(u) {
   u.retaliated = false; // відповідь — раз між власними ходами
   u.defending = false;
+  u.movesLeft = troopOf(u).speed;
 }
 
 function nextTurn(b) {
@@ -72,12 +73,13 @@ function nextTurn(b) {
 export function selectable(b) {
   const u = currentUnit(b);
   if (!u || b.over || u.side !== b.playerSide) return [];
+  if (hasMoved(u)) return [];
   return alive(b, u.side).filter((v) => !v.acted && !isWild(v));
 }
 
 export function selectUnit(b, v) {
   const u = currentUnit(b);
-  if (v === u || !selectable(b).includes(v) || isWild(u)) return false;
+  if (v === u || !selectable(b).includes(v) || isWild(u) || hasMoved(u)) return false;
   b.current = v.id;
   startTurn(v);
   return true;
@@ -94,11 +96,12 @@ function endTurn(b) {
 // Клітинки, куди загін може піти: Map("x,y" → відстань).
 export function reachable(b, u) {
   const t = troopOf(u);
+  const steps = u.movesLeft ?? t.speed; // кроків, що лишились у цьому ході
   const out = new Map();
   if (t.fly) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const d = cheb(u, { x, y });
-      if (d > 0 && d <= t.speed && free(b, x, y)) out.set(key(x, y), d);
+      if (d > 0 && d <= steps && free(b, x, y)) out.set(key(x, y), d);
     }
     return out;
   }
@@ -106,7 +109,7 @@ export function reachable(b, u) {
   const seen = new Set([key(u.x, u.y)]);
   while (q.length) {
     const [x, y, d] = q.shift();
-    if (d === t.speed) continue;
+    if (d >= steps) continue;
     for (const [dx, dy] of DIRS) {
       const nx = x + dx, ny = y + dy, k = key(nx, ny);
       if (seen.has(k) || !free(b, nx, ny)) continue;
@@ -165,14 +168,24 @@ function strike(b, att, def, ranged) {
 }
 
 // --- Дії поточного загону ---
-export function actMove(b, x, y) {
+// keepTurn — для гравця: стрілець зі стрілами, у якого лишився хоч 1 крок, може ще стріляти
+// (або йти/бити далі). Комп'ютер після руху завжди передає хід.
+export function actMove(b, x, y, keepTurn = false) {
   const u = currentUnit(b);
-  if (!reachable(b, u).has(key(x, y))) return false;
+  const d = reachable(b, u).get(key(x, y));
+  if (d === undefined) return false;
   u.x = x; u.y = y;
+  u.movesLeft = (u.movesLeft ?? troopOf(u).speed) - d;
   b.log.push(`${nameOf(b, u)} переходять`);
+  if (keepTurn && canContinue(u)) return true;
   endTurn(b);
   return true;
 }
+
+// Чи може загін після руху ще діяти в цьому ході (лише стрільці з пострілами й кроками).
+export const canContinue = (u) => !!troopOf(u).shots && u.shots > 0 && u.movesLeft >= 1;
+// Загін уже рушив у цьому ході (тоді переключитися на інший загін не можна).
+export const hasMoved = (u) => u.movesLeft !== undefined && u.movesLeft < troopOf(u).speed;
 
 export function actAttack(b, enemy) {
   const u = currentUnit(b);

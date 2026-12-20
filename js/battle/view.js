@@ -1,7 +1,7 @@
 // Екран бою: малювання поля, вибір дій гравцем, ходи комп'ютера.
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, meleeFrom, isObstacle,
-  actMove, actAttack, actShoot, actWait, actDefend, aiAct, isWild, selectable, selectUnit,
+  actMove, actAttack, actShoot, actWait, actDefend, aiAct, isWild, selectable, selectUnit, hasMoved,
 } from './engine.js';
 
 const AI_DELAY = 550; // мс між ходами комп'ютера
@@ -136,7 +136,8 @@ export function createBattleView() {
     if (b.over) { info.textContent = 'Бій закінчено'; return; }
     const u = currentUnit(b), t = troopOf(u);
     const who = isWild(u) ? `Некеровані (слухаються до ${u.cap})` : u.side === b.playerSide ? 'Ваш хід' : 'Хід ворога';
-    const extra = t.shots ? ` · стріл: ${u.shots}${canShoot(b, u) ? '' : ' (ворог поруч — лише врукопаш)'}` : '';
+    const extra = (t.shots ? ` · стріл: ${u.shots}${canShoot(b, u) ? '' : ' (ворог поруч — лише врукопаш)'}` : '')
+      + (hasMoved(u) ? ` · кроків лишилось: ${u.movesLeft} («Чекати» — завершити хід)` : '');
     const others = isPlayerTurn() ? selectable(b).length - 1 : 0;
     info.textContent = `${who}: ${t.name} × ${u.count}${t.fly ? ' · літають' : ''}${extra}`
       + (others > 0 ? ' · можна вибрати інший загін (жовта рамка)' : '');
@@ -171,7 +172,7 @@ export function createBattleView() {
     const a = actionAt(c.x, c.y);
     if (!a) return;
     if (a.kind === 'select') { selectUnit(b, a.target); updateInfo(); return; }
-    if (a.kind === 'move') actMove(b, a.x, a.y);
+    if (a.kind === 'move') actMove(b, a.x, a.y, true);
     else if (a.kind === 'attack') actAttack(b, a.target);
     else actShoot(b, a.target);
     step();
