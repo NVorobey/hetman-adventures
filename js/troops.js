@@ -11,7 +11,7 @@ export const TROOPS = [
   { id: 'archers',     name: 'Лучники',       tier: 2, price: 12,   hp: 3,   dmg: [1, 2],   att: 2,  def: 1,  speed: 2, shots: 12, shot: [2, 3] },
   { id: 'cossacks',    name: 'Козаки',        tier: 2, price: 15,   hp: 6,   dmg: [2, 4],   att: 4,  def: 2,  speed: 3 },
   { id: 'dwarves',     name: 'Гноми',         tier: 2, price: 13,   hp: 8,   dmg: [2, 3],   att: 3,  def: 5,  speed: 1 },
-  { id: 'elves',       name: 'Ельфи',         tier: 3, price: 33 ,  hp: 8,   dmg: [2, 3],   att: 4,  def: 3,  speed: 3, shots: 16, shot: [3, 4] },
+  { id: 'elves',       name: 'Ельфи',         tier: 3, price: 17,   hp: 8,   dmg: [2, 3],   att: 4,  def: 3,  speed: 3, shots: 16, shot: [3, 4] },
   { id: 'mavkas',      name: 'Мавки',         tier: 3, price: 42 ,  hp: 10,  dmg: [2, 4],   att: 4,  def: 3,  speed: 5, fly: true },
   { id: 'wolfmen',     name: 'Вовкулаки',     tier: 3, price: 50 ,  hp: 15,  dmg: [3, 5],   att: 5,  def: 3,  speed: 3 },
   { id: 'knights',     name: 'Лицарі',        tier: 4, price: 117,  hp: 30,  dmg: [5, 8],   att: 6,  def: 7,  speed: 2 },
