@@ -137,6 +137,35 @@ export function createRenderer(canvas) {
     else ctx.fillRect(cx - s * 0.07, dy > 0 ? cy : cy - s * 0.95, s * 0.14, s * 0.95);
   }
 
+  // Цегляна пірамідка найму військ.
+  function drawPyramid(px, py, s) {
+    const steps = 4, base = s * 0.8, stepH = s * 0.15;
+    const left = px + (s - base) / 2, bottom = py + s * 0.86;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(left - 2, bottom - 1, base + 4, s * 0.06);
+    for (let i = 0; i < steps; i++) {
+      const w = base * (1 - i / steps * 0.85), x = px + (s - w) / 2, y = bottom - (i + 1) * stepH;
+      ctx.fillStyle = i % 2 ? '#b5523a' : '#a4462f';
+      ctx.fillRect(x, y, w, stepH);
+      // шви між цеглинами
+      ctx.fillStyle = 'rgba(60,20,10,0.55)';
+      ctx.fillRect(x, y, w, 1);
+      const brick = s * 0.12;
+      for (let bx = x + (i % 2 ? brick / 2 : brick); bx < x + w - 1; bx += brick) ctx.fillRect(bx, y, 1, stepH);
+    }
+    // вхід
+    ctx.fillStyle = '#2a1a12';
+    ctx.fillRect(px + s * 0.44, bottom - stepH * 1.6, s * 0.12, stepH * 1.6);
+    // схрещені мечі над входом
+    ctx.strokeStyle = '#e8e4d8';
+    ctx.lineWidth = 2;
+    const cx = px + s / 2, cy = bottom - stepH * 2.6, r = s * 0.07;
+    ctx.beginPath();
+    ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r);
+    ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r);
+    ctx.stroke();
+  }
+
   function drawCity(px, py, s) {
     const wall = '#c9b48a', dark = '#7a6847', roof = '#a8322d';
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -233,6 +262,10 @@ export function createRenderer(canvas) {
         drawCity(0, 0, s);
       });
     }
+    for (const d of map.dwellings) {
+      if (d.x < x0 - 1 || d.x > x1 + 1 || d.y < y0 - 1 || d.y > y1 + 1) continue;
+      scaled(sx(d.x), sy(d.y), (s) => drawPyramid(0, 0, s));
+    }
     const hp = heroDrawPos(hero);
     scaled(sx(hp.x), sy(hp.y), (s) => drawHero(0, 0, s, time));
     // Підписи поверх усього, щоб герой їх не закривав.
@@ -277,6 +310,20 @@ export function createRenderer(canvas) {
       ctx.fillRect(cx - 1, cy - 1, cell + 2, cell + 2);
       ctx.fillStyle = '#f4e6c0';
       ctx.fillRect(cx + 1, cy + 1, cell - 2, cell - 2);
+    }
+    // Відкриті пірамідки — цегляні трикутники.
+    for (const d of map.dwellings) {
+      if (!map.explored[d.y * map.width + d.x]) continue;
+      const dx = ox + d.x * cell, dy = oy + d.y * cell;
+      ctx.fillStyle = '#c4573d';
+      ctx.strokeStyle = '#1b1f2a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(dx + cell / 2, dy);
+      ctx.lineTo(dx + cell, dy + cell);
+      ctx.lineTo(dx, dy + cell);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
     }
     // Рамка поточного вікна огляду 5×5.
     const half = (CONFIG.viewTiles - 1) / 2;

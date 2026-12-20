@@ -7,6 +7,7 @@ export function createMapFromRows(def) {
   const width = Math.max(...def.rows.map((r) => r.length));
   const tiles = new Array(width * height);
   const cities = [];
+  const dwellings = []; // пірамідки найму: { id, x, y, troop: null | id війська }
   let start = { x: Math.floor(width / 2), y: Math.floor(height / 2) };
 
   for (let y = 0; y < height; y++) {
@@ -15,6 +16,9 @@ export function createMapFromRows(def) {
       if (ch === 'C') {
         const name = def.cityNames?.[cities.length] ?? `Місто ${cities.length + 1}`;
         cities.push({ id: cities.length, name, x, y });
+        tiles[y * width + x] = TERRAIN.grass.id;
+      } else if (ch === 'P') {
+        dwellings.push({ id: dwellings.length, x, y, troop: null });
         tiles[y * width + x] = TERRAIN.grass.id;
       } else if (ch === 'H') {
         start = { x, y };
@@ -42,7 +46,7 @@ export function createMapFromRows(def) {
   // Туман: 1 — клітинку вже бачили, 0 — ні. Частина стану гри (зберігатиметься).
   const explored = new Uint8Array(width * height);
 
-  return { name: def.name, width, height, tiles, cities, start, explored };
+  return { name: def.name, width, height, tiles, cities, dwellings, start, explored };
 }
 
 export function inBounds(map, x, y) {

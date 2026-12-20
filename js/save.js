@@ -5,7 +5,7 @@
 // і допишемо міграцію старих збережень у migrate().
 import { TERRAIN, TERRAIN_BY_CHAR } from './terrain.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2; // 2: додано пірамідки найму (map.dwellings)
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -26,6 +26,7 @@ export function serialize(state) {
       tiles: map.tiles.map((id) => CHAR_BY_TERRAIN[id]).join(''),
       explored: Array.from(map.explored).join(''),
       cities: map.cities.map((c) => ({ ...c })),
+      dwellings: map.dwellings.map((d) => ({ ...d })),
       start: { ...map.start },
     },
     hero: { x: hero.x, y: hero.y },
@@ -50,6 +51,7 @@ export function deserialize(data) {
     name: m.name, width: m.width, height: m.height, tiles,
     explored: Uint8Array.from(m.explored, (ch) => (ch === '1' ? 1 : 0)),
     cities: m.cities.map((c) => ({ ...c })),
+    dwellings: (m.dwellings ?? []).map((d) => ({ ...d })),
     start: { ...m.start },
   };
   return {
@@ -62,7 +64,7 @@ export function deserialize(data) {
 function migrate(data) {
   if (!data || typeof data !== 'object') throw new Error('Це не файл збереження');
   if (data.version > SAVE_VERSION) throw new Error('Збереження з новішої версії гри');
-  // if (data.version === 1) { …перетворити на 2…; data.version = 2; }
+  if (data.version === 1) { data.map.dwellings = []; data.version = 2; } // старі карти без пірамідок
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

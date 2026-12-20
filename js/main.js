@@ -8,6 +8,7 @@ import { createHero, tryMove, updateHero, isMoving, heroDrawPos } from './hero.j
 import { createCamera, updateCamera } from './camera.js';
 import { createInput } from './input.js';
 import { createUI } from './ui.js';
+import { dwellingAt, discoverDwellings, troopName } from './dwellings.js';
 import {
   SLOTS, saveToSlot, readSlot, deserialize, exportToFile, importFromFile, describeSave,
 } from './save.js';
@@ -62,6 +63,14 @@ function enterCity(city) {
   );
 }
 
+function enterDwelling(d) {
+  input.setEnabled(false);
+  ui.open(
+    { heading: 'Пірамідка', text: `Тут можна найняти: ${troopName(d)}. Сам найм з'явиться разом з армією та золотом.` },
+    () => input.setEnabled(true),
+  );
+}
+
 function update(dt) {
   const { hero } = state;
   if (updateHero(hero, dt)) {
@@ -69,8 +78,10 @@ function update(dt) {
     updateHud();
     autosaveSoon();
     const city = cityAt(state.map, hero.x, hero.y);
+    const dwelling = dwellingAt(state.map, hero.x, hero.y);
     if (isTimeOver(state.clock)) gameOverByTime();
     else if (city) enterCity(city);
+    else if (dwelling) enterDwelling(dwelling);
   }
   if (!isMoving(hero) && !ui.isOpen() && !overviewOpen && !isTimeOver(state.clock)) {
     const dir = input.takeDirection(CONFIG.comboDelay * 1000);
@@ -111,15 +122,19 @@ function gameOverByTime() {
 }
 
 // Відкриває туман у межах вікна огляду навколо героя.
+// Тут же визначаємо тип війська в щойно знайдених пірамідках.
 function revealAroundHero() {
   reveal(state.map, state.hero.x, state.hero.y, (CONFIG.viewTiles - 1) / 2);
+  for (const d of discoverDwellings(state.map)) ui.toast(`Знайдено пірамідку: ${troopName(d)}`);
 }
 
 function updateHud() {
   const { hero } = state;
   const t = terrainAt(state.map, hero.x, hero.y);
   const city = cityAt(state.map, hero.x, hero.y);
-  hud.textContent = `${state.map.name} · (${hero.x}, ${hero.y}) · ${city ? city.name : t?.name ?? ''}`;
+  const d = dwellingAt(state.map, hero.x, hero.y);
+  const place = city ? city.name : d ? `Пірамідка (${troopName(d)})` : t?.name ?? '';
+  hud.textContent = `${state.map.name} · (${hero.x}, ${hero.y}) · ${place}`;
 }
 
 // --- Нова гра, збереження, завантаження ---
@@ -133,6 +148,10 @@ function newGame() {
 
 function loadData(data) {
   const parts = deserialize(data); // кидає помилку, якщо дані зіпсовані
+  // Старі збереження тестової карти (до пірамідок) — додаємо пірамідки з її поточної версії.
+  if (parts.map.dwellings.length === 0 && parts.map.name === TEST_MAP.name) {
+    parts.map.dwellings = createMapFromRows(TEST_MAP).dwellings;
+  }
   state.map = parts.map;
   state.hero = createHero(parts.hero.x, parts.hero.y);
   state.clock = parts.clock;
