@@ -109,3 +109,19 @@ html, body {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* --- Кнопка огляду карти --- */
+.map-btn {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  padding: 8px 14px;
+  border: 1px solid #c9a84a;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #f2e6c4;
+  font-size: 15px;
+  cursor: pointer;
+}
+.map-btn.active { background: #c9a84a; color: #1b1f2a; }
+.hud[hidden] { display: none; }

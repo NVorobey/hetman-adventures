@@ -225,8 +225,64 @@ export function createRenderer(canvas) {
     ctx.strokeRect(view.ox - 1, view.oy - 1, view.size + 2, view.size + 2);
   }
 
+  // Огляд усієї карти в зменшеному вигляді (клавіша M).
+  function renderOverview(state, time) {
+    const { map, hero } = state;
+    ctx.fillStyle = CONFIG.background;
+    ctx.fillRect(0, 0, view.width, view.height);
+
+    const pad = 16, titleH = 28;
+    const cell = Math.max(1, Math.floor(Math.min(
+      (view.width - pad * 2) / map.width,
+      (view.height - pad * 2 - titleH * 2) / map.height,
+    )));
+    const w = cell * map.width, h = cell * map.height;
+    const ox = Math.floor((view.width - w) / 2), oy = Math.floor((view.height - h) / 2);
+
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        ctx.fillStyle = TERRAIN[map.tiles[y * map.width + x]].color;
+        ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+      }
+    }
+    // Міста — світлі квадрати з темною облямівкою.
+    for (const c of map.cities) {
+      const cx = ox + c.x * cell, cy = oy + c.y * cell;
+      ctx.fillStyle = '#1b1f2a';
+      ctx.fillRect(cx - 1, cy - 1, cell + 2, cell + 2);
+      ctx.fillStyle = '#f4e6c0';
+      ctx.fillRect(cx + 1, cy + 1, cell - 2, cell - 2);
+    }
+    // Рамка поточного вікна огляду 5×5.
+    const half = (CONFIG.viewTiles - 1) / 2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(ox + (hero.x - half) * cell + 0.5, oy + (hero.y - half) * cell + 0.5,
+      CONFIG.viewTiles * cell - 1, CONFIG.viewTiles * cell - 1);
+    // Герой — блимаюча жовта точка.
+    if (Math.floor(time * 3) % 2 === 0) {
+      ctx.fillStyle = '#f2c230';
+      ctx.beginPath();
+      ctx.arc(ox + (hero.x + 0.5) * cell, oy + (hero.y + 0.5) * cell, Math.max(3, cell * 0.6), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#c9a84a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ox - 1, oy - 1, w + 2, h + 2);
+
+    ctx.fillStyle = '#f2c230';
+    ctx.font = '600 18px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(map.name, view.width / 2, oy - 8);
+    ctx.fillStyle = 'rgba(232,228,216,0.7)';
+    ctx.font = '14px system-ui, sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.fillText('M, Esc або дотик — повернутися', view.width / 2, oy + h + 8);
+  }
+
   resize();
   window.addEventListener('resize', resize);
 
-  return { ctx, view, render, resize };
+  return { ctx, view, render, renderOverview, resize };
 }

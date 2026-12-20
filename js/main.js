@@ -33,7 +33,26 @@ const input = createInput(canvas, document.getElementById('dpad'), {
     y: renderer.view.oy + renderer.view.size / 2,
   }),
 });
-input.onConfirm(() => { if (ui.isOpen()) ui.close(); });
+input.onConfirm((code) => {
+  if (ui.isOpen()) ui.close();
+  else if (overviewOpen && code === 'Escape') toggleOverview(false);
+});
+
+// --- Огляд усієї карти (M або кнопка «Карта») ---
+let overviewOpen = false;
+const mapBtn = document.getElementById('map-btn');
+function toggleOverview(open = !overviewOpen) {
+  if (ui.isOpen()) return;
+  overviewOpen = open;
+  input.setEnabled(!open);
+  mapBtn.classList.toggle('active', open);
+  hud.hidden = open;
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat) { e.preventDefault(); toggleOverview(); }
+});
+mapBtn.addEventListener('click', () => toggleOverview());
+canvas.addEventListener('pointerdown', () => { if (overviewOpen) toggleOverview(false); });
 
 function enterCity(city) {
   input.setEnabled(false);
@@ -50,7 +69,7 @@ function update(dt) {
     const city = cityAt(state.map, hero.x, hero.y);
     if (city) enterCity(city);
   }
-  if (!isMoving(hero) && !ui.isOpen()) {
+  if (!isMoving(hero) && !ui.isOpen() && !overviewOpen) {
     const dir = input.takeDirection(CONFIG.comboDelay * 1000);
     if (dir) {
       const r = tryMove(hero, state.map, dir.dx, dir.dy);
@@ -72,7 +91,8 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   update(dt);
-  renderer.render(state, now / 1000);
+  if (overviewOpen) renderer.renderOverview(state, now / 1000);
+  else renderer.render(state, now / 1000);
   requestAnimationFrame(frame);
 }
 
