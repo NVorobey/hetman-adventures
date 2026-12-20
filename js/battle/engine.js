@@ -102,9 +102,13 @@ export function reachable(b, u) {
   const steps = u.movesLeft ?? t.speed; // кроків, що лишились у цьому ході
   const out = new Map();
   if (t.fly) {
+    // Літаючі не обмежені радіусом: якщо швидкість більша за 1, переліт у будь-яку вільну клітинку
+    // коштує 1 крок. Зі швидкістю 1 — лише на сусідню клітинку.
+    const anywhere = t.speed > 1;
+    if (steps < 1) return out;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const d = cheb(u, { x, y });
-      if (d > 0 && d <= steps && free(b, x, y)) out.set(key(x, y), d);
+      if (d > 0 && (anywhere || d <= 1) && free(b, x, y)) out.set(key(x, y), 1);
     }
     return out;
   }
