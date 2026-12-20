@@ -102,13 +102,11 @@ export function reachable(b, u) {
   const steps = u.movesLeft ?? t.speed; // кроків, що лишились у цьому ході
   const out = new Map();
   if (t.fly) {
-    // Літаючі не обмежені радіусом: якщо швидкість більша за 1, переліт у будь-яку вільну клітинку
-    // коштує 1 крок. Зі швидкістю 1 — лише на сусідню клітинку.
-    const anywhere = t.speed > 1;
+    // Літаючі не обмежені радіусом: переліт у будь-яку вільну клітинку коштує 1 крок.
+    // Зі швидкістю 1 після перельоту хід завершується (вдарити можна лише з місця або кроком на сусідню).
     if (steps < 1) return out;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const d = cheb(u, { x, y });
-      if (d > 0 && (anywhere || d <= 1) && free(b, x, y)) out.set(key(x, y), 1);
+      if (cheb(u, { x, y }) > 0 && free(b, x, y)) out.set(key(x, y), 1);
     }
     return out;
   }
@@ -134,6 +132,10 @@ export const canShoot = (b, u) => !!troopOf(u).shots && u.shots > 0 && adjacentE
 // Звідки загін може атакувати ворога врукопаш: поточна клітинка або досяжна сусідня. null — не дістає.
 export function meleeFrom(b, u, enemy, reach = reachable(b, u)) {
   if (cheb(u, enemy) === 1) return { x: u.x, y: u.y };
+  const t = troopOf(u);
+  if (t.fly && t.speed <= 1) { // повільний літун: переліт завершує хід, тож атакує лише з сусідньої клітинки
+    reach = new Map([...reach].filter(([k]) => { const [x, y] = k.split(',').map(Number); return cheb(u, { x, y }) <= 1; }));
+  }
   let best = null, bestD = Infinity;
   for (const [dx, dy] of DIRS) {
     const x = enemy.x + dx, y = enemy.y + dy, d = reach.get(key(x, y));
