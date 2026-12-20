@@ -1,5 +1,7 @@
 // Логіка бою без графіки. Сторони: 'A' — нападник, 'B' — захисник.
-// Ходи по черзі: загін A, загін B, загін A… У кожної сторони своя циклічна черга загонів.
+// Ходи по черзі: загін A, загін B, загін A… Кожен загін ходить раз за цикл своєї сторони;
+// коли всі загони сторони походили, у неї починається новий цикл. Гравець може вибрати, який із
+// загонів, що ще не ходили в цьому циклі, ходить зараз (selectUnit).
 import { OPTIONS } from '../config.js';
 import { TROOP_BY_ID } from '../troops.js';
 
@@ -17,14 +19,14 @@ const ROWS = [2, 3, 1, 4, 0, 5];
 export function createBattle(squadsA, squadsB, playerSide, random = Math.random) {
   const b = {
     units: [], obstacles: new Set(), playerSide, random,
-    ptr: { A: -1, B: -1 }, nextSide: 'A', current: null, log: [], over: null,
+    nextSide: 'A', current: null, log: [], over: null,
   };
   const place = (squads, side, x) => {
     squads.forEach((s, i) => {
       const t = TROOP_BY_ID[s.troop];
       b.units.push({
         id: b.units.length, side, troop: s.troop, count: s.count, startCount: s.count,
-        hpTop: t.hp, x, y: ROWS[i], shots: t.shots ?? 0, retaliated: false, defending: false, cap: s.cap ?? null,
+        hpTop: t.hp, x, y: ROWS[i], shots: t.shots ?? 0, retaliated: false, defending: false, acted: false, cap: s.cap ?? null,
       });
     });
   };
@@ -50,24 +52,40 @@ export const currentUnit = (b) => b.units[b.current] ?? null;
 export const isWild = (u) => u.cap !== null && u.count > u.cap;
 const enemySide = (s) => (s === 'A' ? 'B' : 'A');
 
+function startTurn(u) {
+  u.retaliated = false; // відповідь — раз між власними ходами
+  u.defending = false;
+}
+
 function nextTurn(b) {
-  for (const side of [b.nextSide, enemySide(b.nextSide)]) {
-    const own = b.units.filter((u) => u.side === side);
-    for (let k = 1; k <= own.length; k++) {
-      const i = (b.ptr[side] + k) % own.length;
-      if (own[i].count > 0) {
-        b.ptr[side] = i;
-        b.current = own[i].id;
-        b.nextSide = enemySide(side);
-        own[i].retaliated = false; // відповідь — раз між власними ходами
-        own[i].defending = false;
-        return;
-      }
-    }
-  }
+  const side = b.nextSide;
+  const own = alive(b, side);
+  let fresh = own.filter((u) => !u.acted);
+  if (!fresh.length) { own.forEach((u) => { u.acted = false; }); fresh = own; } // новий цикл
+  const u = fresh[0];
+  b.current = u.id;
+  b.nextSide = enemySide(side);
+  startTurn(u);
+}
+
+// Загони, якими гравець може походити замість поточного: свої, живі, керовані, ще не ходили в цьому циклі.
+export function selectable(b) {
+  const u = currentUnit(b);
+  if (!u || b.over || u.side !== b.playerSide) return [];
+  return alive(b, u.side).filter((v) => !v.acted && !isWild(v));
+}
+
+export function selectUnit(b, v) {
+  const u = currentUnit(b);
+  if (v === u || !selectable(b).includes(v) || isWild(u)) return false;
+  b.current = v.id;
+  startTurn(v);
+  return true;
 }
 
 function endTurn(b) {
+  const u = currentUnit(b);
+  if (u) u.acted = true;
   if (!alive(b, 'A').length) b.over = { winner: 'B' };
   else if (!alive(b, 'B').length) b.over = { winner: 'A' };
   else nextTurn(b);

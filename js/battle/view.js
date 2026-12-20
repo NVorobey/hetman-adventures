@@ -1,7 +1,7 @@
 // Екран бою: малювання поля, вибір дій гравцем, ходи комп'ютера.
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, meleeFrom, isObstacle,
-  actMove, actAttack, actShoot, actWait, actDefend, aiAct, isWild,
+  actMove, actAttack, actShoot, actWait, actDefend, aiAct, isWild, selectable, selectUnit,
 } from './engine.js';
 
 const AI_DELAY = 550; // мс між ходами комп'ютера
@@ -31,6 +31,9 @@ export function createBattleView() {
     if (!isPlayerTurn()) return null;
     const u = currentUnit(b);
     const target = unitAt(b, x, y);
+    if (target && target.side === u.side) {
+      return target !== u && selectable(b).includes(target) ? { kind: 'select', target } : null;
+    }
     if (target && target.side !== u.side) {
       if (canShoot(b, u)) return { kind: 'shoot', target };
       if (meleeFrom(b, u, target)) return { kind: 'attack', target };
@@ -57,13 +60,18 @@ export function createBattleView() {
     for (let i = 0; i <= W; i++) { ctx.beginPath(); ctx.moveTo(ox + i * cell + 0.5, oy); ctx.lineTo(ox + i * cell + 0.5, oy + H * cell); ctx.stroke(); }
     for (let i = 0; i <= H; i++) { ctx.beginPath(); ctx.moveTo(ox, oy + i * cell + 0.5); ctx.lineTo(ox + W * cell, oy + i * cell + 0.5); ctx.stroke(); }
 
+    // Свої загони, що ще не ходили в цьому циклі, — тонка жовта рамка (торкніться, щоб ходити ними).
+    if (isPlayerTurn()) {
+      ctx.strokeStyle = 'rgba(242,194,48,0.85)'; ctx.lineWidth = 2;
+      for (const v of selectable(b)) if (v !== u) ctx.strokeRect(ox + v.x * cell + 3, oy + v.y * cell + 3, cell - 6, cell - 6);
+    }
     for (const v of b.units) if (v.count > 0) drawUnit(v, v === u, time);
 
     // Підказка під курсором (ПК).
     if (hover) {
       const a = actionAt(hover.x, hover.y);
       if (a && a.kind !== 'move') {
-        ctx.strokeStyle = a.kind === 'shoot' ? '#ffd23f' : '#ff4d4d';
+        ctx.strokeStyle = a.kind === 'shoot' ? '#ffd23f' : a.kind === 'select' ? '#9cc0ff' : '#ff4d4d';
         ctx.lineWidth = 3;
         ctx.strokeRect(ox + hover.x * cell + 2, oy + hover.y * cell + 2, cell - 4, cell - 4);
       }
@@ -129,7 +137,9 @@ export function createBattleView() {
     const u = currentUnit(b), t = troopOf(u);
     const who = isWild(u) ? `Некеровані (слухаються до ${u.cap})` : u.side === b.playerSide ? 'Ваш хід' : 'Хід ворога';
     const extra = t.shots ? ` · стріл: ${u.shots}${canShoot(b, u) ? '' : ' (ворог поруч — лише врукопаш)'}` : '';
-    info.textContent = `${who}: ${t.name} × ${u.count}${t.fly ? ' · літають' : ''}${extra}`;
+    const others = isPlayerTurn() ? selectable(b).length - 1 : 0;
+    info.textContent = `${who}: ${t.name} × ${u.count}${t.fly ? ' · літають' : ''}${extra}`
+      + (others > 0 ? ' · можна вибрати інший загін (жовта рамка)' : '');
     for (const btn of root.querySelectorAll('[data-act]')) btn.disabled = !isPlayerTurn();
   }
 
@@ -160,6 +170,7 @@ export function createBattleView() {
     if (!c) return;
     const a = actionAt(c.x, c.y);
     if (!a) return;
+    if (a.kind === 'select') { selectUnit(b, a.target); updateInfo(); return; }
     if (a.kind === 'move') actMove(b, a.x, a.y);
     else if (a.kind === 'attack') actAttack(b, a.target);
     else actShoot(b, a.target);
