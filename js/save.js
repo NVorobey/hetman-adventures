@@ -3,7 +3,7 @@
 //
 // Формат має номер версії. Коли додамо ресурси, війська тощо — підвищимо версію
 // і допишемо міграцію старих збережень у migrate().
-import { TERRAIN, TERRAIN_BY_CHAR } from './terrain.js';
+import { TERRAIN, TERRAIN_BY_CHAR, LEGACY_CHARS } from './terrain.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
@@ -53,7 +53,7 @@ export function deserialize(data) {
     throw new Error('Пошкоджені дані карти');
   }
   const tiles = Array.from(m.tiles, (ch) => {
-    const t = TERRAIN_BY_CHAR[ch];
+    const t = TERRAIN_BY_CHAR[LEGACY_CHARS[ch] ?? ch];
     if (!t) throw new Error(`Невідомий тип місцевості «${ch}»`);
     return t.id;
   });

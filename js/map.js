@@ -1,5 +1,5 @@
 // Карта світу: клітинки, місцевість, міста.
-import { TERRAIN, TERRAIN_BY_CHAR } from './terrain.js';
+import { TERRAIN, TERRAIN_BY_CHAR, LEGACY_CHARS } from './terrain.js';
 
 // Створює карту з текстового опису (див. js/maps/test-map.js).
 export function createMapFromRows(def) {
@@ -24,7 +24,7 @@ export function createMapFromRows(def) {
         start = { x, y };
         tiles[y * width + x] = TERRAIN.grass.id;
       } else {
-        const t = TERRAIN_BY_CHAR[ch];
+        const t = TERRAIN_BY_CHAR[LEGACY_CHARS[ch] ?? ch];
         if (!t) console.warn(`Невідомий символ карти "${ch}" у (${x}, ${y})`);
         tiles[y * width + x] = (t ?? TERRAIN.water).id;
       }

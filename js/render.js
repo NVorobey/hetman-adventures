@@ -86,11 +86,6 @@ export function createRenderer(canvas) {
         ctx.fillRect(px, py + s * 0.22, s, s * 0.06);
         ctx.fillRect(px, py + s * 0.72, s, s * 0.06);
         break;
-      case 'sand':
-        ctx.fillStyle = shade(t.color, -25);
-        ctx.fillRect(px + s * 0.3, py + s * r * 0.8, 2, 2);
-        ctx.fillRect(px + s * (0.5 + r * 0.3), py + s * 0.6, 2, 2);
-        break;
       case 'water': {
         ctx.strokeStyle = 'rgba(255,255,255,0.18)';
         ctx.lineWidth = 2;
