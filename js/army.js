@@ -1,11 +1,16 @@
 // Армія героя: загони [{ troop, count, inBattle }] — кількість типів не обмежена.
 // На поле бою виходять до OPTIONS.battleSquads загонів (inBattle = true), решта — запас.
-// Ліміт за авторитетом: сума (вага × кількість) по ВСІХ загонах ≤ авторитет героя.
+// Ліміт за авторитетом — для кожного виду військ окремо: вага × кількість загону ≤ авторитет героя.
 import { OPTIONS } from './config.js';
 import { TROOP_BY_ID, troopWeight } from './troops.js';
 
 export function armyLoad(army) {
   return army.reduce((a, u) => a + troopWeight(u.troop) * u.count, 0);
+}
+
+// Скільки солдатів цього виду може бути в загоні за поточного авторитету.
+export function authorityCap(hero, troopId) {
+  return Math.floor(hero.authority / troopWeight(troopId));
 }
 
 // Скільки солдатів цього типу можна найняти зараз і що саме обмежує.
@@ -14,7 +19,7 @@ export function hireLimit({ army, economy, hero }, troopId, stock) {
   const limits = {
     stock,
     gold: Math.floor(economy.gold / t.price),
-    authority: Math.floor(Math.max(0, hero.authority - armyLoad(army)) / troopWeight(troopId)),
+    authority: Math.max(0, authorityCap(hero, troopId) - (army.find((u) => u.troop === troopId)?.count ?? 0)),
   };
   const max = Math.max(0, Math.min(...Object.values(limits)));
   const by = Object.entries(limits).find(([, v]) => v === max)?.[0] ?? null;

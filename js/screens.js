@@ -1,7 +1,7 @@
 // Вміст вікон: найм у пірамідці та огляд армії. Повертають DOM-вузли для ui.open({ content }).
 import { OPTIONS } from './config.js';
 import { TROOP_BY_ID, troopWeight } from './troops.js';
-import { armyLoad, hireLimit, battleCount } from './army.js';
+import { hireLimit, battleCount, authorityCap } from './army.js';
 import { upkeepLines, formatMoney } from './economy.js';
 import { WORKERS } from './workers.js';
 import { GOODS, buyPrice, sellPrice } from './trade.js';
@@ -30,7 +30,8 @@ export function buildHireView(state, dwelling, onHire) {
     el('div', '', `Ціна: ${formatMoney(t.price)} · утримання: ${upkeep.toLocaleString('uk-UA')} на тиждень`),
     el('div', '', `Вага для авторитету: ${troopWeight(t.id)}`),
     el('div', '', `У пірамідці: ${formatMoney(dwelling.stock)}`),
-    el('div', '', `Гроші: ${formatMoney(state.economy.gold)} · авторитет: ${formatMoney(armyLoad(state.army))} з ${formatMoney(state.hero.authority)}`),
+    el('div', '', `Гроші: ${formatMoney(state.economy.gold)} · авторитет: ${formatMoney(state.hero.authority)}`),
+    el('div', '', `Цього війська у вас: ${formatMoney(state.army.find((u) => u.troop === t.id)?.count ?? 0)} з ${formatMoney(authorityCap(state.hero, t.id))} можливих`),
     el('div', 'hire-total', `Авторитет дозволяє найняти: ${formatMoney(lim.limits.authority)}`),
     el('div', 'hire-note', `(грошей вистачає на ${formatMoney(lim.limits.gold)})`),
   );
@@ -65,8 +66,7 @@ export function buildHireView(state, dwelling, onHire) {
 // Огляд армії. onDismiss(troopId) — розпустити загін; onToggle(troopId) — бій ⇄ запас.
 export function buildArmyView(state, onDismiss, onToggle) {
   const root = el('div', 'hire');
-  const load = armyLoad(state.army);
-  root.append(el('div', '', `Авторитет: використано ${formatMoney(load)} з ${formatMoney(state.hero.authority)}`));
+  root.append(el('div', '', `Авторитет: ${formatMoney(state.hero.authority)} — це межа ваги для кожного загону окремо`));
   root.append(el('div', '', `У бою: ${battleCount(state.army)} з ${OPTIONS.battleSquads} загонів · у запасі: ${state.army.length - battleCount(state.army)}`));
   if (!state.army.length) {
     root.append(el('div', 'hire-note', 'Армії поки немає. Наймайте війська в цегляних пірамідках.'));
@@ -74,13 +74,13 @@ export function buildArmyView(state, onDismiss, onToggle) {
   }
   const table = el('table', 'army-list');
   const head = el('tr');
-  for (const h of ['Загін', 'К-сть', 'Вага', 'Утрим.', 'Де', '']) head.append(el('th', '', h));
+  for (const h of ['Загін', 'К-сть', 'Макс.', 'Утрим.', 'Де', '']) head.append(el('th', '', h));
   table.append(head);
   const lines = upkeepLines(state.army);
   for (const l of lines) {
     const tr = el('tr');
     tr.append(el('td', '', l.name), el('td', '', formatMoney(l.count)),
-      el('td', '', formatMoney(troopWeight(l.troop) * l.count)), el('td', '', formatMoney(l.total)));
+      el('td', '', formatMoney(authorityCap(state.hero, l.troop))), el('td', '', formatMoney(l.total)));
     const squad = state.army.find((u) => u.troop === l.troop);
     const where = el('td');
     const tb = el('button', '', squad.inBattle ? 'У бою' : 'Запас');
