@@ -39,7 +39,10 @@ export function createMapFromRows(def) {
     }
   }
 
-  return { name: def.name, width, height, tiles, cities, start };
+  // Туман: 1 — клітинку вже бачили, 0 — ні. Частина стану гри (зберігатиметься).
+  const explored = new Uint8Array(width * height);
+
+  return { name: def.name, width, height, tiles, cities, start, explored };
 }
 
 export function inBounds(map, x, y) {
@@ -59,4 +62,17 @@ export function cityAt(map, x, y) {
 export function isPassable(map, x, y) {
   const t = terrainAt(map, x, y);
   return !!t && t.passable;
+}
+
+// Відкриває квадрат клітинок навколо (x, y) з «радіусом» r (r = 2 → 5×5).
+export function reveal(map, x, y, r) {
+  for (let yy = y - r; yy <= y + r; yy++) {
+    for (let xx = x - r; xx <= x + r; xx++) {
+      if (inBounds(map, xx, yy)) map.explored[yy * map.width + xx] = 1;
+    }
+  }
+}
+
+export function isExplored(map, x, y) {
+  return inBounds(map, x, y) && map.explored[y * map.width + x] === 1;
 }

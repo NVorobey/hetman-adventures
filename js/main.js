@@ -1,7 +1,7 @@
 // Точка входу: збирає модулі разом і запускає ігровий цикл.
 import { CONFIG } from './config.js';
 import { createRenderer } from './render.js';
-import { createMapFromRows, terrainAt, cityAt } from './map.js';
+import { createMapFromRows, terrainAt, cityAt, reveal } from './map.js';
 import { TEST_MAP } from './maps/test-map.js';
 import { createHero, tryMove, updateHero, isMoving, heroDrawPos } from './hero.js';
 import { createCamera, updateCamera } from './camera.js';
@@ -65,6 +65,7 @@ function enterCity(city) {
 function update(dt) {
   const { hero } = state;
   if (updateHero(hero, dt)) {
+    revealAroundHero();
     updateHud();
     const city = cityAt(state.map, hero.x, hero.y);
     if (city) enterCity(city);
@@ -77,6 +78,11 @@ function update(dt) {
     }
   }
   updateCamera(state.camera, heroDrawPos(hero));
+}
+
+// Відкриває туман у межах вікна огляду навколо героя.
+function revealAroundHero() {
+  reveal(state.map, state.hero.x, state.hero.y, (CONFIG.viewTiles - 1) / 2);
 }
 
 function updateHud() {
@@ -96,5 +102,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+revealAroundHero();
 updateHud();
 requestAnimationFrame(frame);

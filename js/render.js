@@ -264,12 +264,14 @@ export function createRenderer(canvas) {
 
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
-        ctx.fillStyle = TERRAIN[map.tiles[y * map.width + x]].color;
+        // Невідкриті клітинки — чорні (туман).
+        ctx.fillStyle = map.explored[y * map.width + x] ? TERRAIN[map.tiles[y * map.width + x]].color : '#000';
         ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
       }
     }
     // Міста — світлі квадрати з темною облямівкою.
     for (const c of map.cities) {
+      if (!map.explored[c.y * map.width + c.x]) continue;
       const cx = ox + c.x * cell, cy = oy + c.y * cell;
       ctx.fillStyle = '#1b1f2a';
       ctx.fillRect(cx - 1, cy - 1, cell + 2, cell + 2);
