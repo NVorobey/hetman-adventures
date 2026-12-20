@@ -1,11 +1,12 @@
 // Точка входу: збирає модулі разом і запускає ігровий цикл.
 import { CONFIG } from './config.js';
 import { createRenderer } from './render.js';
-import { createMapFromRows, terrainAt } from './map.js';
+import { createMapFromRows, terrainAt, cityAt } from './map.js';
 import { TEST_MAP } from './maps/test-map.js';
-import { createHero } from './hero.js';
+import { createHero, tryMove, updateHero, isMoving, heroDrawPos } from './hero.js';
 import { createCamera, updateCamera } from './camera.js';
 import { createInput } from './input.js';
+import { createUI } from './ui.js';
 
 const canvas = document.getElementById('game');
 const hud = document.getElementById('hud');
@@ -20,20 +21,49 @@ const state = {
 };
 
 const renderer = createRenderer(canvas);
-const input = createInput(canvas);
+const ui = createUI();
+const input = createInput(canvas, document.getElementById('dpad'), {
+  tileSize: CONFIG.tileSize,
+  getHeroScreenCenter() {
+    const p = heroDrawPos(state.hero);
+    return {
+      x: (p.x + 0.5) * CONFIG.tileSize - state.camera.x,
+      y: (p.y + 0.5) * CONFIG.tileSize - state.camera.y,
+    };
+  },
+});
+input.onConfirm(() => { if (ui.isOpen()) ui.close(); });
+
+function enterCity(city) {
+  input.setEnabled(false);
+  ui.open(
+    { heading: city.name, text: 'Тут згодом будуть найм військ, торгівля й контракти.' },
+    () => input.setEnabled(true),
+  );
+}
 
 function update(dt) {
-  const dir = input.takeDirection();
-  if (dir) {
-    // Рух героя з'явиться на кроці 3.
+  const { hero } = state;
+  if (updateHero(hero, dt)) {
+    updateHud();
+    const city = cityAt(state.map, hero.x, hero.y);
+    if (city) enterCity(city);
   }
-  updateCamera(state.camera, renderer.view, state.map, state.hero, CONFIG.tileSize, dt);
+  if (!isMoving(hero) && !ui.isOpen()) {
+    const dir = input.takeDirection(CONFIG.comboDelay * 1000);
+    if (dir) {
+      const r = tryMove(hero, state.map, dir.dx, dir.dy);
+      if (!r.moved && r.blocked) ui.toast(`Тут не пройти: ${r.blocked.name.toLowerCase()}`);
+    }
+  }
+  updateCamera(state.camera, renderer.view, state.map, heroDrawPos(hero), CONFIG.tileSize, dt);
 }
 
 function updateHud() {
   const { hero } = state;
   const t = terrainAt(state.map, hero.x, hero.y);
-  hud.textContent = `${state.map.name} · (${hero.x}, ${hero.y}) · ${t?.name ?? ''}`;
+  const city = cityAt(state.map, hero.x, hero.y);
+  hud.textContent = `${state.map.name} · (${hero.x}, ${hero.y}) · ${city ? city.name : t?.name ?? ''}`;
 }
 
 let last = performance.now();

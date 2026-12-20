@@ -2,6 +2,7 @@
 // згодом прості фігури тут можна буде замінити на якісні спрайти.
 import { CONFIG } from './config.js';
 import { TERRAIN } from './terrain.js';
+import { heroDrawPos } from './hero.js';
 
 // Стабільне «випадкове» число для клітинки, щоб візерунок не мерехтів.
 function hash(x, y) {
@@ -111,6 +112,7 @@ export function createRenderer(canvas) {
 
   function drawHero(px, py, s, time) {
     const bob = Math.sin(time * 3) * s * 0.03;
+    px = Math.round(px); py = Math.round(py);
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
     ctx.ellipse(px + s / 2, py + s * 0.85, s * 0.25, s * 0.08, 0, 0, Math.PI * 2);
@@ -167,7 +169,8 @@ export function createRenderer(canvas) {
       drawCity(c.x * s - camX, c.y * s - camY, s);
       drawLabel(c.name, (c.x + 0.5) * s - camX, (c.y + 1) * s - camY + 2);
     }
-    drawHero(hero.x * s - camX, hero.y * s - camY, s, time);
+    const hp = heroDrawPos(hero);
+    drawHero(hp.x * s - camX, hp.y * s - camY, s, time);
   }
 
   resize();

@@ -2,4 +2,6 @@
 export const CONFIG = {
   tileSize: 48,          // розмір клітинки в CSS-пікселях
   background: '#1b1f2a',
+  stepDuration: 0.14,    // секунд на один крок героя (анімація)
+  comboDelay: 0.04,      // секунд очікування другої клавіші для діагоналі
 };
