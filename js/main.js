@@ -10,6 +10,7 @@ import { createInput } from './input.js';
 import { createUI } from './ui.js';
 import { dwellingAt, discoverDwellings, troopName } from './dwellings.js';
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
+import { chestAt, initChests, tickChests, openChest } from './chests.js';
 import {
   SLOTS, saveToSlot, readSlot, deserialize, exportToFile, importFromFile, describeSave,
 } from './save.js';
@@ -65,6 +66,20 @@ function enterCity(city) {
   );
 }
 
+function takeChest(chest) {
+  const r = openChest(state.map, chest, state.economy);
+  updateClock();
+  autosaveSoon();
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Скриня зі скарбом',
+    text: r.kind === 'gold'
+      ? `Усередині ${formatMoney(r.amount)} грошинок.\nГроші: ${formatMoney(r.gold)}`
+      : `Усередині королівська грамота: зарплату підвищено на ${formatMoney(r.amount)}.\nТепер щотижня: ${formatMoney(r.salary)}`,
+    closeLabel: 'Забрати',
+  }, () => input.setEnabled(true));
+}
+
 function enterDwelling(d) {
   input.setEnabled(false);
   ui.open(
@@ -81,8 +96,10 @@ function update(dt) {
     autosaveSoon();
     const city = cityAt(state.map, hero.x, hero.y);
     const dwelling = dwellingAt(state.map, hero.x, hero.y);
+    const chest = chestAt(state.map, hero.x, hero.y);
     const arrive = () => {
       if (isTimeOver(state.clock)) gameOverByTime();
+      else if (chest) takeChest(chest);
       else if (city) enterCity(city);
       else if (dwelling) enterDwelling(dwelling);
     };
@@ -107,6 +124,7 @@ function spendTime(hours) {
   for (let w = before; w > weeksLeft(state.clock); w--) {
     pendingReports.push({ ...settleWeek(state.economy, state.army), weeksLeft: w - 1 });
   }
+  tickChests(state.map, state.hero, state.clock.hoursLeft);
   updateClock();
 }
 
@@ -175,6 +193,7 @@ function newGame() {
   state.clock = createClock(OPTIONS.totalWeeks);
   state.economy = createEconomy();
   state.army = [];
+  initChests(state.map, state.hero, state.clock.hoursLeft);
   pendingReports.length = 0;
   afterStateChange();
 }
@@ -185,6 +204,8 @@ function loadData(data) {
   if (parts.map.dwellings.length === 0 && parts.map.name === TEST_MAP.name) {
     parts.map.dwellings = createMapFromRows(TEST_MAP).dwellings;
   }
+  // Збереження до появи скринь — розставляємо стартові.
+  if (parts.map.nextChestAt === null) initChests(parts.map, parts.hero, parts.clock.hoursLeft);
   state.map = parts.map;
   state.hero = createHero(parts.hero.x, parts.hero.y);
   state.clock = parts.clock;

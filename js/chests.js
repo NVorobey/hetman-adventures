@@ -1,0 +1,72 @@
+// Скрині зі скарбами. Кілька є на старті, нові з'являються час від часу
+// на випадковій вільній прохідній клітинці. Вміст визначається при відкритті.
+import { OPTIONS } from './config.js';
+import { isPassable, cityAt } from './map.js';
+
+const rnd = (a, b, random) => a + Math.floor(random() * (b - a + 1));
+// Округлення до кратного step (щоб суми були «круглі»).
+const roundTo = (n, step) => Math.max(step, Math.round(n / step) * step);
+
+export function chestAt(map, x, y) {
+  return map.chests.find((c) => c.x === x && c.y === y) ?? null;
+}
+
+// Вільна клітинка: прохідна, не місто, не пірамідка, не скриня, не герой.
+function freeTiles(map, hero) {
+  const out = [];
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      if (!isPassable(map, x, y)) continue;
+      if (map.tiles[y * map.width + x] === 'bridge') continue;
+      if (cityAt(map, x, y) || chestAt(map, x, y)) continue;
+      if (map.dwellings.some((d) => d.x === x && d.y === y)) continue;
+      if (hero && Math.abs(hero.x - x) <= 1 && Math.abs(hero.y - y) <= 1) continue;
+      out.push({ x, y });
+    }
+  }
+  return out;
+}
+
+export function spawnChest(map, hero, random = Math.random) {
+  if (map.chests.length >= OPTIONS.maxChests) return null;
+  const free = freeTiles(map, hero);
+  if (!free.length) return null;
+  const spot = free[Math.floor(random() * free.length)];
+  map.chests.push(spot);
+  return spot;
+}
+
+// Коли (у годинах, що лишились) з'явиться наступна скриня.
+export function scheduleNextChest(map, hoursLeft, random = Math.random) {
+  map.nextChestAt = hoursLeft - rnd(OPTIONS.chestEveryHours[0], OPTIONS.chestEveryHours[1], random);
+}
+
+// Розставляє стартові скрині й призначає час наступної.
+export function initChests(map, hero, hoursLeft, random = Math.random) {
+  map.chests = [];
+  for (let i = 0; i < OPTIONS.startChests; i++) spawnChest(map, hero, random);
+  scheduleNextChest(map, hoursLeft, random);
+}
+
+// Викликати після кожної витрати часу. Повертає кількість нових скринь.
+export function tickChests(map, hero, hoursLeft, random = Math.random) {
+  let n = 0;
+  while (hoursLeft <= map.nextChestAt) {
+    if (spawnChest(map, hero, random)) n++;
+    map.nextChestAt -= rnd(OPTIONS.chestEveryHours[0], OPTIONS.chestEveryHours[1], random);
+  }
+  return n;
+}
+
+// Відкриває скриню: прибирає з карти, нараховує вміст. Повертає опис знахідки.
+export function openChest(map, chest, economy, random = Math.random) {
+  map.chests = map.chests.filter((c) => c !== chest);
+  if (random() < OPTIONS.chestSalaryChance) {
+    const add = roundTo(rnd(OPTIONS.chestSalary[0], OPTIONS.chestSalary[1], random), 10);
+    economy.salary += add;
+    return { kind: 'salary', amount: add, salary: economy.salary };
+  }
+  const gold = roundTo(rnd(OPTIONS.chestGold[0], OPTIONS.chestGold[1], random), 50);
+  economy.gold += gold;
+  return { kind: 'gold', amount: gold, gold: economy.gold };
+}

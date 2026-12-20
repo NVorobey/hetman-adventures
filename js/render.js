@@ -166,6 +166,26 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
+  // Скриня зі скарбом.
+  function drawChest(px, py, s, time) {
+    const x = px + s * 0.25, y = py + s * 0.42, w = s * 0.5, h = s * 0.34;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(x - 1, y + h - 1, w + 3, s * 0.05);
+    ctx.fillStyle = '#7a4a22';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#93592a';
+    ctx.fillRect(x, y - s * 0.08, w, s * 0.12); // кришка
+    ctx.fillStyle = '#e6b93a';
+    ctx.fillRect(x, y + s * 0.03, w, s * 0.04); // окуття
+    ctx.fillRect(x + w * 0.12, y - s * 0.08, s * 0.04, h + s * 0.08);
+    ctx.fillRect(x + w * 0.88 - s * 0.04, y - s * 0.08, s * 0.04, h + s * 0.08);
+    ctx.fillRect(x + w / 2 - s * 0.04, y + s * 0.02, s * 0.08, s * 0.1); // замок
+    // відблиск
+    const a = (Math.sin(time * 3 + px) + 1) / 2;
+    ctx.fillStyle = `rgba(255,240,170,${0.25 + a * 0.5})`;
+    ctx.fillRect(x + w * 0.7, y - s * 0.12, 3, 3);
+  }
+
   function drawCity(px, py, s) {
     const wall = '#c9b48a', dark = '#7a6847', roof = '#a8322d';
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -266,6 +286,10 @@ export function createRenderer(canvas) {
       if (d.x < x0 - 1 || d.x > x1 + 1 || d.y < y0 - 1 || d.y > y1 + 1) continue;
       scaled(sx(d.x), sy(d.y), (s) => drawPyramid(0, 0, s));
     }
+    for (const c of map.chests) {
+      if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
+      scaled(sx(c.x), sy(c.y), (s) => drawChest(0, 0, s, time));
+    }
     const hp = heroDrawPos(hero);
     scaled(sx(hp.x), sy(hp.y), (s) => drawHero(0, 0, s, time));
     // Підписи поверх усього, щоб герой їх не закривав.
@@ -324,6 +348,15 @@ export function createRenderer(canvas) {
       ctx.lineTo(dx, dy + cell);
       ctx.closePath();
       ctx.fill(); ctx.stroke();
+    }
+    // Скрині на відкритих клітинках — золоті квадратики.
+    for (const c of map.chests) {
+      if (!map.explored[c.y * map.width + c.x]) continue;
+      const m = Math.max(1, Math.floor(cell * 0.2));
+      ctx.fillStyle = '#1b1f2a';
+      ctx.fillRect(ox + c.x * cell + m - 1, oy + c.y * cell + m - 1, cell - 2 * m + 2, cell - 2 * m + 2);
+      ctx.fillStyle = '#e6b93a';
+      ctx.fillRect(ox + c.x * cell + m, oy + c.y * cell + m, cell - 2 * m, cell - 2 * m);
     }
     // Рамка поточного вікна огляду 5×5.
     const half = (CONFIG.viewTiles - 1) / 2;

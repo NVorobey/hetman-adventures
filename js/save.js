@@ -6,7 +6,7 @@
 import { TERRAIN, TERRAIN_BY_CHAR } from './terrain.js';
 import { OPTIONS } from './config.js';
 
-export const SAVE_VERSION = 3; // 2: пірамідки (map.dwellings); 3: гроші (economy) і армія (army)
+export const SAVE_VERSION = 4; // 2: пірамідки; 3: гроші й армія; 4: скрині (map.chests, map.nextChestAt)
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -28,6 +28,8 @@ export function serialize(state) {
       explored: Array.from(map.explored).join(''),
       cities: map.cities.map((c) => ({ ...c })),
       dwellings: map.dwellings.map((d) => ({ ...d })),
+      chests: map.chests.map((c) => ({ x: c.x, y: c.y })),
+      nextChestAt: map.nextChestAt,
       start: { ...map.start },
     },
     hero: { x: hero.x, y: hero.y },
@@ -55,6 +57,8 @@ export function deserialize(data) {
     explored: Uint8Array.from(m.explored, (ch) => (ch === '1' ? 1 : 0)),
     cities: m.cities.map((c) => ({ ...c })),
     dwellings: (m.dwellings ?? []).map((d) => ({ ...d })),
+    chests: m.chests.map((c) => ({ x: c.x, y: c.y })),
+    nextChestAt: m.nextChestAt,
     start: { ...m.start },
   };
   return {
@@ -74,6 +78,11 @@ function migrate(data) {
     data.economy = { gold: OPTIONS.startGold, salary: OPTIONS.baseSalary };
     data.army = [];
     data.version = 3;
+  }
+  if (data.version === 3) { // до появи скринь: main.js розставить стартові (nextChestAt === null)
+    data.map.chests = [];
+    data.map.nextChestAt = null;
+    data.version = 4;
   }
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;

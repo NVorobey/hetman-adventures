@@ -46,7 +46,8 @@ export function createMapFromRows(def) {
   // Туман: 1 — клітинку вже бачили, 0 — ні. Частина стану гри (зберігатиметься).
   const explored = new Uint8Array(width * height);
 
-  return { name: def.name, width, height, tiles, cities, dwellings, start, explored };
+  // chests — скрині { x, y }; nextChestAt — коли з'явиться наступна (див. chests.js).
+  return { name: def.name, width, height, tiles, cities, dwellings, chests: [], nextChestAt: 0, start, explored };
 }
 
 export function inBounds(map, x, y) {
