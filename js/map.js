@@ -7,7 +7,7 @@ export function createMapFromRows(def) {
   const width = Math.max(...def.rows.map((r) => r.length));
   const tiles = new Array(width * height);
   const cities = [];
-  const dwellings = []; // пірамідки найму: { id, x, y, troop: null | id війська }
+  const dwellings = []; // пірамідки найму: { id, x, y, troop: null | id війська, stock }
   let start = { x: Math.floor(width / 2), y: Math.floor(height / 2) };
 
   for (let y = 0; y < height; y++) {
@@ -18,7 +18,7 @@ export function createMapFromRows(def) {
         cities.push({ id: cities.length, name, x, y });
         tiles[y * width + x] = TERRAIN.grass.id;
       } else if (ch === 'P') {
-        dwellings.push({ id: dwellings.length, x, y, troop: null });
+        dwellings.push({ id: dwellings.length, x, y, troop: null, stock: 0 });
         tiles[y * width + x] = TERRAIN.grass.id;
       } else if (ch === 'H') {
         start = { x, y };

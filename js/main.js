@@ -8,7 +8,7 @@ import { createHero, tryMove, updateHero, isMoving, heroDrawPos } from './hero.j
 import { createCamera, updateCamera } from './camera.js';
 import { createInput } from './input.js';
 import { createUI } from './ui.js';
-import { dwellingAt, discoverDwellings, troopName } from './dwellings.js';
+import { dwellingAt, discoverDwellings, troopName, weeklyRefill } from './dwellings.js';
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
 import { chestAt, initChests, tickChests, openChest } from './chests.js';
 import {
@@ -86,7 +86,7 @@ function takeChest(chest) {
 function enterDwelling(d) {
   input.setEnabled(false);
   ui.open(
-    { heading: 'Пірамідка', text: `Тут можна найняти: ${troopName(d)}. Сам найм з'явиться разом з армією та золотом.` },
+    { heading: 'Пірамідка', text: `Тут можна найняти: ${troopName(d)}.\nДоступно: ${formatMoney(d.stock)}.\nСам найм з'явиться найближчим часом.` },
     () => input.setEnabled(true),
   );
 }
@@ -125,7 +125,11 @@ function spendTime(hours) {
   spendHours(state.clock, hours);
   // Кожен завершений тиждень — зарплата, утримання й звіт (покажемо, коли крок завершиться).
   for (let w = before; w > weeksLeft(state.clock); w--) {
-    pendingReports.push({ ...settleWeek(state.economy, state.army), weeksLeft: w - 1 });
+    pendingReports.push({
+      ...settleWeek(state.economy, state.army),
+      refill: weeklyRefill(state.map),
+      weeksLeft: w - 1,
+    });
   }
   tickChests(state.map, state.hero, state.clock.hoursLeft);
   updateClock();
@@ -145,6 +149,11 @@ function showWeekReports(then) {
       : `  • ${l.name}: не вистачило ${formatMoney(l.total)} — загін пішов з армії`),
     `Разом за тиждень: ${r.income - r.paid >= 0 ? '+' : '−'}${formatMoney(Math.abs(r.income - r.paid))}`,
     `Гроші: ${formatMoney(r.before)} → ${formatMoney(r.after)}`,
+    '',
+    `Цей тиждень — тиждень: ${r.refill.name}.`,
+    r.refill.refilled
+      ? `Пірамідки з цим військом поповнено до максимуму (${r.refill.refilled}).`
+      : 'Знайдених пірамідок з цим військом поки немає.',
   ];
   ui.open(
     { heading: `Тиждень минув (лишилось ${r.weeksLeft})`, text: lines.join('\n'), closeLabel: 'Далі' },

@@ -5,8 +5,9 @@
 // і допишемо міграцію старих збережень у migrate().
 import { TERRAIN, TERRAIN_BY_CHAR } from './terrain.js';
 import { OPTIONS } from './config.js';
+import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 5; // 2: пірамідки; 3: гроші й армія; 4: скрині; 5: авторитет героя
+export const SAVE_VERSION = 6; // 2: пірамідки; 3: гроші й армія; 4: скрині; 5: авторитет; 6: запас у пірамідках
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -85,6 +86,10 @@ function migrate(data) {
     data.version = 4;
   }
   if (data.version === 4) { data.hero.authority = OPTIONS.startAuthority; data.version = 5; } // до авторитету
+  if (data.version === 5) { // до запасу в пірамідках: знайдені — повні
+    for (const d of data.map.dwellings) d.stock = d.troop ? dwellingMax(d.troop) : 0;
+    data.version = 6;
+  }
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

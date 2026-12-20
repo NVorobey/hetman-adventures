@@ -1,7 +1,7 @@
-// Пірамідки для найму військ.
+// Пірамідки для найму військ. stock — скільки солдатів зараз можна найняти.
 // Тип війська визначається випадково, коли герой уперше бачить пірамідку,
 // і далі не змінюється (зберігається разом з картою).
-import { TROOPS, TROOP_BY_ID } from './troops.js';
+import { TROOPS, TROOP_BY_ID, dwellingMax } from './troops.js';
 import { isExplored } from './map.js';
 
 export function dwellingAt(map, x, y) {
@@ -14,6 +14,7 @@ export function discoverDwellings(map, random = Math.random) {
   for (const d of map.dwellings) {
     if (d.troop === null && isExplored(map, d.x, d.y)) {
       d.troop = TROOPS[Math.floor(random() * TROOPS.length)].id;
+      d.stock = dwellingMax(d.troop); // знайдена пірамідка повна
       found.push(d);
     }
   }
@@ -22,4 +23,15 @@ export function discoverDwellings(map, random = Math.random) {
 
 export function troopName(dwelling) {
   return TROOP_BY_ID[dwelling.troop]?.name ?? '???';
+}
+
+// Кінець тижня: випадково обирається тип військ, усі пірамідки з ним наповнюються до максимуму.
+// Повертає { troop, name, refilled } — refilled: скільки знайдених героєм пірамідок поповнено.
+export function weeklyRefill(map, random = Math.random) {
+  const t = TROOPS[Math.floor(random() * TROOPS.length)];
+  let refilled = 0;
+  for (const d of map.dwellings) {
+    if (d.troop === t.id) { d.stock = dwellingMax(t.id); refilled++; }
+  }
+  return { troop: t.id, name: t.name, refilled };
 }
