@@ -28,9 +28,10 @@ export function applyOutcome(state, enemy, result, { mine, left, enemyStart, ene
   };
   const battleSquads = army.filter((u) => u.inBattle);
   if (result === 'win') {
-    report.gold = Math.round(armyValue(enemyStart) * OPTIONS.battleGoldPercent / 100);
-    economy.gold += report.gold;
     battleSquads.forEach((u) => lose(u, u.count - (left.find((s) => s.troop === u.troop)?.count ?? 0)));
+    // Трофеї: 30% вартості ворога, але не менше за вартість власних загиблих військ.
+    report.gold = Math.max(Math.round(armyValue(enemyStart) * OPTIONS.battleGoldPercent / 100), armyValue(report.lost));
+    economy.gold += report.gold;
     map.enemies.splice(map.enemies.indexOf(enemy), 1);
   } else {
     if (result === 'lose') {
