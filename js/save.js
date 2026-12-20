@@ -7,7 +7,7 @@ import { TERRAIN, TERRAIN_BY_CHAR } from './terrain.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 6; // 2: пірамідки; 3: гроші й армія; 4: скрині; 5: авторитет; 6: запас у пірамідках
+export const SAVE_VERSION = 7; // 2: пірамідки; 3: гроші й армія; 4: скрині; 5: авторитет; 6: запас у пірамідках; 7: бій/запас загонів
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -36,7 +36,7 @@ export function serialize(state) {
     hero: { x: hero.x, y: hero.y, authority: hero.authority },
     clock: { hoursLeft: clock.hoursLeft },
     economy: { gold: state.economy.gold, salary: state.economy.salary },
-    army: state.army.map((u) => ({ troop: u.troop, count: u.count })),
+    army: state.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
     // Згодом: товари, робітники, заклинання, доступні континенти…
   };
 }
@@ -67,7 +67,7 @@ export function deserialize(data) {
     hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority },
     clock: { hoursLeft: data.clock.hoursLeft },
     economy: { gold: data.economy.gold, salary: data.economy.salary },
-    army: data.army.map((u) => ({ troop: u.troop, count: u.count })),
+    army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
   };
 }
 
@@ -89,6 +89,10 @@ function migrate(data) {
   if (data.version === 5) { // до запасу в пірамідках: знайдені — повні
     for (const d of data.map.dwellings) d.stock = d.troop ? dwellingMax(d.troop) : 0;
     data.version = 6;
+  }
+  if (data.version === 6) { // до поділу на бій/запас: перші 5 — у бою
+    data.army.forEach((u, i) => { u.inBattle = i < 5; });
+    data.version = 7;
   }
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;

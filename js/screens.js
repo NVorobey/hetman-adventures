@@ -1,7 +1,7 @@
 // Вміст вікон: найм у пірамідці та огляд армії. Повертають DOM-вузли для ui.open({ content }).
 import { OPTIONS } from './config.js';
 import { TROOP_BY_ID, troopWeight } from './troops.js';
-import { armyLoad, hireLimit } from './army.js';
+import { armyLoad, hireLimit, battleCount } from './army.js';
 import { upkeepLines, formatMoney } from './economy.js';
 
 const el = (tag, cls, text) => {
@@ -15,7 +15,6 @@ const LIMIT_TEXT = {
   stock: 'стільки є в пірамідці',
   gold: 'більше не вистачає грошей',
   authority: 'більше не дозволяє авторитет',
-  slots: `в армії вже ${OPTIONS.maxSquads} загонів`,
 };
 
 // Вікно найму. onHire(n) викликається після натискання «Найняти»; після цього вікно оновлюють заново.
@@ -59,28 +58,38 @@ export function buildHireView(state, dwelling, onHire) {
   return root;
 }
 
-// Огляд армії. onDismiss(troopId) — розпустити загін.
-export function buildArmyView(state, onDismiss) {
+// Огляд армії. onDismiss(troopId) — розпустити загін; onToggle(troopId) — бій ⇄ запас.
+export function buildArmyView(state, onDismiss, onToggle) {
   const root = el('div', 'hire');
   const load = armyLoad(state.army);
   root.append(el('div', '', `Авторитет: використано ${formatMoney(load)} з ${formatMoney(state.hero.authority)}`));
-  root.append(el('div', '', `Загонів: ${state.army.length} з ${OPTIONS.maxSquads}`));
+  root.append(el('div', '', `У бою: ${battleCount(state.army)} з ${OPTIONS.battleSquads} загонів · у запасі: ${state.army.length - battleCount(state.army)}`));
   if (!state.army.length) {
     root.append(el('div', 'hire-note', 'Армії поки немає. Наймайте війська в цегляних пірамідках.'));
     return root;
   }
   const table = el('table', 'army-list');
   const head = el('tr');
-  for (const h of ['Загін', 'К-сть', 'Вага', 'Утрим./тиж', '']) head.append(el('th', '', h));
+  for (const h of ['Загін', 'К-сть', 'Вага', 'Утрим.', 'Де', '']) head.append(el('th', '', h));
   table.append(head);
   const lines = upkeepLines(state.army);
   for (const l of lines) {
     const tr = el('tr');
     tr.append(el('td', '', l.name), el('td', '', formatMoney(l.count)),
       el('td', '', formatMoney(troopWeight(l.troop) * l.count)), el('td', '', formatMoney(l.total)));
+    const squad = state.army.find((u) => u.troop === l.troop);
+    const where = el('td');
+    const tb = el('button', '', squad.inBattle ? 'У бою' : 'Запас');
+    tb.title = squad.inBattle ? 'Перевести в запас' : 'Поставити в бій';
+    tb.disabled = !squad.inBattle && battleCount(state.army) >= OPTIONS.battleSquads;
+    tb.addEventListener('click', () => onToggle(l.troop));
+    where.append(tb);
+    tr.append(where);
     const td = el('td');
     // Розпуск — незворотний, тому потрібне друге натискання.
-    const b = el('button', '', 'Розпустити');
+    const b = el('button', '', '✕');
+    b.title = 'Розпустити загін';
+    b.setAttribute('aria-label', 'Розпустити загін');
     b.addEventListener('click', () => {
       if (b.dataset.armed) onDismiss(l.troop);
       else { b.dataset.armed = '1'; b.textContent = 'Точно?'; }
@@ -89,6 +98,7 @@ export function buildArmyView(state, onDismiss) {
     tr.append(td);
     table.append(tr);
   }
-  root.append(table, el('div', 'hire-total', `Утримання армії: ${formatMoney(lines.reduce((a, l) => a + l.total, 0))} на тиждень`));
+  root.append(table, el('div', 'hire-note', `«У бою» / «Запас» — змінити склад; ✕ — розпустити (двічі). Запас у бою викликати не можна.`),
+    el('div', 'hire-total', `Утримання армії: ${formatMoney(lines.reduce((a, l) => a + l.total, 0))} на тиждень`));
   return root;
 }

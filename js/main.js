@@ -11,7 +11,7 @@ import { createUI } from './ui.js';
 import { dwellingAt, discoverDwellings, troopName, weeklyRefill } from './dwellings.js';
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
 import { chestAt, initChests, tickChests, openChest } from './chests.js';
-import { hire, dismiss } from './army.js';
+import { hire, dismiss, toggleBattle, fillBattle } from './army.js';
 import { buildHireView, buildArmyView } from './screens.js';
 import {
   SLOTS, saveToSlot, readSlot, deserialize, exportToFile, importFromFile, describeSave,
@@ -114,6 +114,12 @@ function openArmy() {
     heading: 'Армія',
     content: buildArmyView(state, (troopId) => {
       dismiss(state.army, troopId);
+      fillBattle(state.army);
+      autosaveSoon();
+      ui.replaceClose();
+      openArmy();
+    }, (troopId) => {
+      if (!toggleBattle(state.army, troopId)) ui.toast('У бою вже повний склад');
       autosaveSoon();
       ui.replaceClose();
       openArmy();
@@ -158,13 +164,19 @@ function spendTime(hours) {
   // Кожен завершений тиждень — зарплата, утримання й звіт (покажемо, коли крок завершиться).
   for (let w = before; w > weeksLeft(state.clock); w--) {
     pendingReports.push({
-      ...settleWeek(state.economy, state.army),
+      ...settleWeekAndFill(),
       refill: weeklyRefill(state.map),
       weeksLeft: w - 1,
     });
   }
   tickChests(state.map, state.hero, state.clock.hoursLeft);
   updateClock();
+}
+
+function settleWeekAndFill() {
+  const r = settleWeek(state.economy, state.army);
+  fillBattle(state.army); // місця тих, хто пішов, займає запас
+  return r;
 }
 
 // --- Тижневий звіт ---

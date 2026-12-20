@@ -1,4 +1,5 @@
-// Армія героя: до OPTIONS.maxSquads загонів [{ troop, count }].
+// Армія героя: загони [{ troop, count, inBattle }] — кількість типів не обмежена.
+// На поле бою виходять до OPTIONS.battleSquads загонів (inBattle = true), решта — запас.
 // Ліміт за авторитетом: сума (вага × кількість) по ВСІХ загонах ≤ авторитет героя.
 import { OPTIONS } from './config.js';
 import { TROOP_BY_ID, troopWeight } from './troops.js';
@@ -10,12 +11,10 @@ export function armyLoad(army) {
 // Скільки солдатів цього типу можна найняти зараз і що саме обмежує.
 export function hireLimit({ army, economy, hero }, troopId, stock) {
   const t = TROOP_BY_ID[troopId];
-  const hasSquad = army.some((u) => u.troop === troopId);
   const limits = {
     stock,
     gold: Math.floor(economy.gold / t.price),
     authority: Math.floor(Math.max(0, hero.authority - armyLoad(army)) / troopWeight(troopId)),
-    slots: hasSquad || army.length < OPTIONS.maxSquads ? Infinity : 0,
   };
   const max = Math.max(0, Math.min(...Object.values(limits)));
   const by = Object.entries(limits).find(([, v]) => v === max)?.[0] ?? null;
@@ -29,11 +28,30 @@ export function hire({ army, economy }, dwelling, n) {
   economy.gold -= cost;
   dwelling.stock -= n;
   const squad = army.find((u) => u.troop === t.id);
-  if (squad) squad.count += n; else army.push({ troop: t.id, count: n });
+  // Новий загін іде в бойовий склад, якщо там є місце, інакше — у запас.
+  if (squad) squad.count += n; else army.push({ troop: t.id, count: n, inBattle: battleCount(army) < OPTIONS.battleSquads });
   return cost;
 }
 
 export function dismiss(army, troopId) {
   const i = army.findIndex((u) => u.troop === troopId);
   if (i >= 0) army.splice(i, 1);
+}
+
+export function battleCount(army) {
+  return army.filter((u) => u.inBattle).length;
+}
+
+// Перемикає загін між боєм і запасом. Повертає false, якщо бойовий склад уже повний.
+export function toggleBattle(army, troopId) {
+  const u = army.find((x) => x.troop === troopId);
+  if (!u) return false;
+  if (!u.inBattle && battleCount(army) >= OPTIONS.battleSquads) return false;
+  u.inBattle = !u.inBattle;
+  return true;
+}
+
+// Якщо в бою вільне місце (загін пішов/розпущено) — підтягуємо загони із запасу.
+export function fillBattle(army) {
+  for (const u of army) if (!u.inBattle && battleCount(army) < OPTIONS.battleSquads) u.inBattle = true;
 }

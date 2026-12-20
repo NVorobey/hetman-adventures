@@ -166,3 +166,6 @@ html, body {
 .army-list td:first-child, .army-list th:first-child { text-align: left; }
 .army-list button { padding: 3px 7px; border: 1px solid #c9a84a; border-radius: 6px; background: transparent; color: #f2e6c4; cursor: pointer; }
 .modal-box { max-height: calc(100% - 24px); overflow-y: auto; }
+.army-list button { white-space: nowrap; }
+.army-list td, .army-list th { white-space: nowrap; }
+.army-list td:first-child { white-space: normal; }
