@@ -8,6 +8,7 @@ export function createHero(x = 0, y = 0, authority = OPTIONS.startAuthority) {
   return {
     x, y,
     authority,
+    refusals: 0, // відмов битися підряд (див. enemies.js refuseBattle)
     // Анімація кроку: звідки йдемо і скільки пройдено (0..1). Не зберігається.
     anim: null,
   };

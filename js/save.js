@@ -31,10 +31,13 @@ export function serialize(state) {
       dwellings: map.dwellings.map((d) => ({ ...d })),
       chests: map.chests.map((c) => ({ x: c.x, y: c.y })),
       nextChestAt: map.nextChestAt,
-      enemies: map.enemies.map((e) => ({ id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })) })),
+      enemies: map.enemies.map((e) => ({
+        id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })),
+        chasing: !!e.chasing,
+      })),
       start: { ...map.start },
     },
-    hero: { x: hero.x, y: hero.y, authority: hero.authority },
+    hero: { x: hero.x, y: hero.y, authority: hero.authority, refusals: hero.refusals ?? 0 },
     clock: { hoursLeft: clock.hoursLeft },
     economy: { gold: state.economy.gold, salary: state.economy.salary },
     army: state.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
@@ -61,12 +64,15 @@ export function deserialize(data) {
     dwellings: (m.dwellings ?? []).map((d) => ({ ...d })),
     chests: m.chests.map((c) => ({ x: c.x, y: c.y })),
     nextChestAt: m.nextChestAt,
-    enemies: m.enemies === null ? null : m.enemies.map((e) => ({ id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })) })),
+    enemies: m.enemies === null ? null : m.enemies.map((e) => ({
+      id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })),
+      chasing: !!e.chasing, // з'явилось у v8 пізніше — за замовчуванням false
+    })),
     start: { ...m.start },
   };
   return {
     map,
-    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority },
+    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0 },
     clock: { hoursLeft: data.clock.hoursLeft },
     economy: { gold: data.economy.gold, salary: data.economy.salary },
     army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),

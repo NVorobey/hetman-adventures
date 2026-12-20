@@ -38,4 +38,6 @@ export const OPTIONS = {
   startEnemies: 10,
   enemyBaseLoad: 20,           // «авторитет» ворожого війська біля старту
   enemyLoadPerTile: 12,        // + за кожну клітинку від старту
+  enemyRefusalsToChase: 5,     // після стількох відмов битися підряд наступний ворог переслідує героя
+  enemyChaseSteps: 1,          // кроків ворога за кожну дію героя
 };

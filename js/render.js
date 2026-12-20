@@ -234,7 +234,14 @@ export function createRenderer(canvas) {
   }
 
   // Ворожий загін: червоний воїн зі списом і чорно-червоним прапорцем.
-  function drawEnemy(px, py, s, time) {
+  function drawEnemy(px, py, s, time, chasing) {
+    if (chasing) { // переслідувач — червоне пульсуюче коло
+      ctx.strokeStyle = `rgba(255,60,40,${0.5 + 0.4 * Math.sin(time * 6)})`;
+      ctx.lineWidth = Math.max(2, s * 0.05);
+      ctx.beginPath();
+      ctx.arc(px + s / 2, py + s * 0.5, s * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     const bob = Math.sin(time * 2.2 + px) * s * 0.02;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
@@ -320,7 +327,7 @@ export function createRenderer(canvas) {
     }
     const near = (o) => o.x >= x0 - 1 && o.x <= x1 + 1 && o.y >= y0 - 1 && o.y <= y1 + 1;
     for (const e of map.enemies) {
-      if (near(e)) scaled(sx(e.x), sy(e.y), (s) => drawEnemy(0, 0, s, time));
+      if (near(e)) scaled(sx(e.x), sy(e.y), (s) => drawEnemy(0, 0, s, time, e.chasing));
     }
     const hp = heroDrawPos(hero);
     scaled(sx(hp.x), sy(hp.y), (s) => drawHero(0, 0, s, time));
@@ -332,7 +339,7 @@ export function createRenderer(canvas) {
     for (const e of map.enemies) {
       if (!near(e)) continue;
       const l = leaderOf(e);
-      drawLabel(`${TROOP_BY_ID[l.troop].name}: ${sizeWord(l.count)}`, sx(e.x) + t / 2, sy(e.y + 1) - Math.round(t * 0.02) - labelHeight());
+      drawLabel(`${e.chasing ? '⚔ ' : ''}${TROOP_BY_ID[l.troop].name}: ${sizeWord(l.count)}`, sx(e.x) + t / 2, sy(e.y + 1) - Math.round(t * 0.02) - labelHeight());
     }
     ctx.restore();
 
@@ -400,7 +407,7 @@ export function createRenderer(canvas) {
       if (!map.explored[e.y * map.width + e.x]) continue;
       ctx.beginPath();
       ctx.arc(ox + (e.x + 0.5) * cell, oy + (e.y + 0.5) * cell, Math.max(2, cell * 0.35), 0, Math.PI * 2);
-      ctx.fillStyle = '#d23a2e';
+      ctx.fillStyle = e.chasing && Math.floor(time * 4) % 2 ? '#ffb02e' : '#d23a2e';
       ctx.fill();
       ctx.strokeStyle = '#1b1f2a';
       ctx.lineWidth = 1;

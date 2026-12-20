@@ -1,7 +1,8 @@
 // Ворожі загони на карті (поки нерухомі). Сила зростає з відстанню від старту героя.
 import { OPTIONS } from './config.js';
 import { TROOPS, TROOP_BY_ID, troopWeight } from './troops.js';
-import { freeTiles } from './chests.js';
+import { freeTiles, chestAt } from './chests.js';
+import { isPassable, terrainAt, cityAt } from './map.js';
 
 export function enemyAt(map, x, y) {
   return map.enemies.find((e) => e.x === x && e.y === y) ?? null;
@@ -57,4 +58,80 @@ export function placeEnemies(map, hero, random = Math.random) {
     const dist = Math.hypot(p.x - map.start.x, p.y - map.start.y);
     map.enemies.push({ id: i, x: p.x, y: p.y, army: makeArmy(dist, random) });
   }
+}
+
+// --- Переслідування ---
+// Ворог не ходить по пустелі (піску), не заходить у міста, пірамідки й на скрині.
+// (Коли з'являться кораблі — не нападає на героя, що пливе.)
+export function enemyCanStand(map, x, y) {
+  if (!isPassable(map, x, y)) return false;
+  if (terrainAt(map, x, y).slow) return false;
+  if (cityAt(map, x, y) || chestAt(map, x, y)) return false;
+  if (map.dwellings.some((d) => d.x === x && d.y === y)) return false;
+  return true;
+}
+
+// Чи може ворог дістати героя на його клітинці (у місті чи в пустелі герой у безпеці).
+export function heroReachable(map, hero) {
+  return enemyCanStand(map, hero.x, hero.y) && !hero.onShip;
+}
+
+// Герой відмовився битися. Відмови рахуються в героя: після OPTIONS.enemyRefusalsToChase відмов підряд
+// наступний ворог, від якого герой відступить, починає переслідування (лічильник скидається).
+// Повертає true, якщо цей ворог щойно почав переслідувати.
+export function refuseBattle(hero, enemy) {
+  if ((hero.refusals ?? 0) >= OPTIONS.enemyRefusalsToChase) {
+    hero.refusals = 0;
+    enemy.chasing = true;
+    return true;
+  }
+  hero.refusals = (hero.refusals ?? 0) + 1;
+  return false;
+}
+
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+// Наступний крок до героя (пошук шляху в ширину). null — шляху немає.
+function stepToward(map, enemy, hero) {
+  const W = map.width, idx = (x, y) => y * W + x;
+  const from = new Int32Array(W * map.height).fill(-1);
+  const start = idx(enemy.x, enemy.y);
+  from[start] = start;
+  const q = [start];
+  for (let qi = 0; qi < q.length; qi++) {
+    const c = q[qi], cx = c % W, cy = (c - cx) / W;
+    for (const [dx, dy] of DIRS) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= map.height) continue;
+      const n = idx(nx, ny);
+      if (from[n] !== -1) continue;
+      const isHero = nx === hero.x && ny === hero.y;
+      if (!isHero && (!enemyCanStand(map, nx, ny) || enemyAt(map, nx, ny))) continue;
+      from[n] = c;
+      if (isHero) { // розмотуємо шлях до першого кроку
+        let s = n;
+        while (from[s] !== start) s = from[s];
+        return { x: s % W, y: (s - (s % W)) / W };
+      }
+      q.push(n);
+    }
+  }
+  return null;
+}
+
+// Ворожі переслідувачі роблять крок до героя. Повертає ворога, що дістав героя (стоїть поруч), або null.
+export function moveChasers(map, hero) {
+  if (!heroReachable(map, hero)) return null;
+  let attacker = null;
+  for (const e of map.enemies) {
+    if (!e.chasing) continue;
+    for (let i = 0; i < OPTIONS.enemyChaseSteps; i++) {
+      if (Math.max(Math.abs(e.x - hero.x), Math.abs(e.y - hero.y)) <= 1) break;
+      const s = stepToward(map, e, hero);
+      if (!s || (s.x === hero.x && s.y === hero.y)) break;
+      e.x = s.x; e.y = s.y;
+    }
+    if (!attacker && Math.max(Math.abs(e.x - hero.x), Math.abs(e.y - hero.y)) <= 1) attacker = e;
+  }
+  return attacker;
 }

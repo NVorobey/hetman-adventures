@@ -11,7 +11,7 @@ import { createUI } from './ui.js';
 import { dwellingAt, discoverDwellings, troopName, weeklyRefill } from './dwellings.js';
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
 import { chestAt, initChests, tickChests, openChest, freeTiles } from './chests.js';
-import { enemyAt, placeEnemies, describeArmy } from './enemies.js';
+import { enemyAt, placeEnemies, describeArmy, refuseBattle, moveChasers } from './enemies.js';
 import { createBattle, survivors } from './battle/engine.js';
 import { createBattleView } from './battle/view.js';
 import { applyOutcome } from './battle/outcome.js';
@@ -155,6 +155,7 @@ function update(dt) {
   }
   if (!isMoving(hero) && !ui.isOpen() && !overviewOpen && !battleView.isActive() && !isTimeOver(state.clock)) {
     const dir = input.takeDirection(CONFIG.comboDelay * 1000);
+    if (ambush) { enemyAmbush(ambush); return; }
     const foe = dir && enemyAt(state.map, hero.x + dir.dx, hero.y + dir.dy);
     if (foe) meetEnemy(foe);
     else if (dir) {
@@ -175,6 +176,21 @@ const MOCKS = [
 const squadList = (list) => list.map((u) => `${TROOP_BY_ID[u.troop].name} × ${formatMoney(u.count)}`).join(', ');
 
 let lastMock = -1e9;
+// Переслідувач дістав героя: без армії лише глузує, з армією — нападає.
+let ambush = null;
+function enemyAmbush(enemy) {
+  ambush = null;
+  if (!state.map.enemies.includes(enemy)) return;
+  const mine = state.army.filter((u) => u.inBattle && u.count > 0);
+  if (!mine.length) { ui.toast(MOCKS[Math.floor(Math.random() * MOCKS.length)]); return; }
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Напад!',
+    text: `Вас наздогнали: ${describeArmy(enemy.army)}.\nБою не уникнути.`,
+    closeLabel: 'До бою',
+  }, () => startBattle(enemy, mine, true));
+}
+
 function meetEnemy(enemy) {
   const mine = state.army.filter((u) => u.inBattle && u.count > 0);
   if (!mine.length) { // без армії вороги лише глузують (правило KB2)
@@ -188,22 +204,29 @@ function meetEnemy(enemy) {
     heading: 'Ворожий загін',
     text: `Попереду: ${describeArmy(enemy.army)}.\nВаші сили в бою: ${squadList(mine)}.`,
     closeLabel: 'Відійти',
-    buttons: [{ label: 'Атакувати', onClick() { ui.replaceClose(); startBattle(enemy, mine); } }],
-  }, resumeInput);
+    buttons: [{ label: 'Атакувати', onClick() { ui.replaceClose(); startBattle(enemy, mine, false); } }],
+  }, () => { // відмова битися
+    if (refuseBattle(state.hero, enemy)) ui.toast('Ворог розлютився й тепер переслідує вас!');
+    autosaveSoon();
+    resumeInput();
+  });
 }
 
-function startBattle(enemy, mine) {
+// enemyAttacks — ворог сам напав (переслідувач): тоді він нападник (сторона A), і час не витрачається.
+function startBattle(enemy, mine, enemyAttacks) {
   input.setEnabled(false);
   if (overviewOpen) toggleOverview(false);
-  spendTime(OPTIONS.stepHours); // бій — дія, забирає годину
+  if (!enemyAttacks) spendTime(OPTIONS.stepHours); // бій — дія, забирає годину
   const start = mine.map((u) => ({ troop: u.troop, count: u.count }));
   const enemyStart = enemy.army.map((u) => ({ ...u }));
-  const b = createBattle(start, enemyStart, 'A');
+  const side = enemyAttacks ? 'B' : 'A';
+  const b = enemyAttacks ? createBattle(enemyStart, start, 'B') : createBattle(start, enemyStart, 'A');
+  state.hero.refusals = 0; // бій перериває серію відмов
   state.battle = b; // для налагодження з консолі (не зберігається)
   battleView.start(b, (result) => {
     state.battle = null;
     const rep = applyOutcome(state, enemy, result, {
-      mine: start, left: survivors(b, 'A'), enemyStart, enemyLeft: survivors(b, 'B'),
+      mine: start, left: survivors(b, side), enemyStart, enemyLeft: survivors(b, side === 'A' ? 'B' : 'A'),
     });
     fillBattle(state.army);
     if (result !== 'win') teleportHero();
@@ -246,6 +269,7 @@ function spendTime(hours) {
     });
   }
   tickChests(state.map, state.hero, state.clock.hoursLeft);
+  ambush = moveChasers(state.map, state.hero) ?? ambush;
   updateClock();
 }
 
@@ -331,6 +355,7 @@ function newGame() {
   initChests(state.map, state.hero, state.clock.hoursLeft);
   placeEnemies(state.map, state.hero);
   pendingReports.length = 0;
+  ambush = null;
   afterStateChange();
 }
 
@@ -346,10 +371,12 @@ function loadData(data) {
   if (parts.map.enemies === null) placeEnemies(parts.map, parts.hero);
   state.map = parts.map;
   state.hero = createHero(parts.hero.x, parts.hero.y, parts.hero.authority);
+  state.hero.refusals = parts.hero.refusals;
   state.clock = parts.clock;
   state.economy = parts.economy;
   state.army = parts.army;
   pendingReports.length = 0;
+  ambush = null;
   afterStateChange();
 }
 
