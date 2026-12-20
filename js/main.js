@@ -1,5 +1,6 @@
 // Точка входу: збирає модулі разом і запускає ігровий цикл.
-import { CONFIG } from './config.js';
+import { CONFIG, OPTIONS } from './config.js';
+import { createClock, spendHours, weeksLeft, hoursToNextWeek, isTimeOver } from './time.js';
 import { createRenderer } from './render.js';
 import { createMapFromRows, terrainAt, cityAt, reveal } from './map.js';
 import { TEST_MAP } from './maps/test-map.js';
@@ -10,6 +11,7 @@ import { createUI } from './ui.js';
 
 const canvas = document.getElementById('game');
 const hud = document.getElementById('hud');
+const clockEl = document.getElementById('clock');
 
 const map = createMapFromRows(TEST_MAP);
 
@@ -18,6 +20,7 @@ const state = {
   map,
   hero: createHero(map.start.x, map.start.y),
   camera: createCamera(),
+  clock: createClock(OPTIONS.totalWeeks),
 };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
@@ -68,16 +71,45 @@ function update(dt) {
     revealAroundHero();
     updateHud();
     const city = cityAt(state.map, hero.x, hero.y);
-    if (city) enterCity(city);
+    if (isTimeOver(state.clock)) gameOverByTime();
+    else if (city) enterCity(city);
   }
-  if (!isMoving(hero) && !ui.isOpen() && !overviewOpen) {
+  if (!isMoving(hero) && !ui.isOpen() && !overviewOpen && !isTimeOver(state.clock)) {
     const dir = input.takeDirection(CONFIG.comboDelay * 1000);
     if (dir) {
       const r = tryMove(hero, state.map, dir.dx, dir.dy);
-      if (!r.moved && r.blocked) ui.toast(`Тут не пройти: ${r.blocked.name.toLowerCase()}`);
+      if (r.moved) spendTime(r.hours);
+      else if (r.blocked) ui.toast(`Тут не пройти: ${r.blocked.name.toLowerCase()}`);
     }
   }
   updateCamera(state.camera, heroDrawPos(hero));
+}
+
+// --- Час ---
+function spendTime(hours) {
+  const before = weeksLeft(state.clock);
+  spendHours(state.clock, hours);
+  if (weeksLeft(state.clock) < before && !isTimeOver(state.clock)) {
+    ui.toast(`Минув тиждень. Лишилось тижнів: ${weeksLeft(state.clock)}`);
+  }
+  updateClock();
+}
+
+function updateClock() {
+  const c = state.clock;
+  clockEl.innerHTML = '';
+  const big = document.createElement('div');
+  big.className = 'clock-weeks';
+  big.textContent = `Тижнів: ${weeksLeft(c)}`;
+  const small = document.createElement('div');
+  small.className = 'clock-hours';
+  small.textContent = `до кінця тижня: ${hoursToNextWeek(c)} год`;
+  clockEl.append(big, small);
+}
+
+function gameOverByTime() {
+  input.setEnabled(false);
+  ui.open({ heading: 'Час вийшов', text: 'Тижні скінчилися. Гру завершено.' }, () => input.setEnabled(false));
 }
 
 // Відкриває туман у межах вікна огляду навколо героя.
@@ -104,4 +136,5 @@ function frame(now) {
 
 revealAroundHero();
 updateHud();
+updateClock();
 requestAnimationFrame(frame);

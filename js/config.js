@@ -5,4 +5,13 @@ export const CONFIG = {
   background: '#1b1f2a',
   stepDuration: 0.14,    // секунд на один крок героя (анімація)
   comboDelay: 0.04,      // секунд очікування другої клавіші для діагоналі
+  hoursPerDay: 24,
+  daysPerWeek: 7,
+};
+
+// Опції гри — те, що гравець згодом зможе змінювати в меню «Нова гра».
+export const OPTIONS = {
+  totalWeeks: 500,       // скільки тижнів до кінця гри
+  stepHours: 1,          // годин на один крок або одну дію
+  desertStepHours: 12,   // годин на крок пустелею
 };

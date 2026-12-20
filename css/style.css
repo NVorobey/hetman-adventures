@@ -111,10 +111,25 @@ html, body {
 }
 
 /* --- Кнопка огляду карти --- */
-.map-btn {
+.top-right {
   position: absolute;
   top: calc(8px + env(safe-area-inset-top));
   right: calc(8px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.clock {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  text-align: right;
+  pointer-events: none;
+}
+.clock-weeks { font-size: 18px; font-weight: 700; color: #f2c230; }
+.clock-hours { font-size: 12px; opacity: 0.8; }
+.map-btn {
   padding: 8px 14px;
   border: 1px solid #c9a84a;
   border-radius: 8px;
