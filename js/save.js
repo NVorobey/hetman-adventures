@@ -1,0 +1,128 @@
+// Збереження й відновлення гри в localStorage браузера (окремо на кожному пристрої)
+// та експорт/імпорт у файл (щоб перенести гру між пристроями).
+//
+// Формат має номер версії. Коли додамо ресурси, війська тощо — підвищимо версію
+// і допишемо міграцію старих збережень у migrate().
+import { TERRAIN, TERRAIN_BY_CHAR } from './terrain.js';
+
+export const SAVE_VERSION = 1;
+const KEY_PREFIX = 'kb2r.save.';
+export const SLOTS = { auto: 'auto', manual: 'manual' };
+
+// id місцевості → символ (для компактного запису карти).
+const CHAR_BY_TERRAIN = Object.fromEntries(
+  Object.entries(TERRAIN_BY_CHAR).map(([ch, t]) => [t.id, ch]),
+);
+
+export function serialize(state) {
+  const { map, hero, clock } = state;
+  return {
+    version: SAVE_VERSION,
+    savedAt: new Date().toISOString(),
+    map: {
+      name: map.name,
+      width: map.width,
+      height: map.height,
+      tiles: map.tiles.map((id) => CHAR_BY_TERRAIN[id]).join(''),
+      explored: Array.from(map.explored).join(''),
+      cities: map.cities.map((c) => ({ ...c })),
+      start: { ...map.start },
+    },
+    hero: { x: hero.x, y: hero.y },
+    clock: { hoursLeft: clock.hoursLeft },
+    // Згодом: resources (золото, товари), army (загони), workers, spells, continents (доступні карти)…
+  };
+}
+
+// Перевіряє й перетворює збереження назад у частини стану. Кидає помилку, якщо дані зіпсовані.
+export function deserialize(data) {
+  data = migrate(data);
+  const m = data.map;
+  if (!m || m.tiles.length !== m.width * m.height || m.explored.length !== m.width * m.height) {
+    throw new Error('Пошкоджені дані карти');
+  }
+  const tiles = Array.from(m.tiles, (ch) => {
+    const t = TERRAIN_BY_CHAR[ch];
+    if (!t) throw new Error(`Невідомий тип місцевості «${ch}»`);
+    return t.id;
+  });
+  const map = {
+    name: m.name, width: m.width, height: m.height, tiles,
+    explored: Uint8Array.from(m.explored, (ch) => (ch === '1' ? 1 : 0)),
+    cities: m.cities.map((c) => ({ ...c })),
+    start: { ...m.start },
+  };
+  return {
+    map,
+    hero: { x: data.hero.x, y: data.hero.y },
+    clock: { hoursLeft: data.clock.hoursLeft },
+  };
+}
+
+function migrate(data) {
+  if (!data || typeof data !== 'object') throw new Error('Це не файл збереження');
+  if (data.version > SAVE_VERSION) throw new Error('Збереження з новішої версії гри');
+  // if (data.version === 1) { …перетворити на 2…; data.version = 2; }
+  if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
+  return data;
+}
+
+// --- localStorage ---
+export function saveToSlot(slot, state) {
+  try {
+    localStorage.setItem(KEY_PREFIX + slot, JSON.stringify(serialize(state)));
+    return true;
+  } catch (e) {
+    console.warn('Не вдалося зберегти', e);
+    return false;
+  }
+}
+
+export function readSlot(slot) {
+  try {
+    const raw = localStorage.getItem(KEY_PREFIX + slot);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSlot(slot) {
+  try { localStorage.removeItem(KEY_PREFIX + slot); } catch { /* немає доступу */ }
+}
+
+// --- файл ---
+export function exportToFile(state) {
+  const data = serialize(state);
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `kb2-save-${data.savedAt.slice(0, 16).replace(/[:T]/g, '-')}.json`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export function importFromFile() {
+  return new Promise((resolve, reject) => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.json,application/json';
+    inp.addEventListener('change', async () => {
+      const file = inp.files?.[0];
+      if (!file) return reject(new Error('Файл не вибрано'));
+      try { resolve(JSON.parse(await file.text())); } catch { reject(new Error('Не вдалося прочитати файл')); }
+    });
+    inp.click();
+  });
+}
+
+// Короткий опис збереження для меню.
+export function describeSave(data, weeksLeftFn) {
+  if (!data) return 'порожньо';
+  const d = new Date(data.savedAt);
+  const when = isNaN(d) ? '' : d.toLocaleString('uk-UA', { dateStyle: 'short', timeStyle: 'short' });
+  const weeks = data.clock ? `, тижнів: ${weeksLeftFn(data.clock)}` : '';
+  return `${when}${weeks}`;
+}

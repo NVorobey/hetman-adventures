@@ -47,6 +47,8 @@ export function createInput(canvas, dpad, opts) {
 
   // --- клавіатура ---
   window.addEventListener('keydown', (e) => {
+    // Enter/пробіл на кнопці меню — нехай натискає кнопку.
+    if ((e.code === 'Enter' || e.code === 'Space') && e.target instanceof HTMLButtonElement) return;
     if (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') {
       listeners.confirm.forEach((f) => f(e.code));
       e.preventDefault();

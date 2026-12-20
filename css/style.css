@@ -140,3 +140,10 @@ html, body {
 }
 .map-btn.active { background: #c9a84a; color: #1b1f2a; }
 .hud[hidden] { display: none; }
+
+.modal-actions { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.modal-actions:empty { display: none; }
+.btn-wide { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.btn-wide small { font-size: 12px; font-weight: 400; opacity: 0.75; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+#modal-close { background: transparent; color: #e8e4d8; border: 1px solid #c9a84a; }

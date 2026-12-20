@@ -8,20 +8,16 @@ import { createHero, tryMove, updateHero, isMoving, heroDrawPos } from './hero.j
 import { createCamera, updateCamera } from './camera.js';
 import { createInput } from './input.js';
 import { createUI } from './ui.js';
+import {
+  SLOTS, saveToSlot, readSlot, deserialize, exportToFile, importFromFile, describeSave,
+} from './save.js';
 
 const canvas = document.getElementById('game');
 const hud = document.getElementById('hud');
 const clockEl = document.getElementById('clock');
 
-const map = createMapFromRows(TEST_MAP);
-
-// Увесь стан гри в одному об'єкті — так його буде легко зберігати (крок 5).
-const state = {
-  map,
-  hero: createHero(map.start.x, map.start.y),
-  camera: createCamera(),
-  clock: createClock(OPTIONS.totalWeeks),
-};
+// Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
+const state = { map: null, hero: null, camera: createCamera(), clock: null };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
 window.game = state;
@@ -39,6 +35,7 @@ const input = createInput(canvas, document.getElementById('dpad'), {
 input.onConfirm((code) => {
   if (ui.isOpen()) ui.close();
   else if (overviewOpen && code === 'Escape') toggleOverview(false);
+  else if (code === 'Escape') openMenu();
 });
 
 // --- Огляд усієї карти (M або кнопка «Карта») ---
@@ -70,6 +67,7 @@ function update(dt) {
   if (updateHero(hero, dt)) {
     revealAroundHero();
     updateHud();
+    autosaveSoon();
     const city = cityAt(state.map, hero.x, hero.y);
     if (isTimeOver(state.clock)) gameOverByTime();
     else if (city) enterCity(city);
@@ -124,6 +122,95 @@ function updateHud() {
   hud.textContent = `${state.map.name} · (${hero.x}, ${hero.y}) · ${city ? city.name : t?.name ?? ''}`;
 }
 
+// --- Нова гра, збереження, завантаження ---
+function newGame() {
+  const map = createMapFromRows(TEST_MAP);
+  state.map = map;
+  state.hero = createHero(map.start.x, map.start.y);
+  state.clock = createClock(OPTIONS.totalWeeks);
+  afterStateChange();
+}
+
+function loadData(data) {
+  const parts = deserialize(data); // кидає помилку, якщо дані зіпсовані
+  state.map = parts.map;
+  state.hero = createHero(parts.hero.x, parts.hero.y);
+  state.clock = parts.clock;
+  afterStateChange();
+}
+
+function afterStateChange() {
+  if (overviewOpen) toggleOverview(false);
+  input.setEnabled(!isTimeOver(state.clock));
+  revealAroundHero();
+  updateHud();
+  updateClock();
+}
+
+// Автозбереження: не частіше ніж раз на 2 секунди, а також коли вкладку ховають/закривають.
+let autosaveTimer = 0;
+function autosaveSoon() {
+  if (autosaveTimer) return;
+  autosaveTimer = setTimeout(() => { autosaveTimer = 0; saveToSlot(SLOTS.auto, state); }, 2000);
+}
+function autosaveNow() {
+  clearTimeout(autosaveTimer); autosaveTimer = 0;
+  if (state.map) saveToSlot(SLOTS.auto, state);
+}
+window.addEventListener('pagehide', autosaveNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autosaveNow(); });
+
+const describe = (slot) => describeSave(readSlot(slot), weeksLeft);
+const resumeInput = () => input.setEnabled(!isTimeOver(state.clock));
+
+function openMenu() {
+  if (ui.isOpen()) return;
+  if (overviewOpen) toggleOverview(false);
+  input.setEnabled(false);
+  const manual = readSlot(SLOTS.manual), auto = readSlot(SLOTS.auto);
+  const tryLoad = (data, okText) => {
+    ui.replaceClose();
+    try { loadData(data); ui.toast(okText); } catch (e) { ui.toast(`Помилка: ${e.message}`); resumeInput(); }
+  };
+  ui.open({
+    heading: 'Меню',
+    closeLabel: 'Повернутися до гри',
+    buttons: [
+      { label: 'Зберегти гру', note: `зараз: ${describe(SLOTS.manual)}`, onClick() {
+        ui.replaceClose();
+        ui.toast(saveToSlot(SLOTS.manual, state) ? 'Гру збережено' : 'Не вдалося зберегти');
+        resumeInput();
+      } },
+      { label: 'Завантажити збереження', note: describe(SLOTS.manual), disabled: !manual,
+        onClick: () => tryLoad(manual, 'Збереження завантажено') },
+      { label: 'Завантажити автозбереження', note: describe(SLOTS.auto), disabled: !auto,
+        onClick: () => tryLoad(auto, 'Автозбереження завантажено') },
+      { label: 'Нова гра', onClick: confirmNewGame },
+      { label: 'Зберегти у файл', note: 'щоб перенести на інший пристрій', onClick() {
+        ui.replaceClose(); exportToFile(state); resumeInput();
+      } },
+      { label: 'Завантажити з файлу', onClick() {
+        ui.replaceClose(); resumeInput();
+        importFromFile()
+          .then((data) => { loadData(data); ui.toast('Гру завантажено з файлу'); })
+          .catch((e) => ui.toast(`Помилка: ${e.message}`));
+      } },
+    ],
+  }, resumeInput);
+}
+
+function confirmNewGame() {
+  ui.replaceClose();
+  ui.open({
+    heading: 'Почати нову гру?',
+    text: 'Поточний прогрес, якщо його не збережено, буде втрачено (автозбереження перезапишеться).',
+    closeLabel: 'Скасувати',
+    buttons: [{ label: 'Так, нова гра', onClick() { ui.replaceClose(); newGame(); autosaveNow(); ui.toast('Нова гра'); } }],
+  }, resumeInput);
+}
+
+document.getElementById('menu-btn').addEventListener('click', openMenu);
+
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -134,7 +221,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-revealAroundHero();
-updateHud();
-updateClock();
+// Старт: продовжуємо з автозбереження, якщо воно є.
+const autoData = readSlot(SLOTS.auto);
+let resumed = false;
+if (autoData) {
+  try { loadData(autoData); resumed = true; } catch (e) { console.warn('Автозбереження пошкоджене', e); }
+}
+if (!resumed) newGame();
+else ui.toast('Продовжуємо гру (автозбереження)');
 requestAnimationFrame(frame);
