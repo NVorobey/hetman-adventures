@@ -44,13 +44,13 @@ export function hireWorkers(city, economy, heroWorkers, id, n) {
 }
 
 // Яку роботу можна зробити на клітинці (x, y). Повертає { worker, to } або { reason }.
-export function jobAt(map, x, y, heroWorkers, hero) {
+export function jobAt(map, x, y, heroWorkers, hero, ship = null) {
   if (!inBounds(map, x, y)) return { reason: 'край карти' };
   const tile = map.tiles[y * map.width + x];
   const w = WORKERS.find((k) => k.from[tile]);
   if (!w) return { reason: TERRAIN[tile].name.toLowerCase() };
   if (cityAt(map, x, y) || chestAt(map, x, y) || map.dwellings.some((d) => d.x === x && d.y === y)
-    || map.enemies.some((e) => e.x === x && e.y === y) || (hero.x === x && hero.y === y)) {
+    || map.enemies.some((e) => e.x === x && e.y === y) || (hero.x === x && hero.y === y) || (ship && ship.x === x && ship.y === y)) {
     return { reason: 'зайнято' };
   }
   if (!heroWorkers[w.id]) return { worker: w, reason: `немає: ${w.name.toLowerCase()}` };

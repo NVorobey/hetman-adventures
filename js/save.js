@@ -8,7 +8,7 @@ import { initCityWorkers, emptyWorkers } from './workers.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 9; // 9: робітники (у містах і в героя)
+export const SAVE_VERSION = 10; // 10: корабель
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -38,11 +38,12 @@ export function serialize(state) {
       })),
       start: { ...map.start },
     },
-    hero: { x: hero.x, y: hero.y, authority: hero.authority, refusals: hero.refusals ?? 0 },
+    hero: { x: hero.x, y: hero.y, authority: hero.authority, refusals: hero.refusals ?? 0, onShip: !!hero.onShip },
     clock: { hoursLeft: clock.hoursLeft },
     economy: { gold: state.economy.gold, salary: state.economy.salary },
     army: state.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
     workers: { ...state.workers },
+    ship: state.ship ? { x: state.ship.x, y: state.ship.y } : null,
     // Згодом: товари, робітники, заклинання, доступні континенти…
   };
 }
@@ -74,7 +75,8 @@ export function deserialize(data) {
   };
   return {
     map,
-    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0 },
+    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0, onShip: !!data.hero.onShip },
+    ship: data.ship ? { x: data.ship.x, y: data.ship.y } : null,
     clock: { hoursLeft: data.clock.hoursLeft },
     economy: { gold: data.economy.gold, salary: data.economy.salary },
     army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
@@ -111,6 +113,7 @@ function migrate(data) {
     data.workers = emptyWorkers();
     data.version = 9;
   }
+  if (data.version === 9) { data.ship = null; data.version = 10; } // до кораблів
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

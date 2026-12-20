@@ -8,6 +8,7 @@ export function createHero(x = 0, y = 0, authority = OPTIONS.startAuthority) {
   return {
     x, y,
     authority,
+    onShip: false, // герой пливе на кораблі (див. ship.js)
     refusals: 0, // відмов битися підряд (див. enemies.js refuseBattle)
     // Анімація кроку: звідки йдемо і скільки пройдено (0..1). Не зберігається.
     anim: null,
@@ -20,14 +21,26 @@ export function isMoving(hero) {
 
 // Спроба зробити крок на (dx, dy), де dx, dy ∈ {-1, 0, 1}.
 // Діагональ дозволена навіть між двома непрохідними клітинками.
-// Повертає { moved, hours?, blocked?, city? }; hours — скільки часу забрав крок.
-export function tryMove(hero, map, dx, dy) {
+// ship — корабель героя { x, y } або null: на ньому герой пливе водою (hero.onShip).
+// Повертає { moved, hours?, blocked?, city?, boarded?, landed? }; hours — скільки часу забрав крок.
+export function tryMove(hero, map, dx, dy, ship = null) {
   const nx = hero.x + dx, ny = hero.y + dy;
   if (!inBounds(map, nx, ny)) return { moved: false, blocked: null };
-  if (!isPassable(map, nx, ny)) return { moved: false, blocked: terrainAt(map, nx, ny) };
-  hero.anim = { fromX: hero.x, fromY: hero.y, t: 0 };
-  hero.x = nx; hero.y = ny;
-  return { moved: true, hours: stepHours(terrainAt(map, nx, ny)), city: cityAt(map, nx, ny) };
+  const t = terrainAt(map, nx, ny);
+  const go = (extra) => {
+    hero.anim = { fromX: hero.x, fromY: hero.y, t: 0 };
+    hero.x = nx; hero.y = ny;
+    return { moved: true, hours: stepHours(t), city: cityAt(map, nx, ny), ...extra };
+  };
+  if (hero.onShip) {
+    if (t.id === 'water') { ship.x = nx; ship.y = ny; return go({}); } // пливемо разом з кораблем
+    if (!t.passable) return { moved: false, blocked: t };
+    hero.onShip = false; // висадка: корабель лишається біля берега
+    return go({ landed: true });
+  }
+  if (ship && ship.x === nx && ship.y === ny) { hero.onShip = true; return go({ boarded: true }); }
+  if (!t.passable) return { moved: false, blocked: t };
+  return go({});
 }
 
 // Просуває анімацію. Повертає true, коли крок щойно завершився.

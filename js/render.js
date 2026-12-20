@@ -240,6 +240,30 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
+  // Корабель: дерев'яний корпус, щогла й вітрило. Погойдується на хвилях.
+  function drawShip(px, py, s, time) {
+    const rock = Math.sin(time * 2) * s * 0.025;
+    ctx.fillStyle = '#6e4a28';
+    ctx.beginPath();
+    ctx.moveTo(px + s * 0.1, py + s * 0.62 + rock);
+    ctx.lineTo(px + s * 0.9, py + s * 0.62 - rock);
+    ctx.lineTo(px + s * 0.76, py + s * 0.84);
+    ctx.lineTo(px + s * 0.24, py + s * 0.84);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#9a6a3c';
+    ctx.fillRect(px + s * 0.14, py + s * 0.6, s * 0.72, s * 0.05);
+    ctx.fillStyle = '#3b2a1a';
+    ctx.fillRect(px + s * 0.49, py + s * 0.12, 2, s * 0.5);
+    ctx.fillStyle = '#f4ead2';
+    ctx.beginPath();
+    ctx.moveTo(px + s * 0.52, py + s * 0.15);
+    ctx.lineTo(px + s * 0.8, py + s * 0.52);
+    ctx.lineTo(px + s * 0.52, py + s * 0.55);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   // Ворожий загін: червоний воїн зі списом і чорно-червоним прапорцем.
   function drawEnemy(px, py, s, time, chasing) {
     if (chasing) { // переслідувач — червоне пульсуюче коло
@@ -336,8 +360,17 @@ export function createRenderer(canvas) {
     for (const e of map.enemies) {
       if (near(e)) scaled(sx(e.x), sy(e.y), (s) => drawEnemy(0, 0, s, time, e.chasing));
     }
+    const ship = state.ship;
+    if (ship && !hero.onShip && near(ship)) scaled(sx(ship.x), sy(ship.y), (s) => drawShip(0, 0, s, time));
     const hp = heroDrawPos(hero);
-    scaled(sx(hp.x), sy(hp.y), (s) => drawHero(0, 0, s, time));
+    scaled(sx(hp.x), sy(hp.y), (s) => {
+      if (hero.onShip) { // герой на кораблі: менша фігура на палубі
+        drawShip(0, 0, s, time);
+        ctx.save(); ctx.translate(s * 0.12, s * 0.02); ctx.scale(0.6, 0.6);
+        drawHero(0, 0, s, time);
+        ctx.restore();
+      } else drawHero(0, 0, s, time);
+    });
     // Підписи поверх усього, щоб герой їх не закривав.
     for (const c of map.cities) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
@@ -408,6 +441,13 @@ export function createRenderer(canvas) {
       ctx.fillRect(ox + c.x * cell + m - 1, oy + c.y * cell + m - 1, cell - 2 * m + 2, cell - 2 * m + 2);
       ctx.fillStyle = '#e6b93a';
       ctx.fillRect(ox + c.x * cell + m, oy + c.y * cell + m, cell - 2 * m, cell - 2 * m);
+    }
+    // Корабель (коли герой не на ньому) — білий ромбик.
+    if (state.ship && !hero.onShip) {
+      const cx = ox + (state.ship.x + 0.5) * cell, cy = oy + (state.ship.y + 0.5) * cell, r = Math.max(3, cell * 0.5);
+      ctx.fillStyle = '#f4ead2'; ctx.strokeStyle = '#1b1f2a'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath();
+      ctx.fill(); ctx.stroke();
     }
     // Вороги на відкритих клітинках — червоні кружечки.
     for (const e of map.enemies) {

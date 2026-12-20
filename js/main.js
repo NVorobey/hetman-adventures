@@ -17,6 +17,7 @@ import { createBattleView } from './battle/view.js';
 import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle } from './army.js';
+import { shipOption, rentOrCallShip } from './ship.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView } from './screens.js';
 import {
   WORKER_BY_ID, emptyWorkers, initCityWorkers, weeklyWorkers, hireWorkers, jobAt, doJob,
@@ -31,7 +32,7 @@ const clockEl = document.getElementById('clock');
 
 // Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
 // economy — гроші й зарплата; army — найняті загони [{ troop, count }].
-const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers() };
+const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
 window.game = state;
@@ -76,9 +77,30 @@ canvas.addEventListener('pointerdown', () => { if (overviewOpen) toggleOverview(
 
 function enterCity(city) {
   input.setEnabled(false);
+  const opt = shipOption(state, city);
+  const shipText = {
+    none: 'Місто не біля води — кораблів тут немає.',
+    rent: '',
+    here: 'Ваш корабель стоїть біля причалу.',
+    call: '',
+  }[opt];
+  const shipBtn = (opt === 'rent' || opt === 'call') ? [{
+    label: opt === 'rent' ? 'Орендувати корабель' : 'Повернути корабель до причалу',
+    note: `${formatMoney(OPTIONS.shipPrice)} грошинок`,
+    disabled: state.economy.gold < OPTIONS.shipPrice,
+    onClick() {
+      rentOrCallShip(state, city);
+      spendTime(OPTIONS.stepHours); // дія, забирає годину
+      autosaveSoon();
+      ui.toast(opt === 'rent' ? 'Корабель чекає біля причалу' : 'Корабель повернули до причалу');
+      ui.replaceClose();
+      enterCity(city);
+    },
+  }] : [];
   ui.open({
     heading: city.name,
-    text: 'Згодом тут будуть торгівля, корабель і контракти.',
+    text: [shipText, 'Згодом тут будуть торгівля й контракти.'].filter(Boolean).join('\n'),
+    buttons: shipBtn,
     content: buildCityView(state, city, (id, n) => {
       const got = hireWorkers(city, state.economy, state.workers, id, n);
       if (got) {
@@ -97,7 +119,7 @@ function enterCity(city) {
 function openBuild() {
   if (!canAct()) return;
   input.setEnabled(false);
-  const job = (x, y) => jobAt(state.map, x, y, state.workers, state.hero);
+  const job = (x, y) => jobAt(state.map, x, y, state.workers, state.hero, state.ship);
   ui.open({
     heading: 'Будівництво',
     content: buildBuildView(state, job, (dx, dy) => {
@@ -200,7 +222,9 @@ function update(dt) {
     const foe = dir && enemyAt(state.map, hero.x + dir.dx, hero.y + dir.dy);
     if (foe) meetEnemy(foe);
     else if (dir) {
-      const r = tryMove(hero, state.map, dir.dx, dir.dy);
+      const r = tryMove(hero, state.map, dir.dx, dir.dy, state.ship);
+      if (r.boarded) ui.toast('Ви на кораблі — пливіть водою');
+      if (r.landed) ui.toast('Висадка на берег. Корабель чекає тут');
       if (r.moved) spendTime(r.hours);
       else if (r.blocked) ui.toast(`Тут не пройти: ${r.blocked.name.toLowerCase()}`);
     }
@@ -283,6 +307,7 @@ function teleportHero() {
   if (!spots.length) return;
   const p = spots[Math.floor(Math.random() * spots.length)];
   state.hero.x = p.x; state.hero.y = p.y; state.hero.anim = null;
+  state.hero.onShip = false; // корабель лишається, де був
 }
 
 function showBattleReport(r) {
@@ -416,7 +441,7 @@ function updateHud() {
   const city = cityAt(state.map, hero.x, hero.y);
   const d = dwellingAt(state.map, hero.x, hero.y);
   const place = city ? city.name : d ? `Пірамідка (${troopName(d)})` : t?.name ?? '';
-  hud.textContent = `${state.map.name} · (${hero.x}, ${hero.y}) · ${place}`;
+  hud.textContent = `${state.map.name} · (${hero.x}, ${hero.y}) · ${hero.onShip ? 'на кораблі' : place}`;
 }
 
 // --- Нова гра, збереження, завантаження ---
@@ -428,6 +453,7 @@ function newGame() {
   state.economy = createEconomy();
   state.army = [];
   state.workers = emptyWorkers();
+  state.ship = null;
   initCityWorkers(state.map);
   initChests(state.map, state.hero, state.clock.hoursLeft);
   placeEnemies(state.map, state.hero);
@@ -453,6 +479,8 @@ function loadData(data) {
   state.economy = parts.economy;
   state.army = parts.army;
   state.workers = parts.workers;
+  state.ship = parts.ship;
+  state.hero.onShip = parts.hero.onShip && !!parts.ship;
   pendingReports.length = 0;
   ambush = null;
   afterStateChange();
