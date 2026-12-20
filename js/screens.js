@@ -31,6 +31,8 @@ export function buildHireView(state, dwelling, onHire) {
     el('div', '', `Вага для авторитету: ${troopWeight(t.id)}`),
     el('div', '', `У пірамідці: ${formatMoney(dwelling.stock)}`),
     el('div', '', `Гроші: ${formatMoney(state.economy.gold)} · авторитет: ${formatMoney(armyLoad(state.army))} з ${formatMoney(state.hero.authority)}`),
+    el('div', 'hire-total', `Авторитет дозволяє найняти: ${formatMoney(lim.limits.authority)}`),
+    el('div', 'hire-note', `(грошей вистачає на ${formatMoney(lim.limits.gold)})`),
   );
 
   if (lim.max <= 0) {
