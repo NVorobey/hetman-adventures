@@ -211,3 +211,13 @@ html, body {
 .market-btns button.sell { border-color: #7fa8d8; }
 .market-btns button:disabled { opacity: 0.35; cursor: default; }
 .army-list .wild { font-size: 11px; color: #e0b0ff; }
+
+/* Портрети військ у вікнах армії та пірамідки */
+.troop-portrait { image-rendering: pixelated; background: radial-gradient(ellipse at 50% 85%, #4f8f36 0 38%, #2f4f26 70%, transparent 71%); border-radius: 8px; flex: none; }
+.troop-portrait-big { width: 112px; height: 112px; border: 2px solid #c9a84a; border-radius: 10px; background: linear-gradient(#3a6b2a, #5e9c45); }
+.troop-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.troop-name { font-size: 20px; font-weight: 700; color: #f2c230; }
+.army-list .troop-cell { display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 1.15; }
+.troop-title { text-align: left; }
+.army-list .troop-cell .troop-portrait { width: 32px; height: 32px; }
+@media (max-width: 480px) { .army-list .troop-cell { flex-direction: column; align-items: flex-start; gap: 1px; } }

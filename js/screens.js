@@ -5,6 +5,7 @@ import { hireLimit, battleCount, authorityCap } from './army.js';
 import { upkeepLines, formatMoney } from './economy.js';
 import { WORKERS } from './workers.js';
 import { GOODS, buyPrice, sellPrice } from './trade.js';
+import { troopPortrait } from './sprites.js';
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -25,8 +26,14 @@ export function buildHireView(state, dwelling, onHire) {
   const lim = hireLimit(state, t.id, dwelling.stock);
   const root = el('div', 'hire');
   const upkeep = t.price * OPTIONS.upkeepPercent / 100;
+  // Шапка: великий портрет війська і його назва.
+  const top = el('div', 'troop-head');
+  top.append(troopPortrait(t.id, 112, 'troop-portrait troop-portrait-big'));
+  const title = el('div', 'troop-title');
+  title.append(el('div', 'troop-name', t.name), el('div', 'hire-note', `рівень ${t.tier}${t.shots ? ' · стріляє' : ''}${t.fly ? ' · літає' : ''}`));
+  top.append(title);
+  root.append(top);
   root.append(
-    el('div', '', `Військо: ${t.name} (рівень ${t.tier})`),
     el('div', '', `Ціна: ${formatMoney(t.price)} · утримання: ${upkeep.toLocaleString('uk-UA')} на тиждень`),
     el('div', '', `Вага для авторитету: ${troopWeight(t.id)}`),
     el('div', '', `У пірамідці: ${formatMoney(dwelling.stock)}`),
@@ -81,7 +88,10 @@ export function buildArmyView(state, onDismiss, onToggle) {
   for (const l of lines) {
     const tr = el('tr');
     const wild = l.count > authorityCap(state.hero, l.troop);
-    const nameTd = el('td', '', l.name);
+    const nameTd = el('td');
+    const cell = el('div', 'troop-cell');
+    cell.append(troopPortrait(l.troop, 32), el('span', '', l.name));
+    nameTd.append(cell);
     if (wild) { nameTd.append(el('div', 'wild', 'некеровані')); nameTd.title = 'Авторитету не вистачає — у бою діють самі'; }
     tr.append(nameTd, el('td', '', formatMoney(l.count)),
       el('td', '', formatMoney(authorityCap(state.hero, l.troop))), el('td', '', formatMoney(l.total)));

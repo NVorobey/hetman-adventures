@@ -337,5 +337,15 @@ export function drawSprite(ctx, id, x, y, size, flip = false) {
   return true;
 }
 
+// Портрет війська для вікон (DOM): canvas size×size з атласу; якщо атлас ще вантажиться — домалює після завантаження.
+export function troopPortrait(id, size = 48, cls = 'troop-portrait') {
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size; c.className = cls;
+  const paint = () => { const g = c.getContext('2d'); g.clearRect(0, 0, size, size); drawSprite(g, id, 0, 0, size); };
+  paint();
+  if (atlas && !atlas.complete) atlas.addEventListener('load', paint, { once: true });
+  return c;
+}
+
 // Палітра для перевірок (див. скрипт перегляду).
 export const PALETTE = BASE;
