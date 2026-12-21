@@ -167,7 +167,10 @@ function stepToward(map, enemy, hero) {
 }
 
 // Ворожі переслідувачі роблять крок до героя (викликається за кожну дію героя).
-// Повертає { attacker, gaveUp }: attacker — ворог, що дістав героя (стоїть поруч), gaveUp — ті, хто відстав.
+// Нападає лише той, хто вже стояв поруч, коли герой закінчив дію (герой не відійшов або сам підійшов);
+// хто лише щойно підтягнувся впритул — нападе наступного разу, якщо герой не втече.
+// Тож від переслідувача з такою ж швидкістю можна відірватися, якщо йти геть.
+// Повертає { attacker, gaveUp }: attacker — ворог, що дістав героя, gaveUp — ті, хто відстав.
 export function moveChasers(map, hero) {
   const res = { attacker: null, gaveUp: [] };
   const near = (e) => Math.max(Math.abs(e.x - hero.x), Math.abs(e.y - hero.y)) <= 1;
@@ -176,12 +179,12 @@ export function moveChasers(map, hero) {
     if (e.frozen > 0) { e.frozen--; continue; } // завмерлі («Струнко») стоять
     if (!e.chasing) continue;
     if (reachable) {
+      if (near(e)) { if (!res.attacker) res.attacker = e; continue; }
       for (let i = 0; i < OPTIONS.enemyChaseSteps && !near(e); i++) {
         const s = stepToward(map, e, hero);
         if (!s || (s.x === hero.x && s.y === hero.y)) break;
         e.x = s.x; e.y = s.y;
       }
-      if (near(e)) { if (!res.attacker) res.attacker = e; continue; }
     }
     // Не наздогнав за OPTIONS.enemyChaseLimit кроків героя — відстає.
     e.chaseTurns = (e.chaseTurns ?? 0) + 1;
