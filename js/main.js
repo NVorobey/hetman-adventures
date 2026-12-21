@@ -822,6 +822,10 @@ function openMenu() {
     heading: 'Меню',
     closeLabel: 'Повернутися до гри',
     buttons: [
+      { label: 'Перейти на інший континент', note: 'миттєво, без корабля; лише туди, чия карта у вас є',
+        disabled: battleView.isActive() || isMoving(state.hero) || isTimeOver(state.clock)
+          || !state.hero.maps.some((i) => i !== state.world.current),
+        onClick() { ui.replaceClose(); openJump(); } },
       { label: 'Зберегти гру', note: `зараз: ${describe(SLOTS.manual)}`, onClick() {
         ui.replaceClose();
         ui.toast(saveToSlot(SLOTS.manual, state) ? 'Гру збережено' : 'Не вдалося зберегти');
@@ -843,6 +847,44 @@ function openMenu() {
       } },
     ],
   }, resumeInput);
+}
+
+// Перехід на інший континент без корабля (з меню): у випадкове місце,
+// а якщо герой пливе — разом із кораблем у лівий верхній кут (перша клітинка води звідти).
+function openJump() {
+  ui.open({
+    heading: 'Інший континент',
+    buttons: state.hero.maps.filter((i) => i !== state.world.current).sort((a, b) => a - b).map((i) => ({
+      label: CONTINENTS[i].name,
+      onClick() {
+        ui.replaceClose();
+        const map = state.world.continents[i];
+        if (state.hero.onShip && localShip(state)) {
+          const p = topLeftWater(map);
+          enterContinent(state, i, p);
+          state.ship = { x: p.x, y: p.y, continent: i };
+          state.hero.onShip = true;
+        } else {
+          enterContinent(state, i, randomSpot(map));
+        }
+        afterContinentChange();
+        ui.toast(`Континент «${map.name}»`);
+        resumeInput();
+      },
+    })),
+    closeLabel: 'Назад',
+  }, resumeInput);
+}
+
+// Найближча до лівого верхнього кута клітинка води.
+function topLeftWater(map) {
+  for (let d = 0; d < map.width + map.height; d++) {
+    for (let x = 0; x <= d; x++) {
+      const y = d - x;
+      if (x < map.width && y < map.height && map.tiles[y * map.width + x] === 'water') return { x, y };
+    }
+  }
+  return { ...map.start };
 }
 
 function confirmNewGame() {
