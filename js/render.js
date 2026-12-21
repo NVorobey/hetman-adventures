@@ -195,6 +195,21 @@ export function createRenderer(canvas) {
     ctx.fillRect(x + w * 0.7, y - s * 0.12, 3, 3);
   }
 
+  // Сувій: згорнутий пергамент із червоною стрічкою.
+  function drawScroll(px, py, s, time) {
+    const cx = px + s / 2, cy = py + s * 0.6 + Math.sin(time * 2 + px) * s * 0.015;
+    const w = s * 0.42, h = s * 0.13;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(cx, py + s * 0.76, w * 0.55, s * 0.04, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#efe0b4';
+    ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+    ctx.fillStyle = '#d6c08a';
+    ctx.beginPath(); ctx.ellipse(cx - w / 2, cy, h * 0.35, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + w / 2, cy, h * 0.35, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b3261e';
+    ctx.fillRect(cx - s * 0.03, cy - h / 2, s * 0.06, h);
+  }
+
   function drawCity(px, py, s) {
     const wall = '#c9b48a', dark = '#7a6847', roof = '#a8322d';
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -373,6 +388,10 @@ export function createRenderer(canvas) {
     for (const c of map.chests) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       scaled(sx(c.x), sy(c.y), (s) => drawChest(0, 0, s, time));
+    }
+    for (const c of map.scrolls ?? []) { // на огляді карти сувоїв не видно — лише тут
+      if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
+      scaled(sx(c.x), sy(c.y), (s) => drawScroll(0, 0, s, time));
     }
     const near = (o) => o.x >= x0 - 1 && o.x <= x1 + 1 && o.y >= y0 - 1 && o.y <= y1 + 1;
     for (const e of map.enemies) {

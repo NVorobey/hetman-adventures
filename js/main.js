@@ -11,6 +11,7 @@ import { createUI } from './ui.js';
 import { dwellingAt, discoverDwellings, troopName, weeklyRefill } from './dwellings.js';
 import { createEconomy, settleWeek, formatMoney } from './economy.js';
 import { chestAt, initChests, tickChests, openChest, freeTiles } from './chests.js';
+import { scrollAt, initScrolls, tickScrolls, readScroll } from './scrolls.js';
 import {
   enemyAt, placeEnemies, refillEnemies, describeArmy, refuseBattle, moveChasers, armyLoadOf,
 } from './enemies.js';
@@ -287,6 +288,14 @@ function takeChest(chest) {
   }, () => input.setEnabled(true));
 }
 
+function takeScroll(scroll) {
+  const text = readScroll(state, scroll);
+  updateClock();
+  autosaveSoon();
+  input.setEnabled(false);
+  ui.open({ heading: 'Сувій', text, closeLabel: 'Далі' }, () => input.setEnabled(true));
+}
+
 // Після вікна, де минав час (найм), показуємо тижневі звіти, якщо тиждень скінчився.
 const afterAction = () => showWeekReports(() => input.setEnabled(!isTimeOver(state.clock)));
 
@@ -338,11 +347,13 @@ function update(dt) {
     const city = cityAt(state.map, hero.x, hero.y);
     const dwelling = dwellingAt(state.map, hero.x, hero.y);
     const chest = chestAt(state.map, hero.x, hero.y);
+    const scroll = scrollAt(state.map, hero.x, hero.y);
     const wizard = wizardAt(state.map, hero.x, hero.y);
     const arrive = () => {
       if (isTimeOver(state.clock)) gameOverByTime();
       else if (wizard) meetWizard(wizard);
       else if (chest) takeChest(chest);
+      else if (scroll) takeScroll(scroll);
       else if (city) enterCity(city);
       else if (dwelling) enterDwelling(dwelling);
     };
@@ -552,6 +563,7 @@ function spendTime(hours) {
     });
   }
   tickChests(state.map, state.hero, state.clock.hoursLeft);
+  tickScrolls(state.map, state.hero, state.clock.hoursLeft);
   tickMarkets(state.map, state.clock.hoursLeft);
   const chase = moveChasers(state.map, state.hero);
   ambush = chase.attacker ?? ambush;
@@ -657,6 +669,7 @@ function newGame() {
   initCityWorkers(state.map);
   initMarkets(state.map);
   initChests(state.map, state.hero, state.clock.hoursLeft);
+  initScrolls(state.map, state.clock.hoursLeft);
   placeEnemies(state.map, state.hero, state.army);
   pendingReports.length = 0;
   ambush = null;
@@ -672,6 +685,7 @@ function loadData(data) {
   }
   // Збереження до появи скринь — розставляємо стартові.
   if (parts.map.nextChestAt === null) initChests(parts.map, parts.hero, parts.clock.hoursLeft);
+  initScrolls(parts.map, parts.clock.hoursLeft); // сувої не зберігаються
   // Збереження до появи ворогів — розставляємо їх.
   if (parts.map.enemies === null) placeEnemies(parts.map, parts.hero, parts.army);
   else refillEnemies(parts.map, parts.hero, parts.army);

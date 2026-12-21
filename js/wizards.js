@@ -16,7 +16,7 @@ export const wizardAt = (map, x, y) => map.wizards.find((w) => w.x === x && w.y 
 // Чи може чарівник стати на клітинку: лише рівнина, без міст, пірамідок, скринь, ворогів, інших чарівників.
 function canStand(map, x, y) {
   if (!inBounds(map, x, y) || map.tiles[y * map.width + x] !== 'grass') return false;
-  if (cityAt(map, x, y) || chestAt(map, x, y) || wizardAt(map, x, y)) return false;
+  if (cityAt(map, x, y) || chestAt(map, x, y) || wizardAt(map, x, y) || map.scrolls?.some((s) => s.x === x && s.y === y)) return false;
   if (map.dwellings.some((d) => d.x === x && d.y === y)) return false;
   if (map.enemies.some((e) => e.x === x && e.y === y)) return false;
   return true;

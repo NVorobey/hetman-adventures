@@ -110,6 +110,7 @@ export function enemyCanStand(map, x, y) {
   if (cityAt(map, x, y) || chestAt(map, x, y)) return false;
   if (map.dwellings.some((d) => d.x === x && d.y === y)) return false;
   if (map.wizards?.some((w) => w.x === x && w.y === y)) return false;
+  if (map.scrolls?.some((w) => w.x === x && w.y === y)) return false;
   return true;
 }
 
