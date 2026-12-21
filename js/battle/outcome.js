@@ -2,16 +2,19 @@
 import { OPTIONS } from '../config.js';
 import { armyLoadOf, armyValue } from '../enemies.js';
 
-// Зміна авторитету. M — потрібний авторитет моїх військ у бою, E — ворожих (на початку бою).
-// authority — авторитет героя перед боєм: утрата за один бій не більша за OPTIONS.battleAuthorityMaxLossPercent % від нього.
-export function authorityDelta(result, M, E, authority = Infinity) {
-  const k = OPTIONS.battleAuthorityCoef, mult = OPTIONS.battleAuthorityMaxMult;
+// Зміна авторитету. M — потрібний авторитет моїх військ у бою, E — ворожих (на початку бою), r = E / M.
+// authority — авторитет героя перед боєм.
+// Перемога: + коеф × M × r (r не більше ×3) — чим сильніший ворог, тим більше.
+// Поразка: − authority × battleLossPercent % ÷ r — чим сильніший ворог, тим менше втрачаєте
+//   (рівний ворог — 10%, удвічі сильніший — 5%, учетверо — 2,5%); відступ — удвічі більше.
+//   Але не більше battleAuthorityMaxLossPercent % (20%) авторитету за бій. Мінімум ±1.
+export function authorityDelta(result, M, E, authority) {
+  const mult = OPTIONS.battleAuthorityMaxMult;
   const r = M > 0 ? E / M : mult;
-  if (result === 'win') return Math.max(1, Math.round(k * M * Math.min(r, mult)));
-  const loss = Math.max(1, Math.round(k * M * Math.min(r > 0 ? 1 / r : mult, mult)));
-  const full = result === 'retreat' ? 2 * loss : loss;
-  const cap = Math.max(1, Math.floor(authority * OPTIONS.battleAuthorityMaxLossPercent / 100));
-  return -Math.min(full, cap);
+  if (result === 'win') return Math.max(1, Math.round(OPTIONS.battleAuthorityCoef * M * Math.min(r, mult)));
+  const pct = (OPTIONS.battleLossPercent / Math.max(r, 1e-9)) * (result === 'retreat' ? 2 : 1);
+  const loss = authority * Math.min(pct, OPTIONS.battleAuthorityMaxLossPercent) / 100;
+  return -Math.max(1, Math.round(loss));
 }
 
 // Застосовує результат. mine — загони, що вийшли на поле [{troop,count}] (стан на початку),
