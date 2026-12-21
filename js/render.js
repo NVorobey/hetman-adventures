@@ -74,7 +74,7 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function drawTile(terrainId, x, y, px, py, s, time) {
+  function drawTile(terrainId, x, y, px, py, s, time, forestEdge = false) {
     const t = TERRAIN[terrainId];
     const r = hash(x, y);
     if (terrainImg.complete && terrainImg.naturalWidth) {
@@ -83,6 +83,7 @@ export function createRenderer(canvas) {
       ctx.imageSmoothingEnabled = false;
       if (terrainId === 'bridge') { cell(2, wave); cell(5, 0); return; }
       if (terrainId === 'sandBridge') { cell(1, Math.floor(r * 3)); cell(5, 1); return; }
+      if (terrainId === 'forest' && forestEdge) { cell(6, Math.floor(r * 3)); return; }
       if (terrainId in ATLAS_ROW) { cell(ATLAS_ROW[terrainId], terrainId === 'water' ? wave : Math.floor(r * 3)); return; }
     }
     ctx.fillStyle = shade(t.color, (r - 0.5) * 14);
@@ -448,7 +449,9 @@ export function createRenderer(canvas) {
         const w = sx(x + 1) - px, h = sy(y + 1) - py;
         ctx.save();
         ctx.beginPath(); ctx.rect(px, py, w, h); ctx.clip();
-        scaled(px, py, (s) => drawTile(id, x, y, 0, 0, s, time));
+        // Нижній край лісу: під клітинкою не ліс — ялинки стоять цілими на траві.
+        const below = id === 'forest' && y + 1 < map.height ? map.tiles[(y + 1) * map.width + x] : 'forest';
+        scaled(px, py, (s) => drawTile(id, x, y, 0, 0, s, time, below !== 'forest'));
         ctx.restore();
       }
     }

@@ -1,6 +1,6 @@
-<!-- Генератор атласу місцевості 128×128 (рядки: рівнина, пустеля, вода — 3 кадри, ліс, гори, настил мосту). Палітра 256 — PIL quantize → assets/terrain.png. -->
+<!-- Генератор атласу місцевості 128×128 (рядки: рівнина, пустеля, вода — 3 кадри, ліс, гори, настил мосту, нижній край лісу). Палітра 256 — PIL quantize → assets/terrain.png. -->
 <!DOCTYPE html><html><body style="margin:0;background:#222">
-<canvas id="a" width="384" height="768"></canvas>
+<canvas id="a" width="384" height="896"></canvas>
 <script>
 // Атлас місцевості 128×128: рядки — рівнина, пустеля, вода (3 кадри), ліс, гори, настил мосту (2: над водою, над піском).
 const T=128, A=document.getElementById('a'), g=A.getContext('2d');
@@ -50,12 +50,15 @@ function tree(x,y,h,kind){ g.fillStyle='rgba(20,40,15,.55)'; g.beginPath(); g.el
   } else { const C=['#2a5a24','#3a7430','#4f8f3a','#6aa84a'];
     [[0,-.62,.34],[-.18,-.5,.26],[.18,-.48,.27],[0,-.78,.24]].forEach(([dx,dy,r],k)=>{ g.fillStyle=C[Math.min(3,k)]; g.beginPath(); g.arc(x+dx*h,y+dy*h,r*h,0,7); g.fill(); });
     g.fillStyle='#7cba55'; g.beginPath(); g.arc(x-h*.08,y-h*.7,h*.08,0,7); g.fill(); } }
-function forest(ox,oy,variant){ // густий непрохідний ліс: темний підлісок і щільні ряди дерев, безшовно (обгортання по краях)
-  fillBase(ox,oy,['#0f2410','#16301a','#1d3c1e','#244a22'],gA,gB,.6,4);
+function forest(ox,oy,variant,edge){ // edge — нижній край лісу (під ним не ліс): дерева стоять на траві, знизу нічого не обрізано.
+  // густий непрохідний ліс: темний підлісок і щільні ряди дерев, безшовно (обгортання по краях)
+  if(edge){ fillBase(ox,oy,GRASS,gA,gB,.6,6); const keep=g.getImageData(ox,oy+100,T,28); fillBase(ox,oy,['#0f2410','#16301a','#1d3c1e','#244a22'],gA,gB,.6,4); g.putImageData(keep,ox,oy+100);
+    const sh=g.createLinearGradient(0,oy+98,0,oy+118); sh.addColorStop(0,'rgba(8,20,8,.75)'); sh.addColorStop(1,'rgba(8,20,8,0)'); g.fillStyle=sh; g.fillRect(ox,oy+98,T,20); }
+  else fillBase(ox,oy,['#0f2410','#16301a','#1d3c1e','#244a22'],gA,gB,.6,4);
   seed=300+variant*17; const items=[];
   for(let row=0;row<6;row++){ const y=row*21+6+Math.floor(rnd()*5);
     for(let col=0;col<6;col++){ const x=col*21+(row%2?10:0)+Math.floor(rnd()*7)-3; const h=34+Math.floor(rnd()*12); items.push([x,y,h,1]); rnd(); } }
-  const all=[]; for(const [x,y,h,k] of items) for(const dx of [-128,0,128]) for(const dy of [-128,0,128]) all.push([x+dx,y+dy,h,k]);
+  const all=[]; for(const [x,y,h,k] of items) for(const dx of [-128,0,128]) for(const dy of (edge?[-128,0]:[-128,0,128])) all.push([x+dx,y+dy,h,k]);
   all.sort((p,q)=>p[1]-q[1]);
   g.save(); g.beginPath(); g.rect(ox,oy,T,T); g.clip();
   for(const [x,y,h,k] of all){ if(x<-30||x>158||y<-10||y>170) continue; denseTree(ox+x,oy+y,h,k); }
@@ -87,6 +90,7 @@ function deck(ox,oy){ // настил мосту (прозорий фон), го
   for(let i=0;i<16;i++){ g.fillStyle=i%2?'#9a6a3c':'#a8754a'; g.fillRect(ox+i*8,oy+36,8,52); g.fillStyle='#6e4a28'; g.fillRect(ox+i*8,oy+36,1,52); g.fillStyle='#b98656'; g.fillRect(ox+i*8+2,oy+40,4,1); }
   g.fillStyle='#5a3a1e'; g.fillRect(ox,oy+30,T,7); g.fillRect(ox,oy+86,T,7); g.fillStyle='#8a5a30'; g.fillRect(ox,oy+30,T,2); g.fillRect(ox,oy+86,T,2);
   for(const x of [4,60,116]){ g.fillStyle='#4a2e18'; g.fillRect(ox+x,oy+24,8,14); g.fillRect(ox+x,oy+82,8,16); g.fillStyle='#7a5230'; g.fillRect(ox+x,oy+24,8,2); g.fillRect(ox+x,oy+82,8,2); } }
+for(let v=0;v<3;v++) forest(v*T,6*T,v,true);
 for(let v=0;v<3;v++){ grass(v*T,0,v); desert(v*T,T,v); water(v*T,2*T,v); forest(v*T,3*T,v); mountain(v*T,4*T,v); }
 deck(0,5*T); deck(T,5*T);
 window.done=true;
