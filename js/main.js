@@ -20,7 +20,7 @@ import { estimateOdds, oddsWord } from './battle/odds.js';
 import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
-import { shipOption, rentOrCallShip } from './ship.js';
+import { shipOption, rentOrCallShip, returnShip } from './ship.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
 import {
@@ -101,6 +101,19 @@ function enterCity(city) {
       enterCity(city);
     },
   }] : [];
+  // Здати корабель можна в будь-якому місті біля води, навіть якщо корабель стоїть далеко.
+  if (opt === 'here' || opt === 'call') shipBtn.push({
+    label: 'Здати корабель',
+    note: `повернуть ${formatMoney(OPTIONS.shipRefund)} грошинок`,
+    onClick() {
+      returnShip(state);
+      spendTime(OPTIONS.stepHours);
+      autosaveSoon();
+      ui.toast('Корабель здано');
+      ui.replaceClose();
+      enterCity(city);
+    },
+  });
   ui.open({
     heading: city.name,
     text: [shipText, 'Згодом тут будуть контракти.'].filter(Boolean).join('\n'),

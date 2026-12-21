@@ -29,4 +29,12 @@ export function rentOrCallShip(state, city) {
   return true;
 }
 
+// Здати орендований корабель (у будь-якому місті біля води, де б корабель не стояв): повертається застава.
+export function returnShip(state) {
+  if (!state.ship || state.hero.onShip) return false;
+  state.ship = null;
+  state.economy.gold += OPTIONS.shipRefund;
+  return true;
+}
+
 export const isWater = (map, x, y) => inBounds(map, x, y) && map.tiles[y * map.width + x] === 'water';
