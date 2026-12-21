@@ -47,7 +47,7 @@ export function createMapFromRows(def) {
   const explored = new Uint8Array(width * height);
 
   // chests — скрині { x, y }; nextChestAt — коли з'явиться наступна (див. chests.js).
-  return { name: def.name, width, height, tiles, cities, dwellings, chests: [], nextChestAt: 0, enemies: [], start, explored };
+  return { name: def.name, width, height, tiles, cities, dwellings, chests: [], nextChestAt: 0, enemies: [], wizards: [], nextWizardAt: null, start, explored };
 }
 
 export function inBounds(map, x, y) {

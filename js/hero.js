@@ -9,7 +9,8 @@ export function createHero(x = 0, y = 0, authority = OPTIONS.startAuthority) {
     x, y,
     authority,
     onShip: false, // герой пливе на кораблі (див. ship.js)
-    refusals: 0, // відмов битися підряд (див. enemies.js refuseBattle)
+    refusals: 0,
+    magic: OPTIONS.startMagic, // магічна сила (10…255): від неї залежить усе, що пов'язано з магією // відмов битися підряд (див. enemies.js refuseBattle)
     // Анімація кроку: звідки йдемо і скільки пройдено (0..1). Не зберігається.
     anim: null,
   };

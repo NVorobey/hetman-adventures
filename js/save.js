@@ -9,7 +9,7 @@ import { initMarkets, emptyCargo } from './trade.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 11; // 11: торгівля (ціни міст, трюм героя)
+export const SAVE_VERSION = 12; // 12: магічна сила, чарівники
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -36,13 +36,15 @@ export function serialize(state) {
       dwellings: map.dwellings.map((d) => ({ ...d })),
       chests: map.chests.map((c) => ({ x: c.x, y: c.y })),
       nextChestAt: map.nextChestAt,
+      wizards: map.wizards.map((w) => ({ ...w })),
+      nextWizardAt: map.nextWizardAt,
       enemies: map.enemies.map((e) => ({
         id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })),
         chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0,
       })),
       start: { ...map.start },
     },
-    hero: { x: hero.x, y: hero.y, authority: hero.authority, refusals: hero.refusals ?? 0, onShip: !!hero.onShip },
+    hero: { x: hero.x, y: hero.y, authority: hero.authority, refusals: hero.refusals ?? 0, onShip: !!hero.onShip, magic: hero.magic },
     clock: { hoursLeft: clock.hoursLeft },
     economy: { gold: state.economy.gold, salary: state.economy.salary },
     army: state.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
@@ -75,6 +77,8 @@ export function deserialize(data) {
     dwellings: (m.dwellings ?? []).map((d) => ({ ...d })),
     chests: m.chests.map((c) => ({ x: c.x, y: c.y })),
     nextChestAt: m.nextChestAt,
+    wizards: m.wizards.map((w) => ({ ...w })),
+    nextWizardAt: m.nextWizardAt,
     enemies: m.enemies === null ? null : m.enemies.map((e) => ({
       id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })),
       chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0, // з'явилось у v8 пізніше — за замовчуванням false
@@ -83,7 +87,7 @@ export function deserialize(data) {
   };
   return {
     map,
-    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0, onShip: !!data.hero.onShip },
+    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0, onShip: !!data.hero.onShip, magic: data.hero.magic },
     ship: data.ship ? { x: data.ship.x, y: data.ship.y } : null,
     cargo: { ...emptyCargo(), ...data.cargo },
     clock: { hoursLeft: data.clock.hoursLeft },
@@ -124,6 +128,12 @@ function migrate(data) {
   }
   if (data.version === 9) { data.ship = null; data.version = 10; } // до кораблів
   if (data.version === 10) { initMarkets(data.map); data.cargo = emptyCargo(); data.version = 11; } // до торгівлі
+  if (data.version === 11) { // до магії й чарівників
+    data.hero.magic = OPTIONS.startMagic;
+    data.map.wizards = [];
+    data.map.nextWizardAt = null;
+    data.version = 12;
+  }
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

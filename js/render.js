@@ -264,6 +264,24 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
+  // Чарівник: мантія й гостра шапка, посох із сяйвом. Добрий — синьо-білий, злий — чорно-фіолетовий.
+  function drawWizard(px, py, s, time, kind) {
+    const good = kind === 'good';
+    const glow = (Math.sin(time * 4) + 1) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(px + s / 2, py + s * 0.86, s * 0.22, s * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = good ? '#3d6fd1' : '#2b1838'; // мантія
+    ctx.beginPath(); ctx.moveTo(px + s * 0.5, py + s * 0.3); ctx.lineTo(px + s * 0.72, py + s * 0.85); ctx.lineTo(px + s * 0.28, py + s * 0.85); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f0d2b0';
+    ctx.beginPath(); ctx.arc(px + s * 0.5, py + s * 0.3, s * 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = good ? '#e8eefc' : '#5a2a78'; // шапка
+    ctx.beginPath(); ctx.moveTo(px + s * 0.38, py + s * 0.26); ctx.lineTo(px + s * 0.62, py + s * 0.26); ctx.lineTo(px + s * 0.53, py + s * 0.04); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6e4a28'; // посох
+    ctx.fillRect(px + s * 0.74, py + s * 0.25, 2, s * 0.6);
+    ctx.fillStyle = good ? `rgba(255,240,150,${0.5 + glow * 0.5})` : `rgba(200,60,255,${0.5 + glow * 0.5})`;
+    ctx.beginPath(); ctx.arc(px + s * 0.75, py + s * 0.23, s * (0.05 + glow * 0.03), 0, Math.PI * 2); ctx.fill();
+  }
+
   // Ворожий загін: червоний воїн зі списом і чорно-червоним прапорцем.
   function drawEnemy(px, py, s, time, chasing) {
     if (chasing) { // переслідувач — червоне пульсуюче коло
@@ -360,6 +378,9 @@ export function createRenderer(canvas) {
     for (const e of map.enemies) {
       if (near(e)) scaled(sx(e.x), sy(e.y), (s) => drawEnemy(0, 0, s, time, e.chasing));
     }
+    for (const w of map.wizards) {
+      if (near(w)) scaled(sx(w.x), sy(w.y), (s) => drawWizard(0, 0, s, time, w.kind));
+    }
     const ship = state.ship;
     if (ship && !hero.onShip && near(ship)) scaled(sx(ship.x), sy(ship.y), (s) => drawShip(0, 0, s, time));
     const hp = heroDrawPos(hero);
@@ -448,6 +469,14 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#f4ead2'; ctx.strokeStyle = '#1b1f2a'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath();
       ctx.fill(); ctx.stroke();
+    }
+    // Чарівники — зірочки (добрий жовтий, злий фіолетовий), якщо клітинка відкрита.
+    for (const w of map.wizards) {
+      if (!map.explored[w.y * map.width + w.x]) continue;
+      ctx.fillStyle = w.kind === 'good' ? '#ffe066' : '#c040ff';
+      ctx.font = `${Math.max(10, cell * 1.4)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('✦', ox + (w.x + 0.5) * cell, oy + (w.y + 0.5) * cell);
     }
     // Вороги на відкритих клітинках — червоні кружечки.
     for (const e of map.enemies) {

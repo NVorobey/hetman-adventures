@@ -21,6 +21,7 @@ import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
 import { shipOption, rentOrCallShip, returnShip } from './ship.js';
+import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse } from './wizards.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
 import {
@@ -264,8 +265,10 @@ function update(dt) {
     const city = cityAt(state.map, hero.x, hero.y);
     const dwelling = dwellingAt(state.map, hero.x, hero.y);
     const chest = chestAt(state.map, hero.x, hero.y);
+    const wizard = wizardAt(state.map, hero.x, hero.y);
     const arrive = () => {
       if (isTimeOver(state.clock)) gameOverByTime();
+      else if (wizard) meetWizard(wizard);
       else if (chest) takeChest(chest);
       else if (city) enterCity(city);
       else if (dwelling) enterDwelling(dwelling);
@@ -274,6 +277,7 @@ function update(dt) {
   }
   if (!isMoving(hero) && !ui.isOpen() && !overviewOpen && !battleView.isActive() && !isTimeOver(state.clock)) {
     const dir = input.takeDirection(CONFIG.comboDelay * 1000);
+    if (wizardMet) { const w = wizardMet; wizardMet = null; meetWizard(w); return; }
     if (ambush) { enemyAmbush(ambush); return; }
     const foe = dir && enemyAt(state.map, hero.x + dir.dx, hero.y + dir.dy);
     if (foe) meetEnemy(foe);
@@ -387,6 +391,35 @@ function showBattleReport(r) {
   ui.open({ heading: head, text: lines.join('\n'), closeLabel: 'Далі' }, afterAction);
 }
 
+// --- Чарівники ---
+let wizardMet = null; // злий чарівник дістав героя — покажемо, щойно герой зупиниться
+function meetWizard(w) {
+  removeWizard(state.map, w);
+  input.setEnabled(false);
+  if (w.kind === 'bad') {
+    const text = badCurse(state, () => { teleportHero(); });
+    afterStateChange();
+    autosaveSoon();
+    ui.open({ heading: 'Злий чарівник', text, closeLabel: 'Далі' }, afterAction);
+    return;
+  }
+  ui.open({
+    heading: 'Добрий чарівник',
+    text: `«Обери один дар, мандрівнику». Сила дарів залежить від вашої магічної сили (${state.hero.magic}).`,
+    buttons: goodGifts(state).map((g) => ({
+      label: g.label, note: g.note, disabled: g.disabled,
+      onClick() {
+        const msg = applyGift(state, g.id);
+        ui.replaceClose();
+        updateClock();
+        autosaveSoon();
+        ui.open({ heading: 'Добрий чарівник', text: msg, closeLabel: 'Далі' }, afterAction);
+      },
+    })),
+    closeLabel: 'Нічого не треба',
+  }, afterAction);
+}
+
 // --- Кінець тижня (E або кнопка «Тиждень») ---
 // Герой чекає до кінця поточного тижня: минає решта годин, далі звичайний тижневий звіт.
 function canAct() {
@@ -431,6 +464,11 @@ function spendTime(hours) {
   tickMarkets(state.map, state.clock.hoursLeft);
   const chase = moveChasers(state.map, state.hero);
   ambush = chase.attacker ?? ambush;
+  const wz = tickWizards(state.map, state.hero, state.clock.hoursLeft);
+  if (wz.met) wizardMet = wz.met;
+  const seen = (w) => Math.max(Math.abs(w.x - state.hero.x), Math.abs(w.y - state.hero.y)) <= (CONFIG.viewTiles - 1) / 2 + 1;
+  if (wz.appeared && seen(wz.appeared)) ui.toast(wz.appeared.kind === 'good' ? 'Неподалік з\'явився добрий чарівник — наздоженіть його!' : 'Неподалік з\'явився злий чарівник! Тікайте з рівнини');
+  else if (wz.gone.some(seen)) ui.toast('Чарівник зник');
   if (chase.gaveUp.length) ui.toast('Переслідувач відстав і відмовився від погоні');
   updateClock();
 }
@@ -486,7 +524,10 @@ function updateClock() {
   const auth = document.createElement('div');
   auth.className = 'clock-gold';
   auth.textContent = `Авторитет: ${formatMoney(state.hero.authority)}`;
-  clockEl.append(big, small, gold, auth);
+  const magic = document.createElement('div');
+  magic.className = 'clock-gold';
+  magic.textContent = `Магія: ${state.hero.magic}`;
+  clockEl.append(big, small, gold, auth, magic);
 }
 
 function gameOverByTime() {
@@ -527,6 +568,7 @@ function newGame() {
   placeEnemies(state.map, state.hero, state.army);
   pendingReports.length = 0;
   ambush = null;
+  wizardMet = null;
   afterStateChange();
 }
 
@@ -544,6 +586,7 @@ function loadData(data) {
   state.map = parts.map;
   state.hero = createHero(parts.hero.x, parts.hero.y, parts.hero.authority);
   state.hero.refusals = parts.hero.refusals;
+  state.hero.magic = parts.hero.magic;
   state.clock = parts.clock;
   state.economy = parts.economy;
   state.army = parts.army;
@@ -553,6 +596,7 @@ function loadData(data) {
   state.hero.onShip = parts.hero.onShip && !!parts.ship;
   pendingReports.length = 0;
   ambush = null;
+  wizardMet = null;
   afterStateChange();
 }
 

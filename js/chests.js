@@ -21,6 +21,7 @@ export function freeTiles(map, hero) {
       if (cityAt(map, x, y) || chestAt(map, x, y)) continue;
       if (map.dwellings.some((d) => d.x === x && d.y === y)) continue;
       if (map.enemies?.some((e) => e.x === x && e.y === y)) continue;
+      if (map.wizards?.some((e) => e.x === x && e.y === y)) continue;
       if (hero && Math.abs(hero.x - x) <= 1 && Math.abs(hero.y - y) <= 1) continue;
       out.push({ x, y });
     }
