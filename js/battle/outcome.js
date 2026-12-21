@@ -3,12 +3,15 @@ import { OPTIONS } from '../config.js';
 import { armyLoadOf, armyValue } from '../enemies.js';
 
 // Зміна авторитету. M — потрібний авторитет моїх військ у бою, E — ворожих (на початку бою).
-export function authorityDelta(result, M, E) {
-  const k = OPTIONS.battleAuthorityCoef, cap = OPTIONS.battleAuthorityMaxMult;
-  const r = M > 0 ? E / M : cap;
-  if (result === 'win') return Math.max(1, Math.round(k * M * Math.min(r, cap)));
-  const loss = Math.max(1, Math.round(k * M * Math.min(r > 0 ? 1 / r : cap, cap)));
-  return result === 'retreat' ? -2 * loss : -loss;
+// authority — авторитет героя перед боєм: утрата за один бій не більша за OPTIONS.battleAuthorityMaxLossPercent % від нього.
+export function authorityDelta(result, M, E, authority = Infinity) {
+  const k = OPTIONS.battleAuthorityCoef, mult = OPTIONS.battleAuthorityMaxMult;
+  const r = M > 0 ? E / M : mult;
+  if (result === 'win') return Math.max(1, Math.round(k * M * Math.min(r, mult)));
+  const loss = Math.max(1, Math.round(k * M * Math.min(r > 0 ? 1 / r : mult, mult)));
+  const full = result === 'retreat' ? 2 * loss : loss;
+  const cap = Math.max(1, Math.floor(authority * OPTIONS.battleAuthorityMaxLossPercent / 100));
+  return -Math.min(full, cap);
 }
 
 // Застосовує результат. mine — загони, що вийшли на поле [{troop,count}] (стан на початку),
@@ -17,7 +20,7 @@ export function authorityDelta(result, M, E) {
 export function applyOutcome(state, enemy, result, { mine, left, enemyStart, enemyLeft }) {
   const { army, hero, economy, map } = state;
   const M = armyLoadOf(mine), E = armyLoadOf(enemyStart);
-  const delta = authorityDelta(result, M, E);
+  const delta = authorityDelta(result, M, E, hero.authority);
   const report = { result, delta, gold: 0, lost: [], authorityBefore: hero.authority };
   hero.authority = Math.max(0, hero.authority + delta);
 

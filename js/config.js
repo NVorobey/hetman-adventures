@@ -42,6 +42,7 @@ export const OPTIONS = {
   startAuthority: 100,         // на початку гри
   // Бій
   battleAuthorityCoef: 0.1,    // зміна авторитету = коеф × М × співвідношення (див. docs/battle.md)
+  battleAuthorityMaxLossPercent: 20, // за один бій (поразка чи відступ) — не більше 20% поточного авторитету
   battleAuthorityMaxMult: 3,   // співвідношення обмежене цим множником
   battleGoldPercent: 30,       // нагорода за перемогу — % вартості ворожого війська
   retreatLossShare: 0.5,       // частка військ, що гине при відступі (і на полі, і в запасі)
