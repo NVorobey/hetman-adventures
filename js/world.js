@@ -11,12 +11,14 @@ import { initChests, freeTiles } from './chests.js';
 import { initScrolls } from './scrolls.js';
 import { placeEnemies } from './enemies.js';
 import { pierOf } from './ship.js';
+import { placeCastles } from './villains.js';
 
 // Новий континент з усім вмістом. test — перший континент береться з ручної тестової карти.
 export function createContinent(index, hoursLeft, test = false, random = Math.random) {
   const def = index === 0 && test ? TEST_MAP : generateContinent(CONTINENTS[index], random);
   const map = createMapFromRows(def);
   map.index = index;
+  placeCastles(map, random);
   const at = { ...map.start };
   initCityWorkers(map);
   initMarkets(map);

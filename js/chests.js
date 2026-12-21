@@ -24,6 +24,7 @@ export function freeTiles(map, hero) {
       if (map.enemies?.some((e) => e.x === x && e.y === y)) continue;
       if (map.wizards?.some((e) => e.x === x && e.y === y)) continue;
       if (map.scrolls?.some((e) => e.x === x && e.y === y)) continue;
+      if (map.castles?.some((e) => e.x === x && e.y === y)) continue;
       if (hero && Math.abs(hero.x - x) <= 1 && Math.abs(hero.y - y) <= 1) continue;
       out.push({ x, y });
     }

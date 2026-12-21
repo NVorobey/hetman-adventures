@@ -10,7 +10,7 @@ import { emptySpells } from './spells.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 14; // 14: кілька континентів
+export const SAVE_VERSION = 15; // 15: замки, лиходії, контракти
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -41,6 +41,7 @@ function serializeMap(map) {
       chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0, frozen: e.frozen ?? 0,
     })),
     start: { ...map.start },
+    castles: map.castles.map((c) => ({ ...c, army: c.army.map((u) => ({ ...u })) })),
   };
 }
 
@@ -50,7 +51,7 @@ export function serialize(state) {
     version: SAVE_VERSION,
     savedAt: new Date().toISOString(),
     world: { current: state.world.current, continents: state.world.continents.map(serializeMap) },
-    hero: { x: hero.x, y: hero.y, authority: hero.authority, refusals: hero.refusals ?? 0, onShip: !!hero.onShip, magic: hero.magic, maps: [...hero.maps] },
+    hero: { x: hero.x, y: hero.y, authority: hero.authority, refusals: hero.refusals ?? 0, onShip: !!hero.onShip, magic: hero.magic, maps: [...hero.maps], pieces: [...hero.pieces] },
     clock: { hoursLeft: clock.hoursLeft },
     economy: { gold: state.economy.gold, salary: state.economy.salary },
     army: state.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
@@ -58,6 +59,8 @@ export function serialize(state) {
     ship: state.ship ? { x: state.ship.x, y: state.ship.y, continent: state.ship.continent ?? 0 } : null,
     cargo: { ...state.cargo },
     spells: { ...state.spells },
+    contract: state.contract, // id лиходія або null
+    siege: !!state.siege,     // є облогова зброя
   };
 }
 
@@ -68,10 +71,12 @@ export function deserialize(data) {
   const continents = data.world.continents.map(deserializeMap);
   return {
     world: { current: data.world.current, continents },
-    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0, onShip: !!data.hero.onShip, magic: data.hero.magic, maps: [...(data.hero.maps ?? [0])] },
+    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0, onShip: !!data.hero.onShip, magic: data.hero.magic, maps: [...(data.hero.maps ?? [0])], pieces: [...(data.hero.pieces ?? [])] },
     ship: data.ship ? { x: data.ship.x, y: data.ship.y, continent: data.ship.continent ?? 0 } : null,
     cargo: { ...emptyCargo(), ...data.cargo },
     spells: { ...emptySpells(), ...data.spells },
+    contract: data.contract ?? null,
+    siege: !!data.siege,
     clock: { hoursLeft: data.clock.hoursLeft },
     economy: { gold: data.economy.gold, salary: data.economy.salary },
     army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
@@ -105,6 +110,7 @@ function deserializeMap(m) {
       chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0, frozen: e.frozen ?? 0, // з'явилось у v8 пізніше — за замовчуванням false
     })),
     start: { ...m.start },
+    castles: m.castles ? m.castles.map((c) => ({ ...c, army: c.army.map((u) => ({ ...u })) })) : null, // null — main.js розставить
   };
 }
 
@@ -152,6 +158,7 @@ function migrate(data) {
     data.hero.maps = [0];
     data.version = 14;
   }
+  if (data.version === 14) { data.contract = null; data.siege = false; data.hero.pieces = []; data.version = 15; } // до замків
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

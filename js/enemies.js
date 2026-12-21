@@ -36,8 +36,8 @@ export function leaderOf(enemy) {
 }
 
 // Військо заданої сили (load — сума вага × кількість). Рівень військ — з тих, що дають хоча б ~4 солдати на загін.
-function armyOfLoad(load, random, maxTier = 6) {
-  const squads = 1 + Math.floor(random() * 3);
+// squads — скільки загонів (за замовчуванням випадково 1–3).
+export function armyOfLoad(load, random, maxTier = 6, squads = 1 + Math.floor(random() * 3)) {
   const fit = TROOPS.filter((t) => t.tier <= maxTier && troopWeight(t.id) * 4 * squads <= load);
   const top = fit.length ? Math.max(...fit.map((t) => t.tier)) : 1;
   const pool = TROOPS.filter((t) => t.tier <= top && t.tier >= Math.max(1, top - 2));
@@ -113,6 +113,7 @@ export function enemyCanStand(map, x, y) {
   if (map.dwellings.some((d) => d.x === x && d.y === y)) return false;
   if (map.wizards?.some((w) => w.x === x && w.y === y)) return false;
   if (map.scrolls?.some((w) => w.x === x && w.y === y)) return false;
+  if (map.castles?.some((w) => w.x === x && w.y === y)) return false;
   return true;
 }
 

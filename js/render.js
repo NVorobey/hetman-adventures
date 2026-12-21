@@ -5,6 +5,7 @@ import { TERRAIN } from './terrain.js';
 import { heroDrawPos } from './hero.js';
 import { TROOP_BY_ID } from './troops.js';
 import { leaderOf, sizeWord } from './enemies.js';
+import { VILLAIN_BY_ID } from './villains.js';
 
 // Стабільне «випадкове» число для клітинки, щоб візерунок не мерехтів.
 function hash(x, y) {
@@ -230,6 +231,29 @@ export function createRenderer(canvas) {
     ctx.fillRect(px + s * 0.42, py + s * 0.6, s * 0.16, s * 0.25);
   }
 
+  // Замок лиходія: темний камінь, три вежі; прапор — чорний (лиходій) або жовтий (замок узято).
+  function drawCastle(px, py, s, captured) {
+    const stone = '#5a5560', dark = '#38343d';
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(px + s * 0.08, py + s * 0.84, s * 0.86, s * 0.08);
+    ctx.fillStyle = stone;
+    ctx.fillRect(px + s * 0.12, py + s * 0.42, s * 0.76, s * 0.44);
+    for (const tx of [0.08, 0.4, 0.72]) {
+      const h = tx === 0.4 ? 0.62 : 0.5;
+      ctx.fillRect(px + s * tx, py + s * (0.86 - h), s * 0.2, s * h);
+      for (let k = 0; k < 3; k++) ctx.fillRect(px + s * (tx + k * 0.075), py + s * (0.86 - h - 0.06), s * 0.05, s * 0.06);
+    }
+    ctx.fillStyle = dark;
+    ctx.fillRect(px + s * 0.42, py + s * 0.62, s * 0.16, s * 0.24); // брама
+    ctx.fillRect(px + s * 0.15, py + s * 0.5, s * 0.06, s * 0.08);
+    ctx.fillRect(px + s * 0.79, py + s * 0.5, s * 0.06, s * 0.08);
+    ctx.fillStyle = '#2b1d12';
+    ctx.fillRect(px + s * 0.49, py + s * 0.02, 2, s * 0.2);
+    ctx.fillStyle = captured ? '#f2c230' : '#141018';
+    ctx.fillRect(px + s * 0.5, py + s * 0.03, s * 0.17, s * 0.1);
+    if (!captured) { ctx.fillStyle = '#b3261e'; ctx.fillRect(px + s * 0.56, py + s * 0.06, s * 0.04, s * 0.04); }
+  }
+
   function drawHero(px, py, s, time) {
     const bob = Math.sin(time * 3) * s * 0.03;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
@@ -389,6 +413,10 @@ export function createRenderer(canvas) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       scaled(sx(c.x), sy(c.y), (s) => drawChest(0, 0, s, time));
     }
+    for (const c of map.castles ?? []) {
+      if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
+      scaled(sx(c.x), sy(c.y), (s) => drawCastle(0, 0, s, c.captured));
+    }
     for (const c of map.scrolls ?? []) { // на огляді карти сувоїв не видно — лише тут
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       scaled(sx(c.x), sy(c.y), (s) => drawScroll(0, 0, s, time));
@@ -415,6 +443,11 @@ export function createRenderer(canvas) {
     for (const c of map.cities) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       drawLabel(c.name, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
+    }
+    for (const c of map.castles ?? []) {
+      if (!near(c)) continue;
+      const v = VILLAIN_BY_ID[c.villain];
+      drawLabel(c.captured ? 'Замок (узято)' : `${state.contract === c.villain ? '📜 ' : ''}${v.name}`, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
     }
     for (const e of map.enemies) {
       if (!near(e)) continue;
@@ -480,6 +513,16 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#1b1f2a';
       ctx.fillRect(ox + c.x * cell + m - 1, oy + c.y * cell + m - 1, cell - 2 * m + 2, cell - 2 * m + 2);
       ctx.fillStyle = '#e6b93a';
+      ctx.fillRect(ox + c.x * cell + m, oy + c.y * cell + m, cell - 2 * m, cell - 2 * m);
+    }
+    // Замки — темні квадратики на відкритих клітинках; замок за контрактом видно завжди (червона рамка).
+    for (const c of map.castles ?? []) {
+      const contract = state.contract === c.villain;
+      if (!contract && !map.explored[c.y * map.width + c.x]) continue;
+      const m = Math.max(0, Math.floor(cell * 0.1));
+      ctx.fillStyle = contract ? '#ff3b30' : '#1b1f2a';
+      ctx.fillRect(ox + c.x * cell + m - 2, oy + c.y * cell + m - 2, cell - 2 * m + 4, cell - 2 * m + 4);
+      ctx.fillStyle = c.captured ? '#f2c230' : '#5a5560';
       ctx.fillRect(ox + c.x * cell + m, oy + c.y * cell + m, cell - 2 * m, cell - 2 * m);
     }
     // Корабель (коли герой не на ньому) — білий ромбик.

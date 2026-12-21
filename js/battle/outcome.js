@@ -38,7 +38,7 @@ export function applyOutcome(state, enemy, result, { mine, left, enemyStart, ene
     // Трофеї: 30% вартості ворога, але не менше за вартість власних загиблих військ.
     report.gold = Math.max(Math.round(armyValue(enemyStart) * OPTIONS.battleGoldPercent / 100), armyValue(report.lost));
     economy.gold += report.gold;
-    map.enemies.splice(map.enemies.indexOf(enemy), 1);
+    if (map.enemies.includes(enemy)) map.enemies.splice(map.enemies.indexOf(enemy), 1);
   } else {
     if (result === 'lose') {
       battleSquads.forEach((u) => lose(u, u.count)); // армія, що була в бою, гине
@@ -52,7 +52,7 @@ export function applyOutcome(state, enemy, result, { mine, left, enemyStart, ene
       army.filter((u) => !u.inBattle).forEach((u) => lose(u, Math.floor(u.count * share)));
     }
     enemy.army = enemyLeft.filter((s) => s.count > 0);
-    if (!enemy.army.length) map.enemies.splice(map.enemies.indexOf(enemy), 1);
+    if (!enemy.army.length && map.enemies.includes(enemy)) map.enemies.splice(map.enemies.indexOf(enemy), 1);
   }
   for (let i = army.length - 1; i >= 0; i--) if (army[i].count <= 0) army.splice(i, 1);
   report.authorityAfter = hero.authority;
