@@ -12,6 +12,9 @@ import { drawSprite } from './sprites.js';
 // Герой-вершник: піксель-арт 128×128, 256 кольорів (assets/hero.png). Поки не завантажився — простий малюнок.
 const heroImg = new Image();
 heroImg.src = 'assets/hero.png';
+// Ворожий загін на карті — завжди один і той самий воїн (не залежить від складу війська).
+const enemyImg = new Image();
+enemyImg.src = 'assets/enemy.png';
 
 // Стабільне «випадкове» число для клітинки, щоб візерунок не мерехтів.
 function hash(x, y) {
@@ -371,8 +374,8 @@ export function createRenderer(canvas) {
   }
 
   // Ворожий загін: червоний воїн зі списом і чорно-червоним прапорцем.
-  // Ворожий загін на карті: спрайт найсильнішого війська (обличчям ліворуч) з червоним прапорцем.
-  function drawEnemy(px, py, s, time, chasing, troopId) {
+  // Ворожий загін на карті: один воїн (assets/enemy.png), обличчям до героя (faceRight — герой праворуч).
+  function drawEnemy(px, py, s, time, chasing, faceRight) {
     if (chasing) { // переслідувач — червоне пульсуюче коло
       ctx.strokeStyle = `rgba(255,60,40,${0.5 + 0.4 * Math.sin(time * 6)})`;
       ctx.lineWidth = Math.max(2, s * 0.05);
@@ -380,16 +383,17 @@ export function createRenderer(canvas) {
       ctx.arc(px + s / 2, py + s * 0.5, s * 0.42, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const bob = Math.round(Math.sin(time * 2.2 + px) * s * 0.02);
+    const bob = Math.round(Math.sin(time * 2.2 + px) * s * 0.015);
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
-    ctx.ellipse(px + s / 2, py + s * 0.88, s * 0.28, s * 0.08, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + s / 2, py + s * 0.9, s * 0.26, s * 0.07, 0, 0, Math.PI * 2);
     ctx.fill();
-    drawSprite(ctx, troopId, px + s * 0.12, py + s * 0.1 + bob, s * 0.76, true);
-    ctx.fillStyle = '#3b2a1a';
-    ctx.fillRect(px + s * 0.1, py + s * 0.04 + bob, 2, s * 0.34);
-    ctx.fillStyle = '#c0322b';
-    ctx.fillRect(px + s * 0.1 + 2, py + s * 0.05 + bob, s * 0.14, s * 0.09);
+    if (!enemyImg.complete || !enemyImg.naturalWidth) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (faceRight) { ctx.translate(px + s, py); ctx.scale(-1, 1); ctx.drawImage(enemyImg, 0, bob - s * 0.02, s, s); }
+    else ctx.drawImage(enemyImg, px, py + bob - s * 0.02, s, s);
+    ctx.restore();
   }
 
   const labelHeight = () => Math.max(16, Math.round(view.tile * 0.2));
@@ -465,7 +469,7 @@ export function createRenderer(canvas) {
     }
     const near = (o) => o.x >= x0 - 1 && o.x <= x1 + 1 && o.y >= y0 - 1 && o.y <= y1 + 1;
     for (const e of map.enemies) {
-      if (near(e)) scaled(sx(e.x), sy(e.y), (s) => drawEnemy(0, 0, s, time, e.chasing, leaderOf(e).troop));
+      if (near(e)) scaled(sx(e.x), sy(e.y), (s) => drawEnemy(0, 0, s, time, e.chasing, hero.x > e.x));
     }
     for (const w of map.wizards) {
       if (near(w)) scaled(sx(w.x), sy(w.y), (s) => drawWizard(0, 0, s, time, w.kind));
