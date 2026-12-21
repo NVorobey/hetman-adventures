@@ -21,6 +21,7 @@ import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
 import { shipOption, rentOrCallShip, returnShip } from './ship.js';
+import { SPELLS, emptySpells, castHurricane, buySpell, hurricaneRadius } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
@@ -37,7 +38,7 @@ const clockEl = document.getElementById('clock');
 
 // Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
 // economy — гроші й зарплата; army — найняті загони [{ troop, count }].
-const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null, cargo: emptyCargo() };
+const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null, cargo: emptyCargo(), spells: emptySpells() };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
 window.game = state;
@@ -76,6 +77,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyI' && !e.repeat) { e.preventDefault(); openArmy(); }
   if (e.code === 'KeyE' && !e.repeat) { e.preventDefault(); endWeek(); }
   if (e.code === 'KeyB' && !e.repeat) { e.preventDefault(); openBuild(); }
+  if (e.code === 'KeyK' && !e.repeat) { e.preventDefault(); openSpells(); }
 });
 mapBtn.addEventListener('click', () => toggleOverview());
 canvas.addEventListener('pointerdown', () => { if (overviewOpen) toggleOverview(false); });
@@ -121,6 +123,7 @@ function enterCity(city) {
     buttons: [
       { label: 'Ринок', note: 'купити й продати товари', onClick() { ui.replaceClose(); openMarket(city); } },
       { label: 'Робітники', note: 'найм для будівництва', onClick() { ui.replaceClose(); openWorkers(city); } },
+      { label: 'Чари', note: 'купити закляття', onClick() { ui.replaceClose(); openSpellShop(city); } },
       ...shipBtn,
     ],
     closeLabel: 'Вийти з міста',
@@ -135,6 +138,68 @@ function reopen(fn) {
   fn();
   box.scrollTop = top;
 }
+
+function openSpellShop(city) {
+  input.setEnabled(false);
+  ui.open({
+    heading: `${city.name}: чари`,
+    text: `Гроші: ${formatMoney(state.economy.gold)}. Чари одноразові; їхня сила залежить від магічної сили (${state.hero.magic}).`,
+    buttons: SPELLS.map((sp) => ({
+      label: `${sp.name} — ${formatMoney(sp.price)} (у вас ${state.spells[sp.id]})`,
+      note: `${sp.type === 'march' ? 'на марші' : 'у бою'}: ${sp.text}`,
+      disabled: state.economy.gold < sp.price,
+      onClick() {
+        if (buySpell(state, sp.id)) { spendTime(OPTIONS.stepHours); autosaveSoon(); ui.toast(`Куплено: ${sp.name}`); }
+        reopen(() => openSpellShop(city));
+      },
+    })),
+    closeLabel: 'Назад',
+  }, () => enterCity(city));
+}
+
+// --- Чари на марші (K або кнопка «Чари») ---
+function openSpells() {
+  if (!canAct()) return;
+  input.setEnabled(false);
+  const r = hurricaneRadius(state.hero);
+  ui.open({
+    heading: 'Чари',
+    text: `Магічна сила: ${state.hero.magic}. Чари купуються в містах.`,
+    buttons: SPELLS.filter((sp) => sp.type === 'march').map((sp) => ({
+      label: `${sp.name} (є ${state.spells[sp.id]})`,
+      note: sp.id === 'hurricane' ? `зносить ворогів у радіусі ${r} навколо героя` : sp.text,
+      disabled: !state.spells[sp.id],
+      onClick() { ui.replaceClose(); castMarchSpell(sp.id); },
+    })),
+    closeLabel: 'Закрити',
+  }, resumeInput);
+}
+
+function castMarchSpell(id) {
+  if (id !== 'hurricane') return;
+  const r = hurricaneRadius(state.hero);
+  if (!state.map.enemies.some((e) => Math.max(Math.abs(e.x - state.hero.x), Math.abs(e.y - state.hero.y)) <= r)) {
+    ui.toast('Поруч немає ворогів — ураган не знадобився'); // закляття не витрачаємо
+    resumeInput();
+    return;
+  }
+  const blown = castHurricane(state);
+  spendTime(OPTIONS.stepHours); // чари — дія, забирає годину
+  if (blown.length) {
+    const avg = blown.reduce((a, e) => a + armyLoadOf(e.army), 0) / blown.length;
+    refillEnemies(state.map, state.hero, state.army, avg); // замість знесених десь з'являються нові
+  }
+  autosaveSoon();
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Ураган',
+    text: blown.length
+      ? `Ураган зніс ${blown.length === 1 ? 'ворожий загін' : `${blown.length} ворожі загони`}: ${blown.map((e) => describeArmy(e.army)).join('; ')}.`
+      : '',
+    closeLabel: 'Далі',
+  }, afterAction);
+}
+document.getElementById('spells-btn').addEventListener('click', openSpells);
 
 function openWorkers(city) {
   input.setEnabled(false);
@@ -580,6 +645,7 @@ function newGame() {
   state.workers = emptyWorkers();
   state.ship = null;
   state.cargo = emptyCargo();
+  state.spells = emptySpells();
   initCityWorkers(state.map);
   initMarkets(state.map);
   initChests(state.map, state.hero, state.clock.hoursLeft);
@@ -611,6 +677,7 @@ function loadData(data) {
   state.workers = parts.workers;
   state.ship = parts.ship;
   state.cargo = parts.cargo;
+  state.spells = parts.spells;
   state.hero.onShip = parts.hero.onShip && !!parts.ship;
   pendingReports.length = 0;
   ambush = null;

@@ -6,10 +6,11 @@
 import { TERRAIN, TERRAIN_BY_CHAR, LEGACY_CHARS } from './terrain.js';
 import { initCityWorkers, emptyWorkers } from './workers.js';
 import { initMarkets, emptyCargo } from './trade.js';
+import { emptySpells } from './spells.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 12; // 12: магічна сила, чарівники
+export const SAVE_VERSION = 13; // 13: чари героя
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -51,6 +52,7 @@ export function serialize(state) {
     workers: { ...state.workers },
     ship: state.ship ? { x: state.ship.x, y: state.ship.y } : null,
     cargo: { ...state.cargo },
+    spells: { ...state.spells },
     // Згодом: товари, робітники, заклинання, доступні континенти…
   };
 }
@@ -90,6 +92,7 @@ export function deserialize(data) {
     hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0, onShip: !!data.hero.onShip, magic: data.hero.magic },
     ship: data.ship ? { x: data.ship.x, y: data.ship.y } : null,
     cargo: { ...emptyCargo(), ...data.cargo },
+    spells: { ...emptySpells(), ...data.spells },
     clock: { hoursLeft: data.clock.hoursLeft },
     economy: { gold: data.economy.gold, salary: data.economy.salary },
     army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
@@ -134,6 +137,7 @@ function migrate(data) {
     data.map.nextWizardAt = null;
     data.version = 12;
   }
+  if (data.version === 12) { data.spells = emptySpells(); data.version = 13; } // до чар
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }
