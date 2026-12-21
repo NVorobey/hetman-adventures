@@ -1,0 +1,79 @@
+<!-- Генератор спрайта героя-вершника (128×128): малює фігуру, прибирає напівпрозорість, додає обвідку. Палітру 256 кольорів робить PIL (quantize), результат — assets/hero.png. -->
+<!DOCTYPE html><html><body style="margin:0;background:#1b1f2a"><canvas id="c" width="128" height="128"></canvas><canvas id="o" width="1088" height="560"></canvas>
+<script>
+let g=document.getElementById('c').getContext('2d');
+// Вершник на коні (збоку, обличчям праворуч). x, y — лівий верхній кут, S — розмір.
+function painted(x,y,S){ const s=S; const X=v=>x+v*s, Y=v=>y+v*s;
+ g.lineJoin='round'; g.lineCap='round'; g.strokeStyle='#1a1410'; g.lineWidth=Math.max(1.5,S/80);
+ const shape=(fill,fn)=>{g.fillStyle=fill; g.beginPath(); fn(); g.closePath(); g.fill(); g.stroke();};
+ const lin=(x0,x1,c0,c1,yy)=>{const q=g.createLinearGradient(X(x0),yy?Y(x0):0,X(x1),yy?Y(x1):0); q.addColorStop(0,c0); q.addColorStop(1,c1); return q;};
+ // хвіст
+ shape('#3b2416',()=>{g.moveTo(X(.2),Y(.46)); g.quadraticCurveTo(X(.06),Y(.5),X(.08),Y(.74)); g.quadraticCurveTo(X(.14),Y(.62),X(.22),Y(.52));});
+ // задні ноги (дальня темніша)
+ const leg=(x0,c)=>{shape(c,()=>{g.moveTo(X(x0),Y(.6)); g.lineTo(X(x0+.07),Y(.6)); g.lineTo(X(x0+.06),Y(.86)); g.lineTo(X(x0+.01),Y(.86));});
+   shape('#25252f',()=>{g.rect(X(x0-.005),Y(.86),s*.075,s*.04);});};
+ leg(.27,'#5a3a22'); leg(.62,'#5a3a22');
+ // тулуб коня
+ g.fillStyle=lin(0,0,'#a0683a','#6b4428'); 
+ const body=g.createLinearGradient(0,Y(.42),0,Y(.68)); body.addColorStop(0,'#b07440'); body.addColorStop(1,'#6b4428');
+ shape(body,()=>{g.ellipse(X(.47),Y(.55),s*.28,s*.13,0,0,7);});
+ // ближні ноги
+ leg(.33,'#8a5530'); leg(.68,'#8a5530');
+ // шия й голова
+ shape(body,()=>{g.moveTo(X(.64),Y(.5)); g.quadraticCurveTo(X(.72),Y(.3),X(.8),Y(.26)); g.lineTo(X(.92),Y(.36)); g.quadraticCurveTo(X(.95),Y(.42),X(.9),Y(.44)); g.lineTo(X(.82),Y(.4)); g.quadraticCurveTo(X(.78),Y(.52),X(.74),Y(.6));});
+ shape('#3b2416',()=>{g.moveTo(X(.66),Y(.46)); g.quadraticCurveTo(X(.7),Y(.3),X(.79),Y(.24)); g.lineTo(X(.8),Y(.29)); g.quadraticCurveTo(X(.73),Y(.34),X(.7),Y(.48));}); // грива
+ shape('#3b2416',()=>{g.moveTo(X(.79),Y(.25)); g.lineTo(X(.8),Y(.19)); g.lineTo(X(.83),Y(.26));}); // вухо
+ g.fillStyle='#1a1410'; g.beginPath(); g.arc(X(.84),Y(.31),s*.012,0,7); g.fill(); // око
+ // вуздечка
+ g.strokeStyle='#c0322b'; g.beginPath(); g.moveTo(X(.86),Y(.4)); g.lineTo(X(.62),Y(.42)); g.stroke(); g.strokeStyle='#1a1410';
+ // попона
+ shape(lin(.3,.62,'#1d3a80','#3f6fd0'),()=>{g.moveTo(X(.34),Y(.43)); g.lineTo(X(.6),Y(.43)); g.lineTo(X(.58),Y(.62)); g.lineTo(X(.36),Y(.62));});
+ g.fillStyle='#e0b02a'; g.fillRect(X(.36),Y(.585),s*.22,s*.025);
+ // плащ вершника (майорить назад)
+ shape(lin(.2,.5,'#7a1712','#d23a2e'),()=>{g.moveTo(X(.48),Y(.2)); g.quadraticCurveTo(X(.3),Y(.26),X(.2),Y(.42)); g.lineTo(X(.34),Y(.46)); g.quadraticCurveTo(X(.42),Y(.34),X(.5),Y(.32));});
+ // нога вершника й чобіт
+ shape('#4a4a5c',()=>{g.moveTo(X(.45),Y(.38)); g.lineTo(X(.53),Y(.38)); g.lineTo(X(.53),Y(.58)); g.lineTo(X(.47),Y(.58));});
+ shape('#3b2416',()=>{g.moveTo(X(.46),Y(.56)); g.lineTo(X(.56),Y(.56)); g.lineTo(X(.57),Y(.62)); g.lineTo(X(.46),Y(.62));});
+ // тулуб
+ shape(lin(.4,.58,'#1d3a80','#3f6fd0'),()=>{g.moveTo(X(.42),Y(.4)); g.lineTo(X(.44),Y(.2)); g.quadraticCurveTo(X(.5),Y(.16),X(.56),Y(.2)); g.lineTo(X(.58),Y(.4));});
+ g.fillStyle='#e0b02a'; g.fillRect(X(.42),Y(.35),s*.16,s*.03);
+ // древко з прапором
+ g.fillStyle='#6b4428'; g.fillRect(X(.6),Y(.0),s*.022,s*.5); g.strokeRect(X(.6),Y(.0),s*.022,s*.5);
+ shape(lin(.62,.86,'#f6d34a','#c99a12'),()=>{g.moveTo(X(.622),Y(.01)); g.quadraticCurveTo(X(.7),Y(-.02),X(.84),Y(.03)); g.lineTo(X(.84),Y(.14)); g.quadraticCurveTo(X(.72),Y(.1),X(.622),Y(.13));});
+ // рука до древка
+ shape('#3f6fd0',()=>{g.moveTo(X(.52),Y(.22)); g.lineTo(X(.6),Y(.28)); g.lineTo(X(.58),Y(.32)); g.lineTo(X(.5),Y(.27));});
+ shape('#e8b48a',()=>{g.arc(X(.605),Y(.3),s*.022,0,7);});
+ // голова
+ const head=g.createRadialGradient(X(.5),Y(.11),1,X(.51),Y(.13),s*.07); head.addColorStop(0,'#ffd9b8'); head.addColorStop(1,'#c98d63');
+ shape(head,()=>{g.arc(X(.51),Y(.13),s*.06,0,7);});
+ g.fillStyle='#1a1410'; g.beginPath(); g.arc(X(.54),Y(.12),s*.01,0,7); g.fill();
+ g.fillStyle='#4a2a14'; g.fillRect(X(.52),Y(.155),s*.05,s*.014); // вус
+ // шапка з пером
+ shape('#5a3a22',()=>{g.ellipse(X(.51),Y(.08),s*.07,s*.022,0,0,7);});
+ shape('#c0322b',()=>{g.moveTo(X(.45),Y(.075)); g.quadraticCurveTo(X(.47),Y(.0),X(.53),Y(.01)); g.quadraticCurveTo(X(.58),Y(.03),X(.57),Y(.075));});
+ shape('#f4f1e8',()=>{g.ellipse(X(.44),Y(.03),s*.012,s*.045,-.9,0,7);});
+}
+// 1) малюємо гладко у 128×128 (прозорий фон), трохи більше за кадр по висоті: зсув щоб герой заповнював
+painted(2,8,124);
+const W=128, img=g.getImageData(0,0,W,W), d=img.data;
+// 2) лише прозорість: напівпрозоре — або повністю видно, або немає (палітру 256 кольорів робить окремий крок)
+for(let i=0;i<d.length;i+=4){ if(d[i+3]<110) d[i+3]=0; else d[i+3]=255; }
+// 3) зовнішня обвідка 1px
+const a=(x,y)=>x>=0&&y>=0&&x<W&&y<W&&d[(y*W+x)*4+3]>0;
+const add=[];for(let y=0;y<W;y++)for(let x=0;x<W;x++){ if(!a(x,y)&&(a(x+1,y)||a(x-1,y)||a(x,y+1)||a(x,y-1))) add.push([x,y]); }
+for(const [x,y] of add){const i=(y*W+x)*4; d[i]=26;d[i+1]=20;d[i+2]=16;d[i+3]=255;}
+g.putImageData(img,0,0);
+// тінь окремо під ногами (піксельна)
+// прев'ю: фон-трава, 1× і 4×
+const o=document.getElementById('o').getContext('2d'); o.imageSmoothingEnabled=false;
+o.fillStyle='#1b1f2a';o.fillRect(0,0,1088,560);
+function grass(x,y,s,px){o.fillStyle='#5e9c45';o.fillRect(x,y,s,s);o.fillStyle='#6aa84f';for(let i=0;i<40;i++)o.fillRect(x+((i*53)%s)-((i*53)%s)%px,y+((i*97)%s)-((i*97)%s)%px,px,px*3);
+ o.fillStyle='rgba(0,0,0,.35)'; o.fillRect(x+s*.27,y+s*.86,s*.46,px*3);}
+grass(24,64,512,4);
+o.drawImage(document.getElementById('c'),0,0,128,128,24,64,512,512);
+grass(600,64,128,1); o.drawImage(document.getElementById('c'),600,64);
+grass(760,64,256,2); o.drawImage(document.getElementById('c'),760,64,256,256);
+grass(600,360,80,1); o.drawImage(document.getElementById('c'),600,360,80,80);
+o.fillStyle='#f2c230';o.font='600 20px system-ui';o.fillText('×4 (512)',24,48);o.fillText('×1 (128)',600,48);o.fillText('×2',760,48);o.fillText('на клітинці телефона (~80)',600,344);
+window.done=true;
+</script></body></html>

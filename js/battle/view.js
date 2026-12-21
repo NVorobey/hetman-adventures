@@ -1,4 +1,5 @@
 // Екран бою: малювання поля, вибір дій гравцем, ходи комп'ютера.
+import { drawSprite } from '../sprites.js';
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, meleeFrom, isObstacle,
   actMove, actAttack, actShoot, actWait, actDefend, aiAct, isWild, selectable, selectUnit, hasMoved,
@@ -100,28 +101,23 @@ export function createBattleView() {
       ctx.fillRect(ox + v.x * cell, oy + v.y * cell, cell, cell);
     }
     const wild = isWild(v); // некерований — фіолетовий з пунктиром
-    ctx.fillStyle = wild ? '#6b3fa0' : mine ? '#2a4fa8' : '#a8322d';
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    // підставка кольору сторони під спрайтом
+    ctx.fillStyle = wild ? 'rgba(107,63,160,0.75)' : mine ? 'rgba(42,79,168,0.75)' : 'rgba(168,50,45,0.75)';
+    ctx.beginPath(); ctx.ellipse(cx, oy + (v.y + 0.78) * cell, cell * 0.38, cell * 0.13, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = wild ? '#e0b0ff' : mine ? '#9cc0ff' : '#ffb0a8'; ctx.lineWidth = 2;
     if (wild) ctx.setLineDash([4, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
-    if (t.fly) { // крила
-      ctx.fillStyle = mine ? '#9cc0ff' : '#ffb0a8';
-      for (const s of [-1, 1]) {
-        ctx.beginPath(); ctx.moveTo(cx + s * r * 0.8, cy - r * 0.2);
-        ctx.lineTo(cx + s * r * 1.45, cy - r * 0.8); ctx.lineTo(cx + s * r * 1.1, cy + r * 0.2); ctx.fill();
-      }
+    const size = Math.floor(cell * 0.82);
+    const bob = Math.round(Math.sin(time * 3 + v.x + v.y) * cell * 0.015);
+    if (!drawSprite(ctx, t.id, Math.round(cx - size / 2), Math.round(oy + v.y * cell + cell * 0.02) + bob, size, v.side === 'B')) {
+      ctx.fillStyle = '#fff';
+      ctx.font = `700 ${Math.round(cell * 0.2)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(t.name.slice(0, 3), cx, cy);
     }
-    if (t.shots) { // лук
-      ctx.strokeStyle = '#f2e6c4'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(cx + r * 0.95, cy, r * 0.45, -Math.PI / 2, Math.PI / 2); ctx.stroke();
-    }
-    ctx.fillStyle = '#fff';
-    ctx.font = `700 ${Math.round(cell * 0.2)}px system-ui, sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(t.name.slice(0, 3), cx, cy);
     // кількість
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const label = String(v.count);
     ctx.font = `600 ${Math.round(cell * 0.19)}px system-ui, sans-serif`;
     const lw = ctx.measureText(label).width + 8, lh = cell * 0.24;

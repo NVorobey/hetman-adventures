@@ -11,6 +11,7 @@ export function createHero(x = 0, y = 0, authority = OPTIONS.startAuthority) {
     onShip: false, // герой пливе на кораблі (див. ship.js)
     refusals: 0,
     magic: OPTIONS.startMagic, // магічна сила (10…255): від неї залежить усе, що пов'язано з магією // відмов битися підряд (див. enemies.js refuseBattle)
+    facing: 1, // куди дивиться: 1 — праворуч, -1 — ліворуч (змінюється при русі вбік). Не зберігається.
     // Анімація кроку: звідки йдемо і скільки пройдено (0..1). Не зберігається.
     anim: null,
   };
@@ -26,6 +27,7 @@ export function isMoving(hero) {
 // Повертає { moved, hours?, blocked?, city?, boarded?, landed? }; hours — скільки часу забрав крок.
 export function tryMove(hero, map, dx, dy, ship = null) {
   const nx = hero.x + dx, ny = hero.y + dy;
+  if (dx) hero.facing = dx; // повертається в бік руху (навіть якщо крок не вдався)
   if (!inBounds(map, nx, ny)) return { moved: false, blocked: null };
   const t = terrainAt(map, nx, ny);
   const go = (extra) => {

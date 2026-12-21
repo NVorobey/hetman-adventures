@@ -7,6 +7,11 @@ import { TROOP_BY_ID } from './troops.js';
 import { leaderOf, sizeWord } from './enemies.js';
 import { VILLAIN_BY_ID } from './villains.js';
 import { PAIR_COLORS } from './teleports.js';
+import { drawSprite } from './sprites.js';
+
+// Герой-вершник: піксель-арт 128×128, 256 кольорів (assets/hero.png). Поки не завантажився — простий малюнок.
+const heroImg = new Image();
+heroImg.src = 'assets/hero.png';
 
 // Стабільне «випадкове» число для клітинки, щоб візерунок не мерехтів.
 function hash(x, y) {
@@ -366,7 +371,8 @@ export function createRenderer(canvas) {
   }
 
   // Ворожий загін: червоний воїн зі списом і чорно-червоним прапорцем.
-  function drawEnemy(px, py, s, time, chasing) {
+  // Ворожий загін на карті: спрайт найсильнішого війська (обличчям ліворуч) з червоним прапорцем.
+  function drawEnemy(px, py, s, time, chasing, troopId) {
     if (chasing) { // переслідувач — червоне пульсуюче коло
       ctx.strokeStyle = `rgba(255,60,40,${0.5 + 0.4 * Math.sin(time * 6)})`;
       ctx.lineWidth = Math.max(2, s * 0.05);
@@ -374,28 +380,16 @@ export function createRenderer(canvas) {
       ctx.arc(px + s / 2, py + s * 0.5, s * 0.42, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const bob = Math.sin(time * 2.2 + px) * s * 0.02;
+    const bob = Math.round(Math.sin(time * 2.2 + px) * s * 0.02);
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
-    ctx.ellipse(px + s / 2, py + s * 0.85, s * 0.25, s * 0.08, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + s / 2, py + s * 0.88, s * 0.28, s * 0.08, 0, 0, Math.PI * 2);
     ctx.fill();
+    drawSprite(ctx, troopId, px + s * 0.12, py + s * 0.1 + bob, s * 0.76, true);
     ctx.fillStyle = '#3b2a1a';
-    ctx.fillRect(px + s * 0.3, py + s * 0.1 + bob, 2, s * 0.6);
-    ctx.fillStyle = '#1b1b1b';
-    ctx.fillRect(px + s * 0.13, py + s * 0.1 + bob, s * 0.17, s * 0.12);
+    ctx.fillRect(px + s * 0.1, py + s * 0.04 + bob, 2, s * 0.34);
     ctx.fillStyle = '#c0322b';
-    ctx.fillRect(px + s * 0.13, py + s * 0.16 + bob, s * 0.17, s * 0.06);
-    ctx.fillStyle = '#a8322d';
-    ctx.beginPath();
-    ctx.arc(px + s / 2, py + s * 0.55 + bob, s * 0.21, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#1b1b1b';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#6b4d3a';
-    ctx.beginPath();
-    ctx.arc(px + s / 2, py + s * 0.32 + bob, s * 0.1, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(px + s * 0.1 + 2, py + s * 0.05 + bob, s * 0.14, s * 0.09);
   }
 
   const labelHeight = () => Math.max(16, Math.round(view.tile * 0.2));
@@ -471,7 +465,7 @@ export function createRenderer(canvas) {
     }
     const near = (o) => o.x >= x0 - 1 && o.x <= x1 + 1 && o.y >= y0 - 1 && o.y <= y1 + 1;
     for (const e of map.enemies) {
-      if (near(e)) scaled(sx(e.x), sy(e.y), (s) => drawEnemy(0, 0, s, time, e.chasing));
+      if (near(e)) scaled(sx(e.x), sy(e.y), (s) => drawEnemy(0, 0, s, time, e.chasing, leaderOf(e).troop));
     }
     for (const w of map.wizards) {
       if (near(w)) scaled(sx(w.x), sy(w.y), (s) => drawWizard(0, 0, s, time, w.kind));
@@ -485,6 +479,13 @@ export function createRenderer(canvas) {
         ctx.save(); ctx.translate(s * 0.12, s * 0.02); ctx.scale(0.6, 0.6);
         drawHero(0, 0, s, time);
         ctx.restore();
+      } else if (heroImg.complete && heroImg.naturalWidth) {
+        const bob = Math.round(Math.sin(time * 3) * s * 0.012);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath(); ctx.ellipse(s / 2, s * 0.9, s * 0.34, s * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.imageSmoothingEnabled = false;
+        if (hero.facing === -1) { ctx.translate(s, 0); ctx.scale(-1, 1); } // обличчям ліворуч
+        ctx.drawImage(heroImg, 0, bob - s * 0.02, s, s);
       } else drawHero(0, 0, s, time);
     });
     // Підписи поверх усього, щоб герой їх не закривав.
