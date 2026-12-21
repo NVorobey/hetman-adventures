@@ -1,11 +1,10 @@
 // Пірамідки-телепорти: кам'яні, на кожному континенті OPTIONS.teleportPairs пар. Ступив на одну —
-// можна миттєво (за 1 год) перенестися до парної. Пари далеко одна від одної; часто ведуть туди,
+// одразу (за 1 год) опиняєшся на парній. Пари далеко одна від одної; часто ведуть туди,
 // куди пішки не дійти (за ліс, гори).
 import { OPTIONS } from './config.js';
 import { freeTiles } from './chests.js';
 
 export const PAIR_COLORS = ['#4fc3f7', '#b388ff', '#69f0ae', '#ffb74d'];
-export const PAIR_NAMES = ['блакитною', 'фіолетовою', 'зеленою', 'помаранчевою']; // «з … руною»
 
 export const teleportAt = (map, x, y) => map.teleports?.find((t) => t.x === x && t.y === y) ?? null;
 export const partnerOf = (map, tp) => map.teleports.find((t) => t.pair === tp.pair && t !== tp) ?? null;

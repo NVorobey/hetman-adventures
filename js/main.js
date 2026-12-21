@@ -24,7 +24,7 @@ import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js
 import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
 import { CONTINENTS } from './continents.js';
 import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward } from './villains.js';
-import { teleportAt, partnerOf, placeTeleports, PAIR_NAMES } from './teleports.js';
+import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
@@ -400,29 +400,17 @@ function takeChest(chest) {
   }, () => input.setEnabled(true));
 }
 
-// Пірамідка-телепорт: перенестися до парної (1 год).
+// Пірамідка-телепорт: ступив — одразу опиняєшся біля парної (перехід — 1 год, без питань).
 function useTeleport(tp) {
   const to = partnerOf(state.map, tp);
   if (!to) return;
-  input.setEnabled(false);
-  ui.open({
-    heading: 'Пірамідка-телепорт',
-    text: `Кам'яна пірамідка з ${PAIR_NAMES[tp.pair]} руною тихо гуде. Десь на цьому континенті є друга з такою самою руною.`,
-    buttons: [{
-      label: 'Перенестися', note: `до парної пірамідки — ${OPTIONS.stepHours} год`,
-      onClick() {
-        ui.replaceClose();
-        state.hero.x = to.x; state.hero.y = to.y; state.hero.anim = null;
-        spendTime(OPTIONS.stepHours);
-        ambush = null; // переслідувачі лишилися там
-        afterStateChange();
-        autosaveSoon();
-        ui.toast('Світло — і ви деінде');
-        afterAction();
-      },
-    }],
-    closeLabel: 'Лишитися',
-  }, resumeInput);
+  state.hero.x = to.x; state.hero.y = to.y; state.hero.anim = null;
+  spendTime(OPTIONS.stepHours);
+  ambush = null; // переслідувачі лишилися там
+  afterStateChange();
+  autosaveSoon();
+  ui.toast(`Руна спалахнула — ви біля парної пірамідки`);
+  afterAction();
 }
 
 function takeScroll(scroll) {
