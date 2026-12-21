@@ -122,6 +122,7 @@ export function heroReachable(map, hero) {
 // наступний ворог, від якого герой відступить, починає переслідування (лічильник скидається).
 // Повертає true, якщо цей ворог щойно почав переслідувати.
 export function refuseBattle(hero, enemy) {
+  if (enemy.frozen > 0) return false; // завмерлий («Струнко») ворог не ображається й не женеться
   if ((hero.refusals ?? 0) >= OPTIONS.enemyRefusalsToChase) {
     hero.refusals = 0;
     enemy.chasing = true;
@@ -169,6 +170,7 @@ export function moveChasers(map, hero) {
   const near = (e) => Math.max(Math.abs(e.x - hero.x), Math.abs(e.y - hero.y)) <= 1;
   const reachable = heroReachable(map, hero);
   for (const e of map.enemies) {
+    if (e.frozen > 0) { e.frozen--; continue; } // завмерлі («Струнко») стоять
     if (!e.chasing) continue;
     if (reachable) {
       for (let i = 0; i < OPTIONS.enemyChaseSteps && !near(e); i++) {

@@ -41,7 +41,7 @@ export function serialize(state) {
       nextWizardAt: map.nextWizardAt,
       enemies: map.enemies.map((e) => ({
         id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })),
-        chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0,
+        chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0, frozen: e.frozen ?? 0,
       })),
       start: { ...map.start },
     },
@@ -83,7 +83,7 @@ export function deserialize(data) {
     nextWizardAt: m.nextWizardAt,
     enemies: m.enemies === null ? null : m.enemies.map((e) => ({
       id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })),
-      chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0, // з'явилось у v8 пізніше — за замовчуванням false
+      chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0, frozen: e.frozen ?? 0, // з'явилось у v8 пізніше — за замовчуванням false
     })),
     start: { ...m.start },
   };

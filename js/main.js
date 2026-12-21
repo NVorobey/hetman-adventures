@@ -21,7 +21,7 @@ import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
 import { shipOption, rentOrCallShip, returnShip } from './ship.js';
-import { SPELLS, emptySpells, castHurricane, buySpell, hurricaneRadius } from './spells.js';
+import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
@@ -161,13 +161,16 @@ function openSpellShop(city) {
 function openSpells() {
   if (!canAct()) return;
   input.setEnabled(false);
-  const r = hurricaneRadius(state.hero);
+  const notes = {
+    hurricane: 'зносить ворогів із сусідніх клітинок',
+    attention: `вороги в радіусі ${OPTIONS.attentionRadius} завмирають на ${attentionTurns(state.hero)} дій і припиняють переслідування`,
+  };
   ui.open({
     heading: 'Чари',
-    text: `Магічна сила: ${state.hero.magic}. Чари купуються в містах.`,
+    text: `Магічна сила: ${state.hero.magic}. Чари купуються в містах і трапляються у скринях.`,
     buttons: SPELLS.filter((sp) => sp.type === 'march').map((sp) => ({
       label: `${sp.name} (є ${state.spells[sp.id]})`,
-      note: sp.id === 'hurricane' ? `зносить ворогів у радіусі ${r} навколо героя` : sp.text,
+      note: notes[sp.id] ?? sp.text,
       disabled: !state.spells[sp.id],
       onClick() { ui.replaceClose(); castMarchSpell(sp.id); },
     })),
@@ -175,29 +178,33 @@ function openSpells() {
   }, resumeInput);
 }
 
+const enemyList = (list) => list.map((e) => describeArmy(e.army)).join('; ');
+const squadsWord = (n) => (n === 1 ? 'ворожий загін' : `${n} ворожі загони`);
+
 function castMarchSpell(id) {
-  if (id !== 'hurricane') return;
-  const r = hurricaneRadius(state.hero);
-  if (!state.map.enemies.some((e) => Math.max(Math.abs(e.x - state.hero.x), Math.abs(e.y - state.hero.y)) <= r)) {
-    ui.toast('Поруч немає ворогів — ураган не знадобився'); // закляття не витрачаємо
+  const sp = SPELL_BY_ID[id];
+  if (!sp || !state.spells[id]) return;
+  if (!enemiesInRadius(state, id).length) {
+    ui.toast(`Поруч немає ворогів — чари «${sp.name}» не знадобились`); // закляття не витрачаємо
     resumeInput();
     return;
   }
-  const blown = castHurricane(state);
-  spendTime(OPTIONS.stepHours); // чари — дія, забирає годину
-  if (blown.length) {
+  let text;
+  if (id === 'hurricane') {
+    const blown = castHurricane(state);
+    spendTime(OPTIONS.stepHours); // чари — дія, забирає годину
     const avg = blown.reduce((a, e) => a + armyLoadOf(e.army), 0) / blown.length;
     refillEnemies(state.map, state.hero, state.army, avg); // замість знесених десь з'являються нові
+    text = `Ураган зніс ${squadsWord(blown.length)}: ${enemyList(blown)}.`;
+  } else {
+    const frozen = castAttention(state);
+    const turns = attentionTurns(state.hero);
+    spendTime(OPTIONS.stepHours);
+    text = `«Струнко!» — ${squadsWord(frozen.length)} завмерли на ${turns} дій і більше не переслідують вас: ${enemyList(frozen)}.`;
   }
   autosaveSoon();
   input.setEnabled(false);
-  ui.open({
-    heading: 'Ураган',
-    text: blown.length
-      ? `Ураган зніс ${blown.length === 1 ? 'ворожий загін' : `${blown.length} ворожі загони`}: ${blown.map((e) => describeArmy(e.army)).join('; ')}.`
-      : '',
-    closeLabel: 'Далі',
-  }, afterAction);
+  ui.open({ heading: sp.name, text, closeLabel: 'Далі' }, afterAction);
 }
 document.getElementById('spells-btn').addEventListener('click', openSpells);
 
@@ -263,7 +270,7 @@ function openBuild() {
 document.getElementById('build-btn').addEventListener('click', openBuild);
 
 function takeChest(chest) {
-  const r = openChest(state.map, chest, state.economy, state.hero);
+  const r = openChest(state.map, chest, state.economy, state.hero, Math.random, state.spells);
   updateClock();
   autosaveSoon();
   input.setEnabled(false);
@@ -271,6 +278,7 @@ function takeChest(chest) {
     gold: `Усередині ${formatMoney(r.amount)} грошинок.\nГроші: ${formatMoney(r.total)}`,
     salary: `Усередині королівська грамота: зарплату підвищено на ${formatMoney(r.amount)}.\nТепер щотижня: ${formatMoney(r.total)}`,
     authority: `Усередині знак пошани: ваш авторитет зріс на ${r.amount}.\nАвторитет: ${formatMoney(r.total)}`,
+    spell: `Усередині сувій із чарами «${r.spell?.name}».\nТаких чар у вас: ${r.total}. Скористатися — кнопка «Чари» (K).`,
   };
   ui.open({
     heading: 'Скриня зі скарбом',

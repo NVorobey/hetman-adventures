@@ -2,6 +2,7 @@
 // на випадковій вільній прохідній клітинці. Вміст визначається при відкритті.
 import { OPTIONS } from './config.js';
 import { isPassable, cityAt } from './map.js';
+import { randomMarchSpell } from './spells.js';
 
 const rnd = (a, b, random) => a + Math.floor(random() * (b - a + 1));
 // Округлення до кратного step (щоб суми були «круглі»).
@@ -69,9 +70,14 @@ function pickWeighted(weights, random) {
 }
 
 // Відкриває скриню: прибирає з карти, нараховує вміст. Повертає опис знахідки.
-export function openChest(map, chest, economy, hero, random = Math.random) {
+export function openChest(map, chest, economy, hero, random = Math.random, spells = null) {
   map.chests = map.chests.filter((c) => c !== chest);
   const kind = pickWeighted(OPTIONS.chestWeights, random);
+  if (kind === 'spell' && spells) {
+    const sp = randomMarchSpell(random);
+    spells[sp.id] = (spells[sp.id] ?? 0) + 1;
+    return { kind, spell: sp, total: spells[sp.id] };
+  }
   if (kind === 'salary') {
     const add = roundTo(rnd(OPTIONS.chestSalary[0], OPTIONS.chestSalary[1], random), 10);
     economy.salary += add;

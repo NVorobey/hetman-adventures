@@ -400,7 +400,7 @@ export function createRenderer(canvas) {
     for (const e of map.enemies) {
       if (!near(e)) continue;
       const l = leaderOf(e);
-      drawLabel(`${e.chasing ? '⚔ ' : ''}${TROOP_BY_ID[l.troop].name}: ${sizeWord(l.count)}`, sx(e.x) + t / 2, sy(e.y + 1) - Math.round(t * 0.02) - labelHeight());
+      drawLabel(`${e.frozen > 0 ? '❄ ' : e.chasing ? '⚔ ' : ''}${TROOP_BY_ID[l.troop].name}: ${sizeWord(l.count)}`, sx(e.x) + t / 2, sy(e.y + 1) - Math.round(t * 0.02) - labelHeight());
     }
     ctx.restore();
 
