@@ -21,11 +21,11 @@ import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
 import { shipOption, rentOrCallShip, returnShip } from './ship.js';
-import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse } from './wizards.js';
+import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
 import {
-  WORKER_BY_ID, emptyWorkers, initCityWorkers, weeklyWorkers, hireWorkers, jobAt, doJob,
+  WORKERS, WORKER_BY_ID, emptyWorkers, initCityWorkers, weeklyWorkers, hireWorkers, jobAt, doJob,
 } from './workers.js';
 import {
   SLOTS, saveToSlot, readSlot, deserialize, exportToFile, importFromFile, describeSave,
@@ -409,12 +409,30 @@ function meetWizard(w) {
     buttons: goodGifts(state).map((g) => ({
       label: g.label, note: g.note, disabled: g.disabled,
       onClick() {
+        if (g.id === 'workers') { ui.replaceClose(); chooseWorkersToDouble(); return; }
         const msg = applyGift(state, g.id);
         ui.replaceClose();
         updateClock();
         autosaveSoon();
         ui.open({ heading: 'Добрий чарівник', text: msg, closeLabel: 'Далі' }, afterAction);
       },
+    })),
+    closeLabel: 'Нічого не треба',
+  }, afterAction);
+}
+
+function chooseWorkersToDouble() {
+  const done = (msg) => {
+    ui.replaceClose(); updateClock(); autosaveSoon();
+    ui.open({ heading: 'Добрий чарівник', text: msg, closeLabel: 'Далі' }, afterAction);
+  };
+  ui.open({
+    heading: 'Добрий чарівник',
+    text: `Яких робітників подвоїти? Ціна — ${formatMoney(OPTIONS.wizardWorkersPrice)} грошинок.`,
+    buttons: WORKERS.map((w) => ({
+      label: `${w.name}: ${state.workers[w.id]} → ${state.workers[w.id] * 2}`,
+      disabled: !state.workers[w.id],
+      onClick() { const n = doubleWorkers(state, w.id); done(`${w.name}: +${n}. Тепер їх ${state.workers[w.id]}.`); },
     })),
     closeLabel: 'Нічого не треба',
   }, afterAction);

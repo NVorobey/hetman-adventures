@@ -97,35 +97,38 @@ export function goodGifts(state, continents = 1) {
   const M = state.hero.magic;
   return [
     { id: 'authority', label: `Авторитет +${M * 2}` },
-    { id: 'troops', label: `Підсилити військо: +${M}% солдатів у кожному загоні в бою`, disabled: !state.army.some((u) => u.inBattle) },
     { id: 'gold', label: `Подвоїти гроші (не більше ніж +${(M * OPTIONS.wizardGoldPerMagic).toLocaleString('uk-UA')})` },
-    { id: 'magic', label: `Магічна сила +${magicGain(M)}`, disabled: M >= OPTIONS.maxMagic },
+    { id: 'magic', label: 'Магічна сила +1', disabled: M >= OPTIONS.maxMagic },
+    {
+      id: 'workers', label: `Подвоїти робітників одного типу — за ${OPTIONS.wizardWorkersPrice.toLocaleString('uk-UA')} грошинок`,
+      disabled: state.economy.gold < OPTIONS.wizardWorkersPrice || !WORKERS.some((w) => state.workers[w.id] > 0),
+      note: !WORKERS.some((w) => state.workers[w.id] > 0) ? 'робітників у вас немає' : '',
+    },
     { id: 'continent', label: 'Перенести на інший континент', disabled: continents < 2, note: continents < 2 ? 'інших континентів поки немає' : '' },
   ];
 }
-const magicGain = (M) => 5 + Math.floor(M / 10);
 
 export function applyGift(state, id) {
   const { hero, economy } = state;
   const M = hero.magic;
   if (id === 'authority') { hero.authority += M * 2; return `Авторитет зріс на ${M * 2}.`; }
-  if (id === 'troops') {
-    const lines = [];
-    for (const u of state.army.filter((v) => v.inBattle)) {
-      const add = Math.max(1, Math.round(u.count * M / 100));
-      u.count += add; lines.push(`+${add}`);
-    }
-    return `Військо поповнилося: ${lines.join(', ')} солдатів.`;
-  }
   if (id === 'gold') {
     const add = Math.min(economy.gold, M * OPTIONS.wizardGoldPerMagic);
     economy.gold += add; return `Гроші зросли на ${add.toLocaleString('uk-UA')}.`;
   }
   if (id === 'magic') {
-    const add = Math.min(OPTIONS.maxMagic - M, magicGain(M));
-    hero.magic += add; return `Магічна сила зросла на ${add}: тепер ${hero.magic}.`;
+    hero.magic = Math.min(OPTIONS.maxMagic, M + 1); return `Магічна сила зросла на 1: тепер ${hero.magic}.`;
   }
   return '';
+}
+
+// Подвоєння робітників одного типу за плату.
+export function doubleWorkers(state, workerId) {
+  const n = state.workers[workerId];
+  if (!n || state.economy.gold < OPTIONS.wizardWorkersPrice) return 0;
+  state.economy.gold -= OPTIONS.wizardWorkersPrice;
+  state.workers[workerId] += n;
+  return n;
 }
 
 // --- Шкода злого чарівника --- Магічна сила дає шанс відбитися (до 50% при 255).
