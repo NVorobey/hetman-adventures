@@ -10,7 +10,7 @@ import { emptySpells } from './spells.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 13; // 13: чари героя
+export const SAVE_VERSION = 14; // 14: кілька континентів
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -19,48 +19,67 @@ const CHAR_BY_TERRAIN = Object.fromEntries(
   Object.entries(TERRAIN_BY_CHAR).map(([ch, t]) => [t.id, ch]),
 );
 
-export function serialize(state) {
-  const { map, hero, clock } = state;
+function serializeMap(map) {
   return {
-    version: SAVE_VERSION,
-    savedAt: new Date().toISOString(),
-    map: {
-      name: map.name,
-      width: map.width,
-      height: map.height,
-      tiles: map.tiles.map((id) => CHAR_BY_TERRAIN[id]).join(''),
-      explored: Array.from(map.explored).join(''),
-      cities: map.cities.map((c) => ({
+    index: map.index ?? 0,
+    name: map.name,
+    width: map.width,
+    height: map.height,
+    tiles: map.tiles.map((id) => CHAR_BY_TERRAIN[id]).join(''),
+    explored: Array.from(map.explored).join(''),
+    cities: map.cities.map((c) => ({
       ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers },
       market: Object.fromEntries(Object.entries(c.market).map(([k, v]) => [k, { ...v }])),
     })),
-      dwellings: map.dwellings.map((d) => ({ ...d })),
-      chests: map.chests.map((c) => ({ x: c.x, y: c.y })),
-      nextChestAt: map.nextChestAt,
-      wizards: map.wizards.map((w) => ({ ...w })),
-      nextWizardAt: map.nextWizardAt,
-      enemies: map.enemies.map((e) => ({
-        id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })),
-        chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0, frozen: e.frozen ?? 0,
-      })),
-      start: { ...map.start },
-    },
-    hero: { x: hero.x, y: hero.y, authority: hero.authority, refusals: hero.refusals ?? 0, onShip: !!hero.onShip, magic: hero.magic },
+    dwellings: map.dwellings.map((d) => ({ ...d })),
+    chests: map.chests.map((c) => ({ x: c.x, y: c.y })),
+    nextChestAt: map.nextChestAt,
+    wizards: map.wizards.map((w) => ({ ...w })),
+    nextWizardAt: map.nextWizardAt,
+    enemies: map.enemies.map((e) => ({
+      id: e.id, x: e.x, y: e.y, army: e.army.map((u) => ({ ...u })),
+      chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0, frozen: e.frozen ?? 0,
+    })),
+    start: { ...map.start },
+  };
+}
+
+export function serialize(state) {
+  const { hero, clock } = state;
+  return {
+    version: SAVE_VERSION,
+    savedAt: new Date().toISOString(),
+    world: { current: state.world.current, continents: state.world.continents.map(serializeMap) },
+    hero: { x: hero.x, y: hero.y, authority: hero.authority, refusals: hero.refusals ?? 0, onShip: !!hero.onShip, magic: hero.magic, maps: [...hero.maps] },
     clock: { hoursLeft: clock.hoursLeft },
     economy: { gold: state.economy.gold, salary: state.economy.salary },
     army: state.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
     workers: { ...state.workers },
-    ship: state.ship ? { x: state.ship.x, y: state.ship.y } : null,
+    ship: state.ship ? { x: state.ship.x, y: state.ship.y, continent: state.ship.continent ?? 0 } : null,
     cargo: { ...state.cargo },
     spells: { ...state.spells },
-    // Згодом: товари, робітники, заклинання, доступні континенти…
   };
 }
 
 // Перевіряє й перетворює збереження назад у частини стану. Кидає помилку, якщо дані зіпсовані.
 export function deserialize(data) {
   data = migrate(data);
-  const m = data.map;
+  if (!data.world?.continents?.length) throw new Error('Пошкоджені дані карти');
+  const continents = data.world.continents.map(deserializeMap);
+  return {
+    world: { current: data.world.current, continents },
+    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0, onShip: !!data.hero.onShip, magic: data.hero.magic, maps: [...(data.hero.maps ?? [0])] },
+    ship: data.ship ? { x: data.ship.x, y: data.ship.y, continent: data.ship.continent ?? 0 } : null,
+    cargo: { ...emptyCargo(), ...data.cargo },
+    spells: { ...emptySpells(), ...data.spells },
+    clock: { hoursLeft: data.clock.hoursLeft },
+    economy: { gold: data.economy.gold, salary: data.economy.salary },
+    army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
+    workers: { ...emptyWorkers(), ...data.workers },
+  };
+}
+
+function deserializeMap(m) {
   if (!m || m.tiles.length !== m.width * m.height || m.explored.length !== m.width * m.height) {
     throw new Error('Пошкоджені дані карти');
   }
@@ -69,8 +88,8 @@ export function deserialize(data) {
     if (!t) throw new Error(`Невідомий тип місцевості «${ch}»`);
     return t.id;
   });
-  const map = {
-    name: m.name, width: m.width, height: m.height, tiles,
+  return {
+    index: m.index ?? 0, name: m.name, width: m.width, height: m.height, tiles,
     explored: Uint8Array.from(m.explored, (ch) => (ch === '1' ? 1 : 0)),
     cities: m.cities.map((c) => ({
       ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers },
@@ -86,17 +105,6 @@ export function deserialize(data) {
       chasing: !!e.chasing, chaseTurns: e.chaseTurns ?? 0, frozen: e.frozen ?? 0, // з'явилось у v8 пізніше — за замовчуванням false
     })),
     start: { ...m.start },
-  };
-  return {
-    map,
-    hero: { x: data.hero.x, y: data.hero.y, authority: data.hero.authority, refusals: data.hero.refusals ?? 0, onShip: !!data.hero.onShip, magic: data.hero.magic },
-    ship: data.ship ? { x: data.ship.x, y: data.ship.y } : null,
-    cargo: { ...emptyCargo(), ...data.cargo },
-    spells: { ...emptySpells(), ...data.spells },
-    clock: { hoursLeft: data.clock.hoursLeft },
-    economy: { gold: data.economy.gold, salary: data.economy.salary },
-    army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
-    workers: { ...emptyWorkers(), ...data.workers },
   };
 }
 
@@ -138,6 +146,12 @@ function migrate(data) {
     data.version = 12;
   }
   if (data.version === 12) { data.spells = emptySpells(); data.version = 13; } // до чар
+  if (data.version === 13) { // до континентів: стара карта стає першим, решту main.js згенерує
+    data.world = { current: 0, continents: [data.map] };
+    delete data.map;
+    data.hero.maps = [0];
+    data.version = 14;
+  }
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

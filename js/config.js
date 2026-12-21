@@ -25,6 +25,14 @@ export const OPTIONS = {
   chestGold: [200, 1500],      // грошинок у скрині
   // Що буває в скрині: відносні ваги (шанс = вага / сума ваг).
   chestWeights: { gold: 54, salary: 18, authority: 18, spell: 10 },
+  continentSize: [48, 48],     // розмір карти континенту (ширина, висота)
+  landShare: 0.48,             // частка суходолу
+  continentMinWalk: 300,       // головна прохідна область — не менше стількох клітинок
+  citiesPerContinent: 5,
+  cityMinDistance: 8,          // між містами (і пірамідками) не ближче
+  dwellingsPerContinent: 10,
+  dwellingMinDistance: 4,
+  voyageHours: 48,             // плавання до іншого континенту триває 2 доби
   scrollEveryHours: [168, 336], // сувій з'являється рідко: раз на 1–2 тижні гри
   maxScrolls: 2,               // одночасно на карті не більше
   scrollAuthorityPercent: 10,  // сувій «авторитет у військах зростає»: +10% авторитету

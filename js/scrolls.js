@@ -2,6 +2,12 @@
 // і не показуються на огляді карти — їх можна побачити лише поруч із героєм. Читаються одразу при підборі.
 import { OPTIONS } from './config.js';
 import { freeTiles } from './chests.js';
+import { CONTINENTS } from './continents.js';
+
+const nextUnknown = (state) => {
+  const i = CONTINENTS.findIndex((_, k) => !state.hero.maps.includes(k));
+  return i < 0 ? null : i;
+};
 
 const rnd = (a, b, random) => a + Math.floor(random() * (b - a + 1));
 
@@ -46,12 +52,13 @@ export const SCROLL_CONTENTS = [
     },
   },
   {
-    // Карта наступного континенту — коли з'являться континенти (map.nextContinent).
+    // Карта наступного (ще не відомого) континенту — тепер туди можна плисти кораблем.
     id: 'continentMap',
-    available: (state) => !!state.map.nextContinent,
+    available: (state) => nextUnknown(state) !== null,
     apply(state) {
-      state.hero.continentMaps = [...(state.hero.continentMaps ?? []), state.map.nextContinent];
-      return 'У сувої — карта наступного континенту.';
+      const i = nextUnknown(state);
+      state.hero.maps.push(i);
+      return `У сувої — карта континенту «${CONTINENTS[i].name}»! Тепер туди можна відплисти кораблем із міста біля моря.`;
     },
   },
 ];

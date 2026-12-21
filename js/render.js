@@ -400,7 +400,7 @@ export function createRenderer(canvas) {
     for (const w of map.wizards) {
       if (near(w)) scaled(sx(w.x), sy(w.y), (s) => drawWizard(0, 0, s, time, w.kind));
     }
-    const ship = state.ship;
+    const ship = state.ship && (state.ship.continent ?? 0) === (state.world?.current ?? 0) ? state.ship : null;
     if (ship && !hero.onShip && near(ship)) scaled(sx(ship.x), sy(ship.y), (s) => drawShip(0, 0, s, time));
     const hp = heroDrawPos(hero);
     scaled(sx(hp.x), sy(hp.y), (s) => {
@@ -483,7 +483,7 @@ export function createRenderer(canvas) {
       ctx.fillRect(ox + c.x * cell + m, oy + c.y * cell + m, cell - 2 * m, cell - 2 * m);
     }
     // Корабель (коли герой не на ньому) — білий ромбик.
-    if (state.ship && !hero.onShip) {
+    if (state.ship && !hero.onShip && (state.ship.continent ?? 0) === (state.world?.current ?? 0)) {
       const cx = ox + (state.ship.x + 0.5) * cell, cy = oy + (state.ship.y + 0.5) * cell, r = Math.max(3, cell * 0.5);
       ctx.fillStyle = '#f4ead2'; ctx.strokeStyle = '#1b1f2a'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath();

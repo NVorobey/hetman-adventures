@@ -3,6 +3,7 @@
 // і далі не змінюється (зберігається разом з картою).
 import { TROOPS, TROOP_BY_ID, dwellingMax } from './troops.js';
 import { isExplored } from './map.js';
+import { continentOf } from './continents.js';
 
 export function dwellingAt(map, x, y) {
   return map.dwellings.find((d) => d.x === x && d.y === y) ?? null;
@@ -11,9 +12,10 @@ export function dwellingAt(map, x, y) {
 // Призначає тип усім щойно відкритим пірамідкам. Повертає список знайдених зараз.
 export function discoverDwellings(map, random = Math.random) {
   const found = [];
+  const pool = TROOPS.filter((t) => t.tier <= continentOf(map).maxTier); // війська залежать від континенту
   for (const d of map.dwellings) {
     if (d.troop === null && isExplored(map, d.x, d.y)) {
-      d.troop = TROOPS[Math.floor(random() * TROOPS.length)].id;
+      d.troop = pool[Math.floor(random() * pool.length)].id;
       d.stock = dwellingMax(d.troop); // знайдена пірамідка повна
       found.push(d);
     }

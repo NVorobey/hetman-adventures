@@ -2,6 +2,7 @@
 import { OPTIONS } from './config.js';
 import { TROOPS, TROOP_BY_ID, troopWeight } from './troops.js';
 import { freeTiles, chestAt } from './chests.js';
+import { CONTINENTS, continentOf } from './continents.js';
 import { isPassable, terrainAt, cityAt } from './map.js';
 
 export function enemyAt(map, x, y) {
@@ -51,9 +52,10 @@ function armyOfLoad(load, random, maxTier = 6) {
 }
 
 // Стартові вороги: сила й рівень військ — за відстанню від старту героя.
-function makeArmy(dist, random) {
-  const maxTier = Math.min(6, 1 + Math.floor(dist / 7));
-  const load = Math.round((OPTIONS.enemyBaseLoad + dist * OPTIONS.enemyLoadPerTile) * (0.7 + random() * 0.6));
+// На дальших континентах (cont.enemyMult) вороги сильніші.
+function makeArmy(dist, random, cont = CONTINENTS[0]) {
+  const maxTier = Math.min(cont.maxTier + 1, 6, 1 + Math.floor(dist / 7) + Math.floor(cont.enemyMult / 2));
+  const load = Math.round((OPTIONS.enemyBaseLoad + dist * OPTIONS.enemyLoadPerTile) * cont.enemyMult * (0.7 + random() * 0.6));
   return armyOfLoad(load, random, maxTier);
 }
 
@@ -69,7 +71,7 @@ export function spawnEnemy(map, hero, random = Math.random, load = null) {
   const p = spots[Math.floor(random() * spots.length)];
   const dist = Math.hypot(p.x - map.start.x, p.y - map.start.y);
   const id = map.enemies.reduce((m, e) => Math.max(m, e.id + 1), 0);
-  const army = load === null ? makeArmy(dist, random) : armyOfLoad(Math.max(5, Math.round(load)), random);
+  const army = load === null ? makeArmy(dist, random, continentOf(map)) : armyOfLoad(Math.max(5, Math.round(load)), random);
   const enemy = { id, x: p.x, y: p.y, army };
   map.enemies.push(enemy);
   return enemy;

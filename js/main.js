@@ -21,7 +21,9 @@ import { estimateOdds, oddsWord } from './battle/odds.js';
 import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
-import { shipOption, rentOrCallShip, returnShip } from './ship.js';
+import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
+import { CONTINENTS } from './continents.js';
+import { createWorld, completeWorld, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
@@ -33,13 +35,16 @@ import {
   SLOTS, saveToSlot, readSlot, deserialize, exportToFile, importFromFile, describeSave,
 } from './save.js';
 
+// ?map=test — перший континент з ручної тестової карти (для перевірок).
+const TEST_MODE = new URLSearchParams(location.search).get('map') === 'test';
+
 const canvas = document.getElementById('game');
 const hud = document.getElementById('hud');
 const clockEl = document.getElementById('clock');
 
 // Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
 // economy — гроші й зарплата; army — найняті загони [{ troop, count }].
-const state = { map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null, cargo: emptyCargo(), spells: emptySpells() };
+const state = { world: null, map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null, cargo: emptyCargo(), spells: emptySpells() };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
 window.game = state;
@@ -105,6 +110,12 @@ function enterCity(city) {
       enterCity(city);
     },
   }] : [];
+  // Корабель біля причалу — можна відплисти на інший континент (потрібна його карта).
+  if (opt === 'here') shipBtn.push({
+    label: 'Відплисти на інший континент',
+    note: `плавання триває ${OPTIONS.voyageHours / 24} доби; потрібна карта континенту`,
+    onClick() { ui.replaceClose(); openVoyage(city); },
+  });
   // Здати корабель можна в будь-якому місті біля води, навіть якщо корабель стоїть далеко.
   if (opt === 'here' || opt === 'call') shipBtn.push({
     label: 'Здати корабель',
@@ -128,6 +139,38 @@ function enterCity(city) {
       ...shipBtn,
     ],
     closeLabel: 'Вийти з міста',
+  }, afterAction);
+}
+
+// Плавання до іншого континенту: корабель припливає до порту там, герой — у місті.
+function openVoyage(city) {
+  ui.open({
+    heading: 'Куди пливемо?',
+    text: `Карти континентів: ${state.hero.maps.length} з ${CONTINENTS.length}. Нові карти трапляються в сувоях.`,
+    buttons: CONTINENTS.map((c, i) => ({ c, i })).filter(({ i }) => i !== state.world.current).map(({ c, i }) => ({
+      label: c.name,
+      note: state.hero.maps.includes(i) ? '' : 'немає карти',
+      disabled: !state.hero.maps.includes(i),
+      onClick() { ui.replaceClose(); sail(i); },
+    })),
+    closeLabel: 'Назад',
+  }, () => enterCity(city));
+}
+
+function sail(index) {
+  spendTime(OPTIONS.voyageHours);
+  const map = state.world.continents[index];
+  const ports = portsOf(map);
+  const port = ports[Math.floor(Math.random() * ports.length)];
+  const pier = pierOf(port);
+  enterContinent(state, index, { x: port.x, y: port.y });
+  state.ship = { x: pier.x, y: pier.y, continent: index };
+  afterContinentChange();
+  input.setEnabled(false);
+  ui.open({
+    heading: map.name,
+    text: `Після ${OPTIONS.voyageHours / 24} діб плавання корабель пристав до міста ${port.name} на континенті «${map.name}».`,
+    closeLabel: 'Далі',
   }, afterAction);
 }
 
@@ -249,7 +292,7 @@ function openMarket(city) {
 function openBuild() {
   if (!canAct()) return;
   input.setEnabled(false);
-  const job = (x, y) => jobAt(state.map, x, y, state.workers, state.hero, state.ship);
+  const job = (x, y) => jobAt(state.map, x, y, state.workers, state.hero, localShip(state));
   ui.open({
     heading: 'Будівництво',
     content: buildBuildView(state, job, (dx, dy) => {
@@ -366,7 +409,7 @@ function update(dt) {
     const foe = dir && enemyAt(state.map, hero.x + dir.dx, hero.y + dir.dy);
     if (foe) meetEnemy(foe);
     else if (dir) {
-      const r = tryMove(hero, state.map, dir.dx, dir.dy, state.ship);
+      const r = tryMove(hero, state.map, dir.dx, dir.dy, localShip(state));
       if (r.boarded) ui.toast('Ви на кораблі — пливіть водою');
       if (r.landed) ui.toast('Висадка на берег. Корабель чекає тут');
       if (r.moved) spendTime(r.hours);
@@ -455,12 +498,22 @@ function startBattle(enemy, mine, enemyAttacks) {
 }
 
 // Після поразки чи відступу герой опиняється у випадковому вільному місці.
-function teleportHero() {
-  const spots = freeTiles(state.map, state.hero);
+// anyContinent — можливо, й на іншому континенті (злий чарівник). Корабель лишається, де був.
+function teleportHero(anyContinent = false) {
+  const index = anyContinent ? Math.floor(Math.random() * CONTINENTS.length) : state.world.current;
+  const map = state.world.continents[index];
+  const spots = freeTiles(map, index === state.world.current ? state.hero : null);
   if (!spots.length) return;
-  const p = spots[Math.floor(Math.random() * spots.length)];
-  state.hero.x = p.x; state.hero.y = p.y; state.hero.anim = null;
-  state.hero.onShip = false; // корабель лишається, де був
+  enterContinent(state, index, spots[Math.floor(Math.random() * spots.length)]);
+  ambush = null;
+}
+
+// Переміщення на інший континент (корабель чи чари): нове вікно огляду, туман, підпис.
+function afterContinentChange() {
+  ambush = null;
+  wizardMet = null;
+  afterStateChange();
+  autosaveNow();
 }
 
 function showBattleReport(r) {
@@ -481,7 +534,9 @@ function meetWizard(w) {
   removeWizard(state.map, w);
   input.setEnabled(false);
   if (w.kind === 'bad') {
-    const text = badCurse(state, () => { teleportHero(); });
+    const from = state.world.current;
+    let text = badCurse(state, () => { teleportHero(true); });
+    if (state.world.current !== from) text += `\nВи на іншому континенті: «${state.map.name}».`;
     afterStateChange();
     autosaveSoon();
     ui.open({ heading: 'Злий чарівник', text, closeLabel: 'Далі' }, afterAction);
@@ -490,10 +545,11 @@ function meetWizard(w) {
   ui.open({
     heading: 'Добрий чарівник',
     text: `«Обери один дар, мандрівнику». Сила дарів залежить від вашої магічної сили (${state.hero.magic}).`,
-    buttons: goodGifts(state).map((g) => ({
+    buttons: goodGifts(state, CONTINENTS.length).map((g) => ({
       label: g.label, note: g.note, disabled: g.disabled,
       onClick() {
         if (g.id === 'workers') { ui.replaceClose(); chooseWorkersToDouble(); return; }
+        if (g.id === 'continent') { ui.replaceClose(); chooseContinentGift(); return; }
         const msg = applyGift(state, g.id);
         ui.replaceClose();
         updateClock();
@@ -502,6 +558,26 @@ function meetWizard(w) {
       },
     })),
     closeLabel: 'Нічого не треба',
+  }, afterAction);
+}
+
+// Дар доброго чарівника: перенестися на обраний континент (у випадкове місце; карта континенту — ваша).
+function chooseContinentGift() {
+  ui.open({
+    heading: 'Добрий чарівник',
+    text: 'Куди вас перенести?',
+    buttons: CONTINENTS.map((c, i) => ({ c, i })).filter(({ i }) => i !== state.world.current).map(({ c, i }) => ({
+      label: c.name,
+      note: state.hero.maps.includes(i) ? 'ви маєте карту цього континенту' : 'незнайомий континент',
+      onClick() {
+        ui.replaceClose();
+        enterContinent(state, i, randomSpot(state.world.continents[i]));
+        afterContinentChange();
+        input.setEnabled(false);
+        ui.open({ heading: 'Добрий чарівник', text: `Вихор підхопив вас — і ви на континенті «${c.name}».`, closeLabel: 'Далі' }, afterAction);
+      },
+    })),
+    closeLabel: 'Нікуди',
   }, afterAction);
 }
 
@@ -656,21 +732,17 @@ function updateHud() {
 
 // --- Нова гра, збереження, завантаження ---
 function newGame() {
-  const map = createMapFromRows(TEST_MAP);
-  state.map = map;
-  state.hero = createHero(map.start.x, map.start.y);
   state.clock = createClock(OPTIONS.totalWeeks);
+  state.world = createWorld(state.clock.hoursLeft, TEST_MODE);
+  const map = state.map = state.world.continents[0];
+  state.hero = createHero(map.start.x, map.start.y);
+  state.hero.maps = [0];
   state.economy = createEconomy();
   state.army = [];
   state.workers = emptyWorkers();
   state.ship = null;
   state.cargo = emptyCargo();
   state.spells = emptySpells();
-  initCityWorkers(state.map);
-  initMarkets(state.map);
-  initChests(state.map, state.hero, state.clock.hoursLeft);
-  initScrolls(state.map, state.clock.hoursLeft);
-  placeEnemies(state.map, state.hero, state.army);
   pendingReports.length = 0;
   ambush = null;
   wizardMet = null;
@@ -679,20 +751,25 @@ function newGame() {
 
 function loadData(data) {
   const parts = deserialize(data); // кидає помилку, якщо дані зіпсовані
-  // Старі збереження тестової карти (до пірамідок) — додаємо пірамідки з її поточної версії.
-  if (parts.map.dwellings.length === 0 && parts.map.name === TEST_MAP.name) {
-    parts.map.dwellings = createMapFromRows(TEST_MAP).dwellings;
+  const { world } = parts;
+  completeWorld(world, parts.clock.hoursLeft); // збереження до континентів — догенеровуємо решту
+  for (const m of world.continents) {
+    // Старі збереження тестової карти (до пірамідок) — додаємо пірамідки з її поточної версії.
+    if (m.dwellings.length === 0 && m.name === TEST_MAP.name) m.dwellings = createMapFromRows(TEST_MAP).dwellings;
+    const at = m === world.continents[world.current] ? parts.hero : m.start;
+    // Збереження до появи скринь — розставляємо стартові.
+    if (m.nextChestAt === null) initChests(m, at, parts.clock.hoursLeft);
+    initScrolls(m, parts.clock.hoursLeft); // сувої не зберігаються
+    // Збереження до появи ворогів — розставляємо їх.
+    if (m.enemies === null) placeEnemies(m, at, parts.army);
+    else refillEnemies(m, at, parts.army);
   }
-  // Збереження до появи скринь — розставляємо стартові.
-  if (parts.map.nextChestAt === null) initChests(parts.map, parts.hero, parts.clock.hoursLeft);
-  initScrolls(parts.map, parts.clock.hoursLeft); // сувої не зберігаються
-  // Збереження до появи ворогів — розставляємо їх.
-  if (parts.map.enemies === null) placeEnemies(parts.map, parts.hero, parts.army);
-  else refillEnemies(parts.map, parts.hero, parts.army);
-  state.map = parts.map;
+  state.world = world;
+  state.map = world.continents[world.current];
   state.hero = createHero(parts.hero.x, parts.hero.y, parts.hero.authority);
   state.hero.refusals = parts.hero.refusals;
   state.hero.magic = parts.hero.magic;
+  state.hero.maps = parts.hero.maps;
   state.clock = parts.clock;
   state.economy = parts.economy;
   state.army = parts.army;
@@ -700,7 +777,7 @@ function loadData(data) {
   state.ship = parts.ship;
   state.cargo = parts.cargo;
   state.spells = parts.spells;
-  state.hero.onShip = parts.hero.onShip && !!parts.ship;
+  state.hero.onShip = parts.hero.onShip && !!localShip(state);
   pendingReports.length = 0;
   ambush = null;
   wizardMet = null;

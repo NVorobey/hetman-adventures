@@ -10,12 +10,15 @@ export function pierOf(city) {
 
 export const shipAt = (ship, x, y) => !!ship && ship.x === x && ship.y === y;
 
+// Корабель, якщо він на поточному континенті (інакше null). ship.continent — індекс континенту.
+export const localShip = (state) => (state.ship && (state.ship.continent ?? 0) === state.world.current ? state.ship : null);
+
 // Що можна зробити з кораблем у цьому місті: 'none' | 'rent' | 'here' | 'call'.
 export function shipOption(state, city) {
   const pier = pierOf(city);
   if (!pier) return 'none';
   if (!state.ship) return 'rent';
-  if (shipAt(state.ship, pier.x, pier.y)) return 'here';
+  if (shipAt(localShip(state), pier.x, pier.y)) return 'here';
   return 'call';
 }
 
@@ -25,7 +28,7 @@ export function rentOrCallShip(state, city) {
   const opt = shipOption(state, city);
   if ((opt !== 'rent' && opt !== 'call') || state.economy.gold < OPTIONS.shipPrice) return false;
   state.economy.gold -= OPTIONS.shipPrice;
-  state.ship = { x: pier.x, y: pier.y };
+  state.ship = { x: pier.x, y: pier.y, continent: state.world.current };
   return true;
 }
 
