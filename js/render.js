@@ -74,7 +74,13 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function drawTile(terrainId, x, y, px, py, s, time, forestEdge = false) {
+  // Маска сторін лісової клітинки, де сусід не ліс: 1 верх, 2 право, 4 низ, 8 ліво.
+  function forestEdges(map, x, y) {
+    const forest = (a, b) => a >= 0 && b >= 0 && a < map.width && b < map.height && map.tiles[b * map.width + a] === 'forest';
+    return (forest(x, y - 1) ? 0 : 1) | (forest(x + 1, y) ? 0 : 2) | (forest(x, y + 1) ? 0 : 4) | (forest(x - 1, y) ? 0 : 8);
+  }
+
+  function drawTile(terrainId, x, y, px, py, s, time, forestEdges = 0) {
     const t = TERRAIN[terrainId];
     const r = hash(x, y);
     if (terrainImg.complete && terrainImg.naturalWidth) {
@@ -83,7 +89,7 @@ export function createRenderer(canvas) {
       ctx.imageSmoothingEnabled = false;
       if (terrainId === 'bridge') { cell(2, wave); cell(5, 0); return; }
       if (terrainId === 'sandBridge') { cell(1, Math.floor(r * 3)); cell(5, 1); return; }
-      if (terrainId === 'forest' && forestEdge) { cell(6, Math.floor(r * 3)); return; }
+      if (terrainId === 'forest' && forestEdges) { cell(5 + forestEdges, Math.floor(r * 3)); return; } // рядки 6..20 атласу
       if (terrainId in ATLAS_ROW) { cell(ATLAS_ROW[terrainId], terrainId === 'water' ? wave : Math.floor(r * 3)); return; }
     }
     ctx.fillStyle = shade(t.color, (r - 0.5) * 14);
@@ -449,9 +455,9 @@ export function createRenderer(canvas) {
         const w = sx(x + 1) - px, h = sy(y + 1) - py;
         ctx.save();
         ctx.beginPath(); ctx.rect(px, py, w, h); ctx.clip();
-        // Нижній край лісу: під клітинкою не ліс — ялинки стоять цілими на траві.
-        const below = id === 'forest' && y + 1 < map.height ? map.tiles[(y + 1) * map.width + x] : 'forest';
-        scaled(px, py, (s) => drawTile(id, x, y, 0, 0, s, time, below !== 'forest'));
+        // Край лісу: з боків, де сусід не ліс, ялинки стоять цілими на траві.
+        const edges = id === 'forest' ? forestEdges(map, x, y) : 0;
+        scaled(px, py, (s) => drawTile(id, x, y, 0, 0, s, time, edges));
         ctx.restore();
       }
     }
