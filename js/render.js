@@ -90,7 +90,7 @@ export function createRenderer(canvas) {
       if (terrainId === 'bridge') { cell(2, wave); cell(5, 0); return; }
       if (terrainId === 'sandBridge') { cell(1, Math.floor(r * 3)); cell(5, 1); return; }
       if (terrainId === 'forest' && edges) { cell(5 + edges, Math.floor(r * 3)); return; } // рядки 6..20 атласу: краї лісу
-      if (terrainId === 'mountain') { cell(21 + edges, Math.floor(r * 3)); return; } // рядки 21..36: гірський масив
+      if (terrainId === 'mountain') { cell(21 + edges, edges === 15 ? Math.floor(r * 3) : ((x - y) % 3 + 3) % 3); return; } // рядки 21..36: скелі (варіант за (x−y) mod 3 — без швів), 36 — окрема гора
       if (terrainId in ATLAS_ROW) { cell(ATLAS_ROW[terrainId], terrainId === 'water' ? wave : Math.floor(r * 3)); return; }
     }
     ctx.fillStyle = shade(t.color, (r - 0.5) * 14);

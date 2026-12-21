@@ -1,4 +1,4 @@
-<!-- Генератор атласу місцевості 128×128 (рядки: 0 рівнина, 1 пустеля, 2 вода — 3 кадри, 3 ліс, 4 гора (стара), 5 настил мосту, 6..20 краї лісу за маскою відкритих сторін 1..15, 21..36 гірський масив за маскою 0..15). Палітра 256 — PIL quantize → assets/terrain.png. -->
+<!-- Генератор атласу місцевості 128×128 (рядки: 0 рівнина, 1 пустеля, 2 вода — 3 кадри, 3 ліс, 4 гора (стара), 5 настил мосту, 6..20 краї лісу за маскою відкритих сторін 1..15, 21..35 скелі за маскою 0..14, 36 окрема гора). Палітра 256 — PIL quantize → assets/terrain.png. -->
 <!DOCTYPE html><html><body style="margin:0;background:#222">
 <canvas id="a" width="384" height="4736"></canvas>
 <script>
@@ -90,7 +90,7 @@ function mountain(ox,oy,variant){ grassPlain(ox,oy); g.save(); g.beginPath(); g.
   if(variant===1){ peak(ox+40,oy+30,40,oy+112); peak(ox+82,oy+12,48,oy+122); }
   if(variant===2){ peak(ox+88,oy+26,40,oy+108); peak(ox+48,oy+16,52,oy+122); }
   g.restore(); }
-// Гірський масив: скельна основа і вершини, безшовно між гірськими клітинками; open — маска сторін без гір (1 верх, 2 право, 4 низ, 8 ліво):
+// Скельний масив (група гір): кам'яна основа і гранчасті скелі, безшовно між гірськими клітинками; open — маска сторін без гір (1 верх, 2 право, 4 низ, 8 ліво):
 // там трава, а вершини стоять цілими, нічого не обрізано.
 const ROCK=['#37332e','#45403a','#544e47','#635d55','#736c63'], rA=pnoise(16,7), rB=pnoise(4,8);
 function peakShape(cx,top,w,base){ g.fillStyle='rgba(20,18,14,.45)'; g.beginPath(); g.ellipse(cx+5,base,w*.95,6,0,0,7); g.fill();
@@ -100,24 +100,52 @@ function peakShape(cx,top,w,base){ g.fillStyle='rgba(20,18,14,.45)'; g.beginPath
   g.fillStyle='#f2efe8'; g.beginPath(); g.moveTo(cx,top); g.lineTo(cx-w*.25,top+(base-top)*.28); g.lineTo(cx-w*.08,top+(base-top)*.22); g.lineTo(cx+w*.05,top+(base-top)*.3); g.lineTo(cx+w*.25,top+(base-top)*.24); g.closePath(); g.fill();
   g.fillStyle='#c9cdd6'; g.beginPath(); g.moveTo(cx,top); g.lineTo(cx+w*.25,top+(base-top)*.24); g.lineTo(cx+w*.05,top+(base-top)*.3); g.closePath(); g.fill();
   g.strokeStyle='#4a4640'; g.lineWidth=1.5; g.beginPath(); g.moveTo(cx-w*.5,base-5); g.lineTo(cx-w*.3,base-(base-top)*.4); g.moveTo(cx+w*.5,base-3); g.lineTo(cx+w*.35,base-(base-top)*.3); g.stroke(); }
+function cragShape(cx,top,w,base,sd){ // скельна брила: гранчаста, без снігу, з тріщинами
+  const r=()=>{sd=(sd*1103515245+12345)>>>0; return (sd>>>8)/16777216;}; const H=base-top;
+  g.fillStyle='rgba(18,16,12,.5)'; g.beginPath(); g.ellipse(cx+4,base,w*1.0,5,0,0,7); g.fill();
+  const pts=[[cx-w,base],[cx-w*.92,base-H*(.45+r()*.15)],[cx-w*.55,base-H*(.8+r()*.15)],[cx-w*(.05+r()*.2),top],[cx+w*.12,top+H*(.08+r()*.1)],[cx+w*.75,base-H*(.7+r()*.15)],[cx+w,base-H*(.35+r()*.15)],[cx+w,base]];
+  const poly=(P,c)=>{g.fillStyle=c; g.beginPath(); g.moveTo(P[0][0],P[0][1]); for(const p of P.slice(1)) g.lineTo(p[0],p[1]); g.closePath(); g.fill();};
+  poly(pts,'#5e574d'); // загальна маса
+  const mx=cx+w*.05+r()*w*.1;
+  poly([pts[0],pts[1],pts[2],pts[3],[mx,base-H*.45],[mx-w*.1,base]],'#8a8173'); // освітлена ліва грань
+  poly([pts[3],pts[4],[mx+w*.1,base-H*.6],[mx,base-H*.45]],'#a49a89'); // верхня площадка
+  poly([pts[4],pts[5],pts[6],pts[7],[mx+w*.15,base],[mx+w*.1,base-H*.6]],'#4a443c'); // тіньова права грань
+  g.strokeStyle='#3a352f'; g.lineWidth=1.4; g.beginPath();
+  g.moveTo(cx-w*.5,base-2); g.lineTo(cx-w*.45,base-H*.35); g.lineTo(cx-w*.3,base-H*.5);
+  g.moveTo(cx+w*.55,base-3); g.lineTo(cx+w*.5,base-H*.4);
+  g.moveTo(cx-w*.8,base-H*.3); g.lineTo(cx-w*.6,base-H*.32); g.stroke();
+  g.strokeStyle='rgba(50,45,38,.7)'; g.beginPath(); for(let k=1;k<4;k++){ const yy=base-H*k*.22; g.moveTo(cx-w*.85,yy+r()*3); g.lineTo(mx-w*.15,yy-2+r()*3); g.moveTo(mx+w*.2,yy+2); g.lineTo(cx+w*.9,yy+r()*3); } g.stroke();
+  g.strokeStyle='#b8ad9a'; g.lineWidth=1; g.beginPath(); g.moveTo(pts[2][0],pts[2][1]); g.lineTo(pts[3][0],pts[3][1]); g.lineTo(pts[4][0],pts[4][1]); g.stroke(); }
+// Скелі (група гір): ступінчасті кам'яні уступи — 2 смуги на клітинку, у кожній освітлена площадка з рваним краєм і темна стіна урвища.
+// Смуги не перетинають межі клітинок по вертикалі; по горизонталі профіль періодичний на 384 px, варіант клітинки = (x−y) mod 3 — шви не видно.
+function pnoise1(cell,period,sd){ seed=sd; const n=period/cell, gr=[]; for(let i=0;i<n;i++) gr.push(rnd());
+  return x=>{ const gx=x/cell, x0=Math.floor(gx), t=gx-x0, s=t*t*(3-2*t), G=i=>gr[((i%n)+n)%n]; return G(x0)+(G(x0+1)-G(x0))*s; }; }
+const LEDGE=[0,1].map(k=>[pnoise1(32,384,60+k),pnoise1(8,384,70+k)]);
+const SIDE=[pnoise1(16,128,81),pnoise1(4,128,82)];
+const CLIFF=['#2a2621','#3b362f','#4f483f','#665d51','#7f7566','#9a8f7c','#b5aa95'];
+const rB2=pnoise(4,9);
 function rocks(ox,oy,variant,open){
   if(open===15) return mountain(ox,oy,variant); // окрема гора
-  if(open){ fillBase(ox,oy,GRASS,gA,gB,.6,6); const grassImg=g.getImageData(ox,oy,T,T); fillBase(ox,oy,ROCK,rA,rB,.6,5);
-    const x0=open&8?8:0, x1=open&2?120:128, y0=open&1?30:0, y1=open&4?112:128;
-    if(y0) g.putImageData(grassImg,ox,oy,0,0,T,y0); if(y1<T) g.putImageData(grassImg,ox,oy,0,y1,T,T-y1);
-    if(x0) g.putImageData(grassImg,ox,oy,0,0,x0,T); if(x1<T) g.putImageData(grassImg,ox,oy,x1,0,T-x1,T);
-    if(open&4){ g.fillStyle='rgba(25,30,15,.55)'; g.fillRect(ox+x0,oy+y1,x1-x0,4); } }
-  else fillBase(ox,oy,ROCK,rA,rB,.6,5);
-  seed=900+variant*31; const items=[];
-  for(let row=0;row<3;row++){ const y=Math.round(row*42.67)+34+Math.floor(rnd()*6);
-    for(let col=0;col<3;col++){ const x=Math.round(col*42.67+(row%2?21:0))+Math.floor(rnd()*9)-4; const w=26+Math.floor(rnd()*8), h=50+Math.floor(rnd()*16); items.push([x,y,w,h]); } }
-  const DX=[0], DY=[0]; if(!(open&8)) DX.push(-128); if(!(open&2)) DX.push(128); if(!(open&1)) DY.push(-128); if(!(open&4)) DY.push(128);
-  const fits=(x,y,w,h)=>!((open&1)&&y-h<2 || (open&4)&&y+5>T-1 || (open&8)&&x-w<1 || (open&2)&&x+w>T-1);
-  const all=[]; for(const [x,y,w,h] of items) for(const dx of DX) for(const dy of DY){ const X=x+dx,Y=y+dy; if(fits(X,Y,w,h)) all.push([X,Y,w,h]); }
-  all.sort((p,q)=>p[1]-q[1]);
-  g.save(); g.beginPath(); g.rect(ox,oy,T,T); g.clip();
-  for(const [x,y,w,h] of all){ if(x<-40||x>168||y<-10||y>190) continue; peakShape(ox+x,oy+y-h,w,oy+y); }
-  g.restore(); }
+  fillBase(ox,oy,GRASS,gA,gB,.6,6); const im=g.getImageData(ox,oy,T,T), d=im.data, X0=variant*128;
+  const edgeY=(k,x)=>{ const [a,b]=LEDGE[k]; return 12+Math.round(a(X0+x)*30+b(X0+x)*8); }; // висота площадки в смузі
+  const side=y=>4+Math.round(SIDE[0](y)*8+SIDE[1](y)*3);
+  const inRock=(x,y)=>{ if(y<0||y>=T||x<0||x>=T) return false;
+    if((open&8)&&x<side(y)) return false; if((open&2)&&x>T-1-side(y+40)) return false;
+    if((open&1)&&y<edgeY(0,x)-4) return false; if((open&4)&&y>T-12+Math.round(SIDE[1](x)*3)) return false; return true; };
+  for(let y=0;y<T;y++) for(let x=0;x<T;x++){ const i=(y*T+x)*4;
+    if(!inRock(x,y)){ let sh=0; for(let k=1;k<=6;k++) if(inRock(x,y-k)){ sh=(7-k)/7; break; }
+      if(sh){ d[i]*=1-sh*.6; d[i+1]*=1-sh*.6; d[i+2]*=1-sh*.6; } continue; }
+    const k=Math.floor(y/64), ly=y-k*64, e=edgeY(k,x); let v;
+    const topOpen=(open&1)&&k===0;
+    if(ly<e){ // площадка
+      v=.6+rB2(x,y)*.25+gB(x,y)*.1-(ly<2&&!topOpen?.25:0)+(ly>=e-2?.12:0); }
+    else { // стіна урвища
+      const t=(ly-e)/(64-e), cr=SIDE[1](x*3+k*50); v=.4-t*.25+(cr>.75?-.14:0)+(cr<.2?.06:0)+(ly-e<2?.12:0); }
+    // бокова грань на відкритих боках
+    if((open&8)&&x<side(y)+3) v-=.12; if((open&2)&&x>T-4-side(y+40)) v-=.2;
+    if((open&4)&&!inRock(x,y+3)) v=Math.min(v,.22);
+    const c=ramp(CLIFF,Math.round(Math.max(0,Math.min(.999,v))*6)/6); d[i]=c[0]; d[i+1]=c[1]; d[i+2]=c[2]; }
+  g.putImageData(im,ox,oy); }
 function grassPlain(ox,oy){ fillBase(ox,oy,GRASS,gA,gB,.6,6); }
 function deck(ox,oy){ // настил мосту (прозорий фон), горизонтальний
   g.fillStyle='rgba(0,0,0,.3)'; g.fillRect(ox,oy+86,T,8);
