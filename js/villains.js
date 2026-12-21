@@ -40,8 +40,8 @@ export function placeCastles(map, random = Math.random) {
     const pool = spots.length ? spots : free.filter(fits);
     if (!pool.length) break;
     const p = pool[Math.floor(random() * pool.length)];
-    const maxTier = Math.min(6, continentOf(map).maxTier + 1);
-    map.castles.push({ x: p.x, y: p.y, villain: v.id, army: armyOfLoad(villainLoad(v), random, maxTier, 5), captured: false });
+    const army = armyOfLoad(villainLoad(v), random, 6, 5, continentOf(map).troops);
+    map.castles.push({ x: p.x, y: p.y, villain: v.id, army, captured: false });
   }
 }
 

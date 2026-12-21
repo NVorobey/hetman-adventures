@@ -36,11 +36,13 @@ export function leaderOf(enemy) {
 }
 
 // Військо заданої сили (load — сума вага × кількість). Рівень військ — з тих, що дають хоча б ~4 солдати на загін.
-// squads — скільки загонів (за замовчуванням випадково 1–3).
-export function armyOfLoad(load, random, maxTier = 6, squads = 1 + Math.floor(random() * 3)) {
-  const fit = TROOPS.filter((t) => t.tier <= maxTier && troopWeight(t.id) * 4 * squads <= load);
-  const top = fit.length ? Math.max(...fit.map((t) => t.tier)) : 1;
-  const pool = TROOPS.filter((t) => t.tier <= top && t.tier >= Math.max(1, top - 2));
+// squads — скільки загонів (за замовчуванням випадково 1–3); allowed — лише ці війська (війська континенту).
+export function armyOfLoad(load, random, maxTier = 6, squads = 1 + Math.floor(random() * 3), allowed = null) {
+  const base = allowed ? TROOPS.filter((t) => allowed.includes(t.id)) : TROOPS;
+  const fit = base.filter((t) => t.tier <= maxTier && troopWeight(t.id) * 4 * squads <= load);
+  const top = fit.length ? Math.max(...fit.map((t) => t.tier)) : Math.min(...base.map((t) => t.tier));
+  let pool = base.filter((t) => t.tier <= top && t.tier >= Math.max(1, top - 2));
+  if (!pool.length) pool = base.filter((t) => t.tier <= top);
   const army = [];
   for (let i = 0; i < squads; i++) {
     const t = pool[Math.floor(random() * pool.length)];
@@ -54,9 +56,9 @@ export function armyOfLoad(load, random, maxTier = 6, squads = 1 + Math.floor(ra
 // Стартові вороги: сила й рівень військ — за відстанню від старту героя.
 // На дальших континентах (cont.enemyMult) вороги сильніші.
 function makeArmy(dist, random, cont = CONTINENTS[0]) {
-  const maxTier = Math.min(cont.maxTier + 1, 6, 1 + Math.floor(dist / 7) + Math.floor(cont.enemyMult / 2));
+  const maxTier = Math.min(6, 1 + Math.floor(dist / 7) + Math.floor(cont.enemyMult / 2));
   const load = Math.round((OPTIONS.enemyBaseLoad + dist * OPTIONS.enemyLoadPerTile) * cont.enemyMult * (0.7 + random() * 0.6));
-  return armyOfLoad(load, random, maxTier);
+  return armyOfLoad(load, random, maxTier, undefined, cont.troops);
 }
 
 // Сила бойової частини армії героя (те, що вийде на поле).
@@ -71,7 +73,7 @@ export function spawnEnemy(map, hero, random = Math.random, load = null) {
   const p = spots[Math.floor(random() * spots.length)];
   const dist = Math.hypot(p.x - map.start.x, p.y - map.start.y);
   const id = map.enemies.reduce((m, e) => Math.max(m, e.id + 1), 0);
-  const army = load === null ? makeArmy(dist, random, continentOf(map)) : armyOfLoad(Math.max(5, Math.round(load)), random);
+  const army = load === null ? makeArmy(dist, random, continentOf(map)) : armyOfLoad(Math.max(5, Math.round(load)), random, 6, undefined, continentOf(map).troops);
   const enemy = { id, x: p.x, y: p.y, army };
   map.enemies.push(enemy);
   return enemy;
