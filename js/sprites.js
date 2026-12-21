@@ -311,14 +311,28 @@ export function spriteCanvas(id) {
   return c;
 }
 
+// Атлас військ: піксель-арт 128×128, 256 кольорів (assets/troops.png, генератор tools/troops-gen.html).
+// Клітинки 5×3 у цьому порядку. Поки атлас не завантажився — малюємо старі спрайти 16×16.
+export const TROOP_ATLAS = ['peasants', 'militia', 'archers', 'cossacks', 'dwarves', 'elves', 'mavkas', 'wolfmen',
+  'knights', 'chuhaisters', 'centaurs', 'trolls', 'giants', 'cyclopes', 'dragons'];
+const ATLAS_CELL = 128;
+const atlas = typeof Image !== 'undefined' ? new Image() : null;
+if (atlas) atlas.src = 'assets/troops.png';
+
 // Малює спрайт у квадрат (x, y, size). flip — дзеркально (обличчям ліворуч).
 export function drawSprite(ctx, id, x, y, size, flip = false) {
-  const c = spriteCanvas(id);
-  if (!c) return false;
+  const i = TROOP_ATLAS.indexOf(id);
+  const fromAtlas = i >= 0 && atlas && atlas.complete && atlas.naturalWidth > 0;
+  const c = fromAtlas ? null : spriteCanvas(id);
+  if (!fromAtlas && !c) return false;
+  const draw = (dx, dy) => {
+    if (fromAtlas) ctx.drawImage(atlas, (i % 5) * ATLAS_CELL, Math.floor(i / 5) * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL, dx, dy, size, size);
+    else ctx.drawImage(c, dx, dy, size, size);
+  };
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  if (flip) { ctx.translate(x + size, y); ctx.scale(-1, 1); ctx.drawImage(c, 0, 0, size, size); }
-  else ctx.drawImage(c, x, y, size, size);
+  if (flip) { ctx.translate(x + size, y); ctx.scale(-1, 1); draw(0, 0); }
+  else draw(x, y);
   ctx.restore();
   return true;
 }

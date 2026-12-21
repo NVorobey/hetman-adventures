@@ -43,7 +43,8 @@ js/mapgen.js    — генератор випадкового континент
 js/world.js     — світ із кількох континентів, перехід між ними
 js/villains.js  — лиходії, замки, контракти, частини карти
 js/teleports.js — пірамідки-телепорти (пари на континенті)
-js/sprites.js   — піксельні спрайти військ 16×16 (бій)
+js/sprites.js   — спрайти військ (бій): атлас assets/troops.png, запасні 16×16
+assets/troops.png — 15 видів військ, піксель-арт 128×128 (атлас 5×3), 256 кольорів (tools/troops-gen.html)
 assets/enemy.png — ворожий воїн на карті, 128×128, 256 кольорів (tools/enemy-gen.html)
 assets/terrain.png — атлас місцевості 128×128, 256 кольорів (tools/terrain-gen.html)
 assets/hero.png — герой-вершник, піксель-арт 128×128, 256 кольорів (генератор — tools/hero-gen.html)
