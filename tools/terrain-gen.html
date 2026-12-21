@@ -54,7 +54,7 @@ function forest(ox,oy,variant){ // густий непрохідний ліс: �
   fillBase(ox,oy,['#0f2410','#16301a','#1d3c1e','#244a22'],gA,gB,.6,4);
   seed=300+variant*17; const items=[];
   for(let row=0;row<6;row++){ const y=row*21+6+Math.floor(rnd()*5);
-    for(let col=0;col<6;col++){ const x=col*21+(row%2?10:0)+Math.floor(rnd()*7)-3; const h=34+Math.floor(rnd()*12); items.push([x,y,h,rnd()<.62?1:0]); } }
+    for(let col=0;col<6;col++){ const x=col*21+(row%2?10:0)+Math.floor(rnd()*7)-3; const h=34+Math.floor(rnd()*12); items.push([x,y,h,1]); rnd(); } }
   const all=[]; for(const [x,y,h,k] of items) for(const dx of [-128,0,128]) for(const dy of [-128,0,128]) all.push([x+dx,y+dy,h,k]);
   all.sort((p,q)=>p[1]-q[1]);
   g.save(); g.beginPath(); g.rect(ox,oy,T,T); g.clip();
