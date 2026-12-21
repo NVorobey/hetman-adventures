@@ -45,6 +45,7 @@ js/villains.js  — лиходії, замки, контракти, частин
 js/teleports.js — пірамідки-телепорти (пари на континенті)
 js/sprites.js   — піксельні спрайти військ 16×16 (бій)
 assets/enemy.png — ворожий воїн на карті, 128×128, 256 кольорів (tools/enemy-gen.html)
+assets/terrain.png — атлас місцевості 128×128, 256 кольорів (tools/terrain-gen.html)
 assets/hero.png — герой-вершник, піксель-арт 128×128, 256 кольорів (генератор — tools/hero-gen.html)
 js/battle/      — бій: engine.js (логіка), view.js (екран), outcome.js (наслідки), odds.js (оцінка шансів)
 js/screens.js   — вміст вікон найму та армії

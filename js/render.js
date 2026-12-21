@@ -13,6 +13,10 @@ import { drawSprite } from './sprites.js';
 const heroImg = new Image();
 heroImg.src = 'assets/hero.png';
 // Ворожий загін на карті — завжди один і той самий воїн (не залежить від складу війська).
+// Атлас місцевості 128×128 (assets/terrain.png): рядок — тип, стовпчик — варіант (у воді — кадр хвиль).
+const terrainImg = new Image();
+terrainImg.src = 'assets/terrain.png';
+const ATLAS_ROW = { grass: 0, desert: 1, water: 2, forest: 3, mountain: 4 };
 const enemyImg = new Image();
 enemyImg.src = 'assets/enemy.png';
 
@@ -73,6 +77,14 @@ export function createRenderer(canvas) {
   function drawTile(terrainId, x, y, px, py, s, time) {
     const t = TERRAIN[terrainId];
     const r = hash(x, y);
+    if (terrainImg.complete && terrainImg.naturalWidth) {
+      const A = 128, wave = Math.floor(time * 2) % 3; // хвилі — однаковий кадр для всієї води (без швів)
+      const cell = (row, col) => ctx.drawImage(terrainImg, col * A, row * A, A, A, px, py, s + 0.5, s + 0.5);
+      ctx.imageSmoothingEnabled = false;
+      if (terrainId === 'bridge') { cell(2, wave); cell(5, 0); return; }
+      if (terrainId === 'sandBridge') { cell(1, Math.floor(r * 3)); cell(5, 1); return; }
+      if (terrainId in ATLAS_ROW) { cell(ATLAS_ROW[terrainId], terrainId === 'water' ? wave : Math.floor(r * 3)); return; }
+    }
     ctx.fillStyle = shade(t.color, (r - 0.5) * 14);
     ctx.fillRect(px, py, s, s);
 

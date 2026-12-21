@@ -1,0 +1,77 @@
+<!-- Генератор атласу місцевості 128×128 (рядки: рівнина, пустеля, вода — 3 кадри, ліс, гори, настил мосту). Палітра 256 — PIL quantize → assets/terrain.png. -->
+<!DOCTYPE html><html><body style="margin:0;background:#222">
+<canvas id="a" width="384" height="768"></canvas>
+<script>
+// Атлас місцевості 128×128: рядки — рівнина, пустеля, вода (3 кадри), ліс, гори, настил мосту (2: над водою, над піском).
+const T=128, A=document.getElementById('a'), g=A.getContext('2d');
+let seed=12345; const rnd=()=>{seed=(seed*1664525+1013904223)>>>0; return seed/4294967296;};
+// періодичний value noise (безшовний на 128)
+function pnoise(period, sd){ seed=sd; const n=T/period, grid=[]; for(let i=0;i<n*n;i++) grid.push(rnd());
+  const s=t=>t*t*(3-2*t); return (x,y)=>{const gx=x/period, gy=y/period, x0=Math.floor(gx), y0=Math.floor(gy), tx=s(gx-x0), ty=s(gy-y0);
+  const G=(i,j)=>grid[((j%n+n)%n)*n+((i%n+n)%n)]; const a=G(x0,y0),b=G(x0+1,y0),c=G(x0,y0+1),d=G(x0+1,y0+1);
+  return (a+(b-a)*tx)*(1-ty)+(c+(d-c)*tx)*ty;};}
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function ramp(cols,v){ const c=cols.map(hex); const f=Math.max(0,Math.min(.9999,v))*(c.length-1), i=Math.floor(f), t=f-i;
+  return c[i].map((q,k)=>Math.round(q+(c[i+1][k]-q)*t)); }
+function fillBase(ox,oy,cols,n1,n2,mix=.65,step=0){ const im=g.createImageData(T,T), d=im.data;
+  for(let y=0;y<T;y++)for(let x=0;x<T;x++){ let v=n1(x,y)*mix+n2(x,y)*(1-mix); if(step) v=Math.round(v*step)/step; const c=ramp(cols,v), i=(y*T+x)*4; d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255; }
+  g.putImageData(im,ox,oy); }
+const px=(x,y,c)=>{g.fillStyle=c; g.fillRect(x,y,1,1);};
+const GRASS=['#3f7a2e','#4f8f36','#5e9c45','#6daa50','#7cb65a'];
+const gA=pnoise(32,1), gB=pnoise(8,2);
+function grass(ox,oy,variant){ fillBase(ox,oy,GRASS,gA,gB,.6,6);
+  seed=100+variant*7;
+  for(let i=0;i<70;i++){ const x=4+Math.floor(rnd()*120), y=4+Math.floor(rnd()*118); px(ox+x,oy+y,'#8cc466'); px(ox+x,oy+y+1,'#6daa50'); px(ox+x,oy+y+2,'#4f8f36'); }
+  if(variant===1) for(let i=0;i<10;i++){ const x=8+Math.floor(rnd()*112), y=8+Math.floor(rnd()*112), c=rnd()<.5?'#f2d74a':'#f4f1e8'; px(ox+x,oy+y,c);px(ox+x+1,oy+y,c);px(ox+x,oy+y+1,c);px(ox+x+1,oy+y+1,'#e08a3a'); }
+  if(variant===2) for(let i=0;i<4;i++){ const x=12+Math.floor(rnd()*100), y=12+Math.floor(rnd()*100); g.fillStyle='#8a8578'; g.fillRect(ox+x,oy+y,5,3); g.fillStyle='#b5b0a2'; g.fillRect(ox+x+1,oy+y,3,1); g.fillStyle='#3f5a2a'; g.fillRect(ox+x,oy+y+3,5,1); }
+}
+const SAND=['#c99a52','#d9ad62','#e3b867','#ecc77e','#f4d796'];
+const sA=pnoise(32,3), sB=pnoise(16,4);
+function desert(ox,oy,variant){ const im=g.createImageData(T,T), d=im.data;
+  for(let y=0;y<T;y++)for(let x=0;x<T;x++){ const w=Math.sin((x/T)*Math.PI*2*2 + (y/T)*Math.PI*2*3 + sA(x,y)*6); let v=.5+.28*w+(sB(x,y)-.5)*.4; v=Math.round(v*6)/6; const c=ramp(SAND,v),i=(y*T+x)*4; d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255; }
+  g.putImageData(im,ox,oy); seed=200+variant;
+  for(let i=0;i<(variant===2?12:4);i++){ const x=6+Math.floor(rnd()*116), y=6+Math.floor(rnd()*116); px(ox+x,oy+y,'#9a7a4a'); px(ox+x+1,oy+y,'#b8955a'); }
+  if(variant===1){ // кістяк-колючка
+    g.fillStyle='#6f8f3a'; g.fillRect(ox+60,oy+50,6,22); g.fillRect(ox+52,oy+56,8,4); g.fillRect(ox+52,oy+48,4,10); g.fillRect(ox+66,oy+60,8,4); g.fillRect(ox+70,oy+52,4,10);
+    g.fillStyle='#8fb04a'; g.fillRect(ox+61,oy+51,2,20); g.fillStyle='#9a7a4a'; g.fillRect(ox+58,oy+72,12,2); }
+}
+const WATER=['#1d3f78','#24508e','#2f5f9e','#3a6fb0','#4a82c2'];
+const wA=pnoise(32,5), wB=pnoise(16,6);
+function water(ox,oy,frame){ const ph=frame/3*Math.PI*2, im=g.createImageData(T,T), d=im.data;
+  for(let y=0;y<T;y++)for(let x=0;x<T;x++){ let v=.45+.25*Math.sin((x/T)*Math.PI*2*2+(y/T)*Math.PI*2*4+ph+wA(x,y)*5)+(wB(x,y)-.5)*.35; v=Math.round(v*6)/6;
+    let c=ramp(WATER,v); const crest=Math.sin((x/T)*Math.PI*2*3-(y/T)*Math.PI*2*5+ph*1+wB(x,y)*4); if(crest>.93) c=[170,205,240]; const i=(y*T+x)*4; d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255; }
+  g.putImageData(im,ox,oy); }
+// дерево (ялина або листяне) з тінню
+function tree(x,y,h,kind){ g.fillStyle='rgba(20,40,15,.55)'; g.beginPath(); g.ellipse(x+3,y+2,h*.32,h*.1,0,0,7); g.fill();
+  g.fillStyle='#4a2e18'; g.fillRect(x-2,y-h*.25,4,h*.27);
+  if(kind){ const L=['#1f4a1c','#2d6329','#3d7a33','#55933f'];
+    for(let k=0;k<3;k++){ const w=h*(.42-k*.1), top=y-h*.25-k*h*.22; g.fillStyle=L[k]; g.beginPath(); g.moveTo(x,top-h*.38); g.lineTo(x+w,top); g.lineTo(x-w,top); g.closePath(); g.fill();
+      g.fillStyle=L[k+1]; g.beginPath(); g.moveTo(x,top-h*.38); g.lineTo(x-w*.15,top-h*.05); g.lineTo(x-w,top); g.closePath(); g.fill(); }
+  } else { const C=['#2a5a24','#3a7430','#4f8f3a','#6aa84a'];
+    [[0,-.62,.34],[-.18,-.5,.26],[.18,-.48,.27],[0,-.78,.24]].forEach(([dx,dy,r],k)=>{ g.fillStyle=C[Math.min(3,k)]; g.beginPath(); g.arc(x+dx*h,y+dy*h,r*h,0,7); g.fill(); });
+    g.fillStyle='#7cba55'; g.beginPath(); g.arc(x-h*.08,y-h*.7,h*.08,0,7); g.fill(); } }
+function forest(ox,oy,variant){ fillBase(ox,oy,['#2f5f24','#3a6e2c','#457d33','#4f8f36'],gA,gB,.6,5);
+  seed=300+variant*11; const spots=[[[34,58,44,1],[92,52,46,1],[62,112,48,1],[22,116,38,0],[104,116,40,1]],[[30,60,42,0],[90,56,46,1],[60,108,50,1],[106,112,36,0],[26,112,38,1]],[[60,56,48,1],[28,92,42,1],[96,96,44,0],[60,120,40,1],[100,40,30,1]]][variant];
+  g.save(); g.beginPath(); g.rect(ox,oy,T,T); g.clip(); for(const [x,y,h,k] of spots) tree(ox+x,oy+y,h,k); g.restore(); }
+function mountain(ox,oy,variant){ grassPlain(ox,oy); g.save(); g.beginPath(); g.rect(ox,oy,T,T); g.clip();
+  const peak=(cx,top,w,base)=>{ g.fillStyle='rgba(30,40,20,.45)'; g.beginPath(); g.ellipse(cx+6,base,w*.95,8,0,0,7); g.fill();
+    g.fillStyle='#6c665d'; g.beginPath(); g.moveTo(cx-w,base); g.lineTo(cx-w*.35,top+ (base-top)*.35); g.lineTo(cx,top); g.lineTo(cx+w*.45,top+(base-top)*.4); g.lineTo(cx+w,base); g.closePath(); g.fill();
+    g.fillStyle='#8f897e'; g.beginPath(); g.moveTo(cx-w,base); g.lineTo(cx-w*.35,top+(base-top)*.35); g.lineTo(cx,top); g.lineTo(cx-w*.05,base); g.closePath(); g.fill();
+    g.fillStyle='#55504a'; g.beginPath(); g.moveTo(cx,top); g.lineTo(cx+w*.45,top+(base-top)*.4); g.lineTo(cx+w,base); g.lineTo(cx+w*.25,base); g.closePath(); g.fill();
+    g.fillStyle='#f2efe8'; g.beginPath(); g.moveTo(cx,top); g.lineTo(cx-w*.25,top+(base-top)*.28); g.lineTo(cx-w*.08,top+(base-top)*.22); g.lineTo(cx+w*.05,top+(base-top)*.3); g.lineTo(cx+w*.25,top+(base-top)*.24); g.closePath(); g.fill();
+    g.fillStyle='#c9cdd6'; g.beginPath(); g.moveTo(cx,top); g.lineTo(cx+w*.25,top+(base-top)*.24); g.lineTo(cx+w*.05,top+(base-top)*.3); g.closePath(); g.fill();
+    g.strokeStyle='#4a4640'; g.lineWidth=1.5; g.beginPath(); g.moveTo(cx-w*.5,base-6); g.lineTo(cx-w*.3,base-(base-top)*.4); g.moveTo(cx+w*.5,base-4); g.lineTo(cx+w*.35,base-(base-top)*.3); g.stroke(); };
+  if(variant===0) peak(ox+64,oy+14,58,oy+118);
+  if(variant===1){ peak(ox+40,oy+30,40,oy+112); peak(ox+82,oy+12,48,oy+122); }
+  if(variant===2){ peak(ox+88,oy+26,40,oy+108); peak(ox+48,oy+16,52,oy+122); }
+  g.restore(); }
+function grassPlain(ox,oy){ fillBase(ox,oy,GRASS,gA,gB,.6,6); }
+function deck(ox,oy){ // настил мосту (прозорий фон), горизонтальний
+  g.fillStyle='rgba(0,0,0,.3)'; g.fillRect(ox,oy+86,T,8);
+  for(let i=0;i<16;i++){ g.fillStyle=i%2?'#9a6a3c':'#a8754a'; g.fillRect(ox+i*8,oy+36,8,52); g.fillStyle='#6e4a28'; g.fillRect(ox+i*8,oy+36,1,52); g.fillStyle='#b98656'; g.fillRect(ox+i*8+2,oy+40,4,1); }
+  g.fillStyle='#5a3a1e'; g.fillRect(ox,oy+30,T,7); g.fillRect(ox,oy+86,T,7); g.fillStyle='#8a5a30'; g.fillRect(ox,oy+30,T,2); g.fillRect(ox,oy+86,T,2);
+  for(const x of [4,60,116]){ g.fillStyle='#4a2e18'; g.fillRect(ox+x,oy+24,8,14); g.fillRect(ox+x,oy+82,8,16); g.fillStyle='#7a5230'; g.fillRect(ox+x,oy+24,8,2); g.fillRect(ox+x,oy+82,8,2); } }
+for(let v=0;v<3;v++){ grass(v*T,0,v); desert(v*T,T,v); water(v*T,2*T,v); forest(v*T,3*T,v); mountain(v*T,4*T,v); }
+deck(0,5*T); deck(T,5*T);
+window.done=true;
+</script></body></html>
