@@ -2,7 +2,7 @@
 // Утримання не потребують. Запас — у кожному місті окремо для кожного типу.
 import { OPTIONS } from './config.js';
 import { TERRAIN } from './terrain.js';
-import { inBounds, cityAt, castleCovering } from './map.js';
+import { inBounds, cityAt, castleCovering, isTeleport } from './map.js';
 import { chestAt } from './chests.js';
 
 // from — на якій місцевості працюють, to — що отримуємо.
@@ -50,7 +50,7 @@ export function jobAt(map, x, y, heroWorkers, hero, ship = null) {
   const w = WORKERS.find((k) => k.from[tile]);
   if (!w) return { reason: TERRAIN[tile].name.toLowerCase() };
   if (cityAt(map, x, y) || chestAt(map, x, y) || map.dwellings.some((d) => d.x === x && d.y === y)
-    || castleCovering(map, x, y)
+    || castleCovering(map, x, y) || isTeleport(map, x, y)
     || map.enemies.some((e) => e.x === x && e.y === y) || (hero.x === x && hero.y === y) || (ship && ship.x === x && ship.y === y)) {
     return { reason: 'зайнято' };
   }

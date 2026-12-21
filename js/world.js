@@ -12,6 +12,7 @@ import { initScrolls } from './scrolls.js';
 import { placeEnemies } from './enemies.js';
 import { pierOf } from './ship.js';
 import { placeCastles } from './villains.js';
+import { placeTeleports } from './teleports.js';
 
 // Новий континент з усім вмістом. test — перший континент береться з ручної тестової карти.
 export function createContinent(index, hoursLeft, test = false, random = Math.random) {
@@ -19,6 +20,7 @@ export function createContinent(index, hoursLeft, test = false, random = Math.ra
   const map = createMapFromRows(def);
   map.index = index;
   placeCastles(map, random);
+  placeTeleports(map, random);
   const at = { ...map.start };
   initCityWorkers(map);
   initMarkets(map);

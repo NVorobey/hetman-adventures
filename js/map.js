@@ -65,6 +65,9 @@ export function castleCovering(map, x, y) {
   return map.castles?.find((c) => c.y === y && Math.abs(c.x - x) <= 1) ?? null;
 }
 
+// Чи стоїть на клітинці пірамідка-телепорт (див. teleports.js).
+export const isTeleport = (map, x, y) => !!map.teleports?.some((t) => t.x === x && t.y === y);
+
 export function cityAt(map, x, y) {
   return map.cities.find((c) => c.x === x && c.y === y) ?? null;
 }

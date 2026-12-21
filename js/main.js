@@ -24,6 +24,7 @@ import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js
 import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
 import { CONTINENTS } from './continents.js';
 import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward } from './villains.js';
+import { teleportAt, partnerOf, placeTeleports, PAIR_NAMES } from './teleports.js';
 import { createWorld, completeWorld, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
@@ -399,6 +400,31 @@ function takeChest(chest) {
   }, () => input.setEnabled(true));
 }
 
+// Пірамідка-телепорт: перенестися до парної (1 год).
+function useTeleport(tp) {
+  const to = partnerOf(state.map, tp);
+  if (!to) return;
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Пірамідка-телепорт',
+    text: `Кам'яна пірамідка з ${PAIR_NAMES[tp.pair]} руною тихо гуде. Десь на цьому континенті є друга з такою самою руною.`,
+    buttons: [{
+      label: 'Перенестися', note: `до парної пірамідки — ${OPTIONS.stepHours} год`,
+      onClick() {
+        ui.replaceClose();
+        state.hero.x = to.x; state.hero.y = to.y; state.hero.anim = null;
+        spendTime(OPTIONS.stepHours);
+        ambush = null; // переслідувачі лишилися там
+        afterStateChange();
+        autosaveSoon();
+        ui.toast('Світло — і ви деінде');
+        afterAction();
+      },
+    }],
+    closeLabel: 'Лишитися',
+  }, resumeInput);
+}
+
 function takeScroll(scroll) {
   const text = readScroll(state, scroll);
   updateClock();
@@ -460,6 +486,7 @@ function update(dt) {
     const chest = chestAt(state.map, hero.x, hero.y);
     const scroll = scrollAt(state.map, hero.x, hero.y);
     const wizard = wizardAt(state.map, hero.x, hero.y);
+    const tp = teleportAt(state.map, hero.x, hero.y);
     const arrive = () => {
       if (isTimeOver(state.clock)) gameOverByTime();
       else if (wizard) meetWizard(wizard);
@@ -467,6 +494,7 @@ function update(dt) {
       else if (scroll) takeScroll(scroll);
       else if (city) enterCity(city);
       else if (dwelling) enterDwelling(dwelling);
+      else if (tp) useTeleport(tp);
     };
     showWeekReports(arrive);
   }
@@ -817,7 +845,8 @@ function updateHud() {
   const t = terrainAt(state.map, hero.x, hero.y);
   const city = cityAt(state.map, hero.x, hero.y);
   const d = dwellingAt(state.map, hero.x, hero.y);
-  const place = city ? city.name : d ? `Пірамідка (${troopName(d)})` : t?.name ?? '';
+  const place = city ? city.name : d ? `Пірамідка (${troopName(d)})`
+    : teleportAt(state.map, hero.x, hero.y) ? 'Пірамідка-телепорт' : t?.name ?? '';
   hud.textContent = `${state.map.name} · (${hero.x}, ${hero.y}) · ${hero.onShip ? 'на кораблі' : place}`;
 }
 
@@ -856,6 +885,7 @@ function loadData(data) {
     initScrolls(m, parts.clock.hoursLeft); // сувої не зберігаються
     if (m.castles === null) placeCastles(m); // збереження до замків
     else fixCastleFootprint(m); // замок тепер на 3 клітинки
+    if (m.teleports === null) placeTeleports(m); // збереження до телепортів
     // Збереження до появи ворогів — розставляємо їх.
     if (m.enemies === null) placeEnemies(m, at, parts.army);
     else refillEnemies(m, at, parts.army);

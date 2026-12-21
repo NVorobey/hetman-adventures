@@ -3,7 +3,7 @@ import { OPTIONS } from './config.js';
 import { TROOPS, TROOP_BY_ID, troopWeight } from './troops.js';
 import { freeTiles, chestAt } from './chests.js';
 import { CONTINENTS, continentOf } from './continents.js';
-import { isPassable, terrainAt, cityAt, castleCovering } from './map.js';
+import { isPassable, terrainAt, cityAt, castleCovering, isTeleport } from './map.js';
 
 export function enemyAt(map, x, y) {
   return map.enemies.find((e) => e.x === x && e.y === y) ?? null;
@@ -115,7 +115,7 @@ export function enemyCanStand(map, x, y) {
   if (map.dwellings.some((d) => d.x === x && d.y === y)) return false;
   if (map.wizards?.some((w) => w.x === x && w.y === y)) return false;
   if (map.scrolls?.some((w) => w.x === x && w.y === y)) return false;
-  if (castleCovering(map, x, y)) return false;
+  if (castleCovering(map, x, y) || isTeleport(map, x, y)) return false;
   return true;
 }
 

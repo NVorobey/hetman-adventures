@@ -6,6 +6,7 @@ import { heroDrawPos } from './hero.js';
 import { TROOP_BY_ID } from './troops.js';
 import { leaderOf, sizeWord } from './enemies.js';
 import { VILLAIN_BY_ID } from './villains.js';
+import { PAIR_COLORS } from './teleports.js';
 
 // Стабільне «випадкове» число для клітинки, щоб візерунок не мерехтів.
 function hash(x, y) {
@@ -174,6 +175,33 @@ export function createRenderer(canvas) {
     ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r);
     ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r);
     ctx.stroke();
+  }
+
+  // Пірамідка-телепорт: кам'яна, з руною кольору пари, що пульсує.
+  function drawTeleport(px, py, s, color, time) {
+    const steps = 4, base = s * 0.8, stepH = s * 0.15;
+    const bottom = py + s * 0.86;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(px + (s - base) / 2 - 2, bottom - 1, base + 4, s * 0.06);
+    for (let i = 0; i < steps; i++) {
+      const w = base * (1 - i / steps * 0.85), x = px + (s - w) / 2, y = bottom - (i + 1) * stepH;
+      ctx.fillStyle = i % 2 ? '#8d929c' : '#7b808a';
+      ctx.fillRect(x, y, w, stepH);
+      ctx.fillStyle = 'rgba(30,30,40,0.5)';
+      ctx.fillRect(x, y, w, 1);
+    }
+    const a = 0.55 + 0.45 * Math.sin(time * 4 + px * 0.1);
+    const cx = px + s / 2, cy = bottom - stepH * 1.9, r = s * 0.11;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(cx, cy, r * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); // руна-ромб
+    ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r * 0.7, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r * 0.7, cy); ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Скриня зі скарбом.
@@ -425,6 +453,10 @@ export function createRenderer(canvas) {
       if (d.x < x0 - 1 || d.x > x1 + 1 || d.y < y0 - 1 || d.y > y1 + 1) continue;
       scaled(sx(d.x), sy(d.y), (s) => drawPyramid(0, 0, s));
     }
+    for (const t of map.teleports ?? []) {
+      if (t.x < x0 - 1 || t.x > x1 + 1 || t.y < y0 - 1 || t.y > y1 + 1) continue;
+      scaled(sx(t.x), sy(t.y), (s) => drawTeleport(0, 0, s, PAIR_COLORS[t.pair % PAIR_COLORS.length], time));
+    }
     for (const c of map.chests) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       scaled(sx(c.x), sy(c.y), (s) => drawChest(0, 0, s, time));
@@ -507,6 +539,15 @@ export function createRenderer(canvas) {
       ctx.fillRect(cx - 1, cy - 1, cell + 2, cell + 2);
       ctx.fillStyle = '#f4e6c0';
       ctx.fillRect(cx + 1, cy + 1, cell - 2, cell - 2);
+    }
+    // Відкриті телепорти — трикутники кольору пари.
+    for (const t of map.teleports ?? []) {
+      if (!map.explored[t.y * map.width + t.x]) continue;
+      const dx = ox + t.x * cell, dy = oy + t.y * cell;
+      ctx.fillStyle = PAIR_COLORS[t.pair % PAIR_COLORS.length];
+      ctx.strokeStyle = '#1b1f2a'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(dx + cell / 2, dy); ctx.lineTo(dx + cell, dy + cell); ctx.lineTo(dx, dy + cell); ctx.closePath();
+      ctx.fill(); ctx.stroke();
     }
     // Відкриті пірамідки — цегляні трикутники.
     for (const d of map.dwellings) {

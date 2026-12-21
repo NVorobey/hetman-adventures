@@ -42,6 +42,7 @@ function serializeMap(map) {
     })),
     start: { ...map.start },
     castles: map.castles.map((c) => ({ ...c, army: c.army.map((u) => ({ ...u })) })),
+    teleports: map.teleports.map((t) => ({ ...t })),
   };
 }
 
@@ -111,6 +112,7 @@ function deserializeMap(m) {
     })),
     start: { ...m.start },
     castles: m.castles ? m.castles.map((c) => ({ ...c, army: c.army.map((u) => ({ ...u })) })) : null, // null — main.js розставить
+    teleports: m.teleports ? m.teleports.map((t) => ({ ...t })) : null, // null — main.js розставить (до телепортів)
   };
 }
 
