@@ -60,6 +60,11 @@ export function terrainAt(map, x, y) {
   return TERRAIN[map.tiles[y * map.width + x]];
 }
 
+// Замок займає 3 клітинки в ряд: (x−1, y), (x, y) — брама, (x+1, y). Повертає замок, що накриває клітинку.
+export function castleCovering(map, x, y) {
+  return map.castles?.find((c) => c.y === y && Math.abs(c.x - x) <= 1) ?? null;
+}
+
 export function cityAt(map, x, y) {
   return map.cities.find((c) => c.x === x && c.y === y) ?? null;
 }

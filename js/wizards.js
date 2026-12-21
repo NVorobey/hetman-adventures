@@ -3,7 +3,7 @@
 // Злий переслідує героя; дістав — завдає випадкової шкоди. Ходять лише по рівнині.
 // Сила дарів і опір шкоді залежать від магічної сили героя (hero.magic, 10…255).
 import { OPTIONS } from './config.js';
-import { inBounds, cityAt } from './map.js';
+import { inBounds, cityAt, castleCovering } from './map.js';
 import { chestAt, freeTiles } from './chests.js';
 import { WORKERS } from './workers.js';
 
@@ -17,7 +17,7 @@ export const wizardAt = (map, x, y) => map.wizards.find((w) => w.x === x && w.y 
 function canStand(map, x, y) {
   if (!inBounds(map, x, y) || map.tiles[y * map.width + x] !== 'grass') return false;
   if (cityAt(map, x, y) || chestAt(map, x, y) || wizardAt(map, x, y) || map.scrolls?.some((s) => s.x === x && s.y === y)
-    || map.castles?.some((s) => s.x === x && s.y === y)) return false;
+    || castleCovering(map, x, y)) return false;
   if (map.dwellings.some((d) => d.x === x && d.y === y)) return false;
   if (map.enemies.some((e) => e.x === x && e.y === y)) return false;
   return true;

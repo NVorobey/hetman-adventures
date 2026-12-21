@@ -1,7 +1,7 @@
 // Скрині зі скарбами. Кілька є на старті, нові з'являються час від часу
 // на випадковій вільній прохідній клітинці. Вміст визначається при відкритті.
 import { OPTIONS } from './config.js';
-import { isPassable, cityAt } from './map.js';
+import { isPassable, cityAt, castleCovering } from './map.js';
 import { randomMarchSpell } from './spells.js';
 
 const rnd = (a, b, random) => a + Math.floor(random() * (b - a + 1));
@@ -24,7 +24,7 @@ export function freeTiles(map, hero) {
       if (map.enemies?.some((e) => e.x === x && e.y === y)) continue;
       if (map.wizards?.some((e) => e.x === x && e.y === y)) continue;
       if (map.scrolls?.some((e) => e.x === x && e.y === y)) continue;
-      if (map.castles?.some((e) => e.x === x && e.y === y)) continue;
+      if (castleCovering(map, x, y)) continue;
       if (hero && Math.abs(hero.x - x) <= 1 && Math.abs(hero.y - y) <= 1) continue;
       out.push({ x, y });
     }

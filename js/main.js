@@ -23,7 +23,7 @@ import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
 import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
 import { CONTINENTS } from './continents.js';
-import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, offeredContracts, villainReward } from './villains.js';
+import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward } from './villains.js';
 import { createWorld, completeWorld, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
@@ -855,6 +855,7 @@ function loadData(data) {
     if (m.nextChestAt === null) initChests(m, at, parts.clock.hoursLeft);
     initScrolls(m, parts.clock.hoursLeft); // сувої не зберігаються
     if (m.castles === null) placeCastles(m); // збереження до замків
+    else fixCastleFootprint(m); // замок тепер на 3 клітинки
     // Збереження до появи ворогів — розставляємо їх.
     if (m.enemies === null) placeEnemies(m, at, parts.army);
     else refillEnemies(m, at, parts.army);

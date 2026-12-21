@@ -231,27 +231,43 @@ export function createRenderer(canvas) {
     ctx.fillRect(px + s * 0.42, py + s * 0.6, s * 0.16, s * 0.25);
   }
 
-  // Замок лиходія: темний камінь, три вежі; прапор — чорний (лиходій) або жовтий (замок узято).
+  // Замок лиходія на 3 клітинки (px, py — ліва клітинка, s — розмір однієї): стіна з вежами по краях,
+  // висока вежа з брамою посередині; прапор — чорний (лиходій) або жовтий (замок узято).
   function drawCastle(px, py, s, captured) {
-    const stone = '#5a5560', dark = '#38343d';
+    const stone = '#5f5a66', light = '#77717f', dark = '#2f2b35', W = s * 3;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(px + s * 0.08, py + s * 0.84, s * 0.86, s * 0.08);
+    ctx.fillRect(px + s * 0.1, py + s * 0.86, W - s * 0.2, s * 0.08);
+    // стіна
     ctx.fillStyle = stone;
-    ctx.fillRect(px + s * 0.12, py + s * 0.42, s * 0.76, s * 0.44);
-    for (const tx of [0.08, 0.4, 0.72]) {
-      const h = tx === 0.4 ? 0.62 : 0.5;
-      ctx.fillRect(px + s * tx, py + s * (0.86 - h), s * 0.2, s * h);
-      for (let k = 0; k < 3; k++) ctx.fillRect(px + s * (tx + k * 0.075), py + s * (0.86 - h - 0.06), s * 0.05, s * 0.06);
+    ctx.fillRect(px + s * 0.25, py + s * 0.45, W - s * 0.5, s * 0.42);
+    ctx.fillStyle = light;
+    for (let x = px + s * 0.3; x < px + W - s * 0.35; x += s * 0.22) ctx.fillRect(x, py + s * 0.38, s * 0.12, s * 0.08);
+    // бічні вежі
+    for (const tx of [0.05, 2.45]) {
+      ctx.fillStyle = stone;
+      ctx.fillRect(px + s * tx, py + s * 0.28, s * 0.5, s * 0.6);
+      ctx.fillStyle = light;
+      for (let k = 0; k < 3; k++) ctx.fillRect(px + s * (tx + k * 0.19), py + s * 0.2, s * 0.12, s * 0.09);
+      ctx.fillStyle = dark;
+      ctx.fillRect(px + s * (tx + 0.2), py + s * 0.45, s * 0.1, s * 0.14);
     }
+    // центральна вежа з брамою
+    ctx.fillStyle = stone;
+    ctx.fillRect(px + s * 1.15, py + s * 0.12, s * 0.7, s * 0.76);
+    ctx.fillStyle = light;
+    for (let k = 0; k < 4; k++) ctx.fillRect(px + s * (1.15 + k * 0.19), py + s * 0.04, s * 0.12, s * 0.09);
     ctx.fillStyle = dark;
-    ctx.fillRect(px + s * 0.42, py + s * 0.62, s * 0.16, s * 0.24); // брама
-    ctx.fillRect(px + s * 0.15, py + s * 0.5, s * 0.06, s * 0.08);
-    ctx.fillRect(px + s * 0.79, py + s * 0.5, s * 0.06, s * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(px + s * 1.32, py + s * 0.88); ctx.lineTo(px + s * 1.32, py + s * 0.6);
+    ctx.quadraticCurveTo(px + s * 1.5, py + s * 0.42, px + s * 1.68, py + s * 0.6);
+    ctx.lineTo(px + s * 1.68, py + s * 0.88); ctx.closePath(); ctx.fill();
+    ctx.fillRect(px + s * 1.45, py + s * 0.24, s * 0.1, s * 0.12);
+    // прапор
     ctx.fillStyle = '#2b1d12';
-    ctx.fillRect(px + s * 0.49, py + s * 0.02, 2, s * 0.2);
+    ctx.fillRect(px + s * 1.49, py - s * 0.22, 2, s * 0.28);
     ctx.fillStyle = captured ? '#f2c230' : '#141018';
-    ctx.fillRect(px + s * 0.5, py + s * 0.03, s * 0.17, s * 0.1);
-    if (!captured) { ctx.fillStyle = '#b3261e'; ctx.fillRect(px + s * 0.56, py + s * 0.06, s * 0.04, s * 0.04); }
+    ctx.fillRect(px + s * 1.5 + 2, py - s * 0.21, s * 0.24, s * 0.13);
+    if (!captured) { ctx.fillStyle = '#b3261e'; ctx.fillRect(px + s * 1.58, py - s * 0.17, s * 0.06, s * 0.05); }
   }
 
   function drawHero(px, py, s, time) {
@@ -413,9 +429,9 @@ export function createRenderer(canvas) {
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       scaled(sx(c.x), sy(c.y), (s) => drawChest(0, 0, s, time));
     }
-    for (const c of map.castles ?? []) {
-      if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
-      scaled(sx(c.x), sy(c.y), (s) => drawCastle(0, 0, s, c.captured));
+    for (const c of map.castles ?? []) { // 3 клітинки: c.x − 1 … c.x + 1
+      if (c.x < x0 - 2 || c.x > x1 + 2 || c.y < y0 - 1 || c.y > y1 + 1) continue;
+      scaled(sx(c.x - 1), sy(c.y), (s) => drawCastle(0, 0, s, c.captured));
     }
     for (const c of map.scrolls ?? []) { // на огляді карти сувоїв не видно — лише тут
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
@@ -445,7 +461,7 @@ export function createRenderer(canvas) {
       drawLabel(c.name, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
     }
     for (const c of map.castles ?? []) {
-      if (!near(c)) continue;
+      if (c.x < x0 - 2 || c.x > x1 + 2 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       const v = VILLAIN_BY_ID[c.villain];
       drawLabel(c.captured ? 'Замок (узято)' : `${state.contract === c.villain ? '📜 ' : ''}${v.name}`, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
     }
@@ -518,12 +534,14 @@ export function createRenderer(canvas) {
     // Замки — темні квадратики на відкритих клітинках; замок за контрактом видно завжди (червона рамка).
     for (const c of map.castles ?? []) {
       const contract = state.contract === c.villain;
-      if (!contract && !map.explored[c.y * map.width + c.x]) continue;
-      const m = Math.max(0, Math.floor(cell * 0.1));
+      const seen = [-1, 0, 1].some((d) => map.explored[c.y * map.width + c.x + d]);
+      if (!contract && !seen) continue;
+      const m = Math.max(0, Math.floor(cell * 0.1)), x = ox + (c.x - 1) * cell + m, y = oy + c.y * cell + m;
+      const w = cell * 3 - 2 * m, h = cell - 2 * m;
       ctx.fillStyle = contract ? '#ff3b30' : '#1b1f2a';
-      ctx.fillRect(ox + c.x * cell + m - 2, oy + c.y * cell + m - 2, cell - 2 * m + 4, cell - 2 * m + 4);
+      ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
       ctx.fillStyle = c.captured ? '#f2c230' : '#5a5560';
-      ctx.fillRect(ox + c.x * cell + m, oy + c.y * cell + m, cell - 2 * m, cell - 2 * m);
+      ctx.fillRect(x, y, w, h);
     }
     // Корабель (коли герой не на ньому) — білий ромбик.
     if (state.ship && !hero.onShip && (state.ship.continent ?? 0) === (state.world?.current ?? 0)) {
