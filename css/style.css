@@ -228,3 +228,4 @@ html, body {
 .troop-title { text-align: left; }
 .army-list .troop-cell .troop-portrait { width: 32px; height: 32px; }
 @media (max-width: 480px) { .army-list .troop-cell { flex-direction: column; align-items: flex-start; gap: 1px; } }
+.cart-count { display: inline-block; min-width: 1.6em; text-align: center; font-weight: 700; color: #f2c230; }

@@ -125,32 +125,51 @@ export function buildArmyView(state, onDismiss, onToggle) {
 }
 
 // Вікно міста: найм робітників. onHire(id, n).
+// Найм робітників: спершу обираєте, скільки кого (кошик), і лише після «Купити» списуються гроші.
+// onHire(cart) — cart: { workerId: кількість }.
 export function buildCityView(state, city, onHire) {
   const root = el('div', 'hire');
-  root.append(el('div', '', `Гроші: ${formatMoney(state.economy.gold)}`));
+  const gold = state.economy.gold;
+  root.append(el('div', '', `Гроші: ${formatMoney(gold)}`));
   root.append(el('div', 'hire-note', 'Робітники: 1 робітник = 1 клітинка роботи (потім іде). Утримання не потрібне. Робота забирає день.'));
+  const cart = Object.fromEntries(WORKERS.map((w) => [w.id, 0]));
+  const cost = () => WORKERS.reduce((a, w) => a + cart[w.id] * w.price, 0);
+  // Скільки ще можна додати цього типу: є в місті й вистачає грошей з урахуванням уже обраного.
+  const room = (w) => Math.min(city.workers[w.id] - cart[w.id], Math.floor((gold - cost()) / w.price));
   const table = el('table', 'army-list');
   const head = el('tr');
-  for (const h of ['Робітники', 'Ціна', 'У місті', 'У вас', '']) head.append(el('th', '', h));
+  for (const h of ['Робітники', 'Ціна', 'У місті', 'У вас', 'Беремо']) head.append(el('th', '', h));
   table.append(head);
+  const total = el('div', 'hire-total');
+  const buy = el('button', 'btn btn-wide');
+  const refresh = [];
+  const update = () => {
+    refresh.forEach((f) => f());
+    const c = cost(), n = WORKERS.reduce((a, w) => a + cart[w.id], 0);
+    total.textContent = n ? `Обрано: ${n} · разом ${formatMoney(c)} грошинок` : 'Оберіть робітників (+ / −)';
+    buy.textContent = n ? `Купити за ${formatMoney(c)}` : 'Купити';
+    buy.disabled = !n;
+  };
   for (const w of WORKERS) {
     const tr = el('tr');
-    const can = Math.min(city.workers[w.id], Math.floor(state.economy.gold / w.price));
     const cell = el('td');
-    for (const [label, n] of [['+1', 1], ['Усі', can]]) {
-      const b = el('button', '', label);
-      b.disabled = can < 1;
-      b.addEventListener('click', () => onHire(w.id, n));
-      cell.append(b, ' ');
-    }
-    tr.append(el("td", "", w.name), el('td', '', formatMoney(w.price)), el('td', '', String(city.workers[w.id])),
+    const count = el('span', 'cart-count', '0');
+    const minus = el('button', '', '−'), plus = el('button', '', '+'), all = el('button', '', 'Усі');
+    minus.addEventListener('click', () => { cart[w.id] = Math.max(0, cart[w.id] - 1); update(); });
+    plus.addEventListener('click', () => { if (room(w) > 0) cart[w.id]++; update(); });
+    all.addEventListener('click', () => { cart[w.id] += Math.max(0, room(w)); update(); });
+    refresh.push(() => { count.textContent = String(cart[w.id]); minus.disabled = !cart[w.id]; plus.disabled = all.disabled = room(w) < 1; });
+    cell.append(minus, ' ', count, ' ', plus, ' ', all);
+    tr.append(el('td', '', w.name), el('td', '', formatMoney(w.price)), el('td', '', String(city.workers[w.id])),
       el('td', '', String(state.workers[w.id])), cell);
     tr.firstChild.title = w.verb;
     table.append(tr);
   }
-  root.append(table);
+  buy.addEventListener('click', () => { if (cost() <= gold) onHire({ ...cart }); });
+  root.append(table, total, buy);
   root.append(el('div', 'hire-note', WORKERS.map((w) => `${w.name} — ${w.verb}`).join(' · ')));
   root.append(el('div', 'hire-note', 'Будувати: кнопка «Будувати» або клавіша B, стоячи поруч із клітинкою.'));
+  update();
   return root;
 }
 

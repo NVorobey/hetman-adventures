@@ -325,12 +325,14 @@ function openWorkers(city) {
   input.setEnabled(false);
   ui.open({
     heading: `${city.name}: робітники`,
-    content: buildCityView(state, city, (id, n) => {
-      const got = hireWorkers(city, state.economy, state.workers, id, n);
-      if (got) {
+    content: buildCityView(state, city, (cart) => {
+      // Гроші списуються лише тут — після підтвердження всього вибору.
+      const got = Object.entries(cart).filter(([, n]) => n > 0)
+        .map(([id, n]) => [id, hireWorkers(city, state.economy, state.workers, id, n)]).filter(([, n]) => n > 0);
+      if (got.length) {
         spendTime(OPTIONS.stepHours); // найм — дія, забирає годину
         autosaveSoon();
-        ui.toast(`Найнято: ${WORKER_BY_ID[id].name.toLowerCase()} × ${got}`);
+        ui.toast('Найнято: ' + got.map(([id, n]) => `${WORKER_BY_ID[id].name.toLowerCase()} × ${n}`).join(', '));
       }
       reopen(() => openWorkers(city));
     }),
