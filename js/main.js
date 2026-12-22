@@ -23,7 +23,7 @@ import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
 import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
 import { CONTINENTS } from './continents.js';
-import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward } from './villains.js';
+import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf } from './villains.js';
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
@@ -601,7 +601,8 @@ function siegeResult(castle, result, rep) {
       `Ви отримали частину старої карти (${state.hero.pieces.length} з ${MAP_PIECES}).`];
   } else {
     state.siege = false;
-    rep.extra = ['Облогову зброю втрачено.'];
+    castle.army = garrisonOf(state.map, castle.villain); // гарнізон поповнюється до повної сили
+    rep.extra = ['Облогову зброю втрачено.', 'Лиходій поповнив гарнізон до повної сили.'];
   }
 }
 
@@ -875,6 +876,7 @@ function loadData(data) {
     initScrolls(m, parts.clock.hoursLeft); // сувої не зберігаються
     if (m.castles === null) placeCastles(m); // збереження до замків
     else fixCastleFootprint(m); // замок тепер на 3 клітинки
+    if (parts.regarrison) for (const c of m.castles) if (!c.captured) c.army = garrisonOf(m, c.villain); // сильніші гарнізони
     if (m.teleports === null) placeTeleports(m); // збереження до телепортів
     // Збереження до появи ворогів — розставляємо їх.
     if (m.enemies === null) placeEnemies(m, at, parts.army);

@@ -23,6 +23,12 @@ const mult = (v) => CONTINENTS[v.continent].enemyMult;
 export const villainLoad = (v) => Math.round(OPTIONS.villainLoad[v.rank] * mult(v));
 export const villainReward = (v) => Math.round(OPTIONS.villainReward[v.rank] * mult(v) / 100) * 100;
 
+// Гарнізон замку: залежить лише від континенту й рангу лиходія (не від сили героя).
+// П'ять загонів із військ континенту; найсильніший рівень, який дозволяє сила.
+export function garrisonOf(map, villainId, random = Math.random) {
+  return armyOfLoad(villainLoad(VILLAIN_BY_ID[villainId]), random, 6, 5, continentOf(map).troops);
+}
+
 export const castleAt = castleCovering; // замок — 3 клітинки в ряд, брама посередині
 
 // Розставляє замки на континенті: 3 вільні клітинки рівнини в ряд, подалі від міст і героя, не впритул одне до одного.
@@ -40,8 +46,7 @@ export function placeCastles(map, random = Math.random) {
     const pool = spots.length ? spots : free.filter(fits);
     if (!pool.length) break;
     const p = pool[Math.floor(random() * pool.length)];
-    const army = armyOfLoad(villainLoad(v), random, 6, 5, continentOf(map).troops);
-    map.castles.push({ x: p.x, y: p.y, villain: v.id, army, captured: false });
+    map.castles.push({ x: p.x, y: p.y, villain: v.id, army: garrisonOf(map, v.id, random), captured: false });
   }
 }
 

@@ -10,7 +10,7 @@ import { emptySpells } from './spells.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 17; // 16–17: слабші й численніші вороги на карті (перерозстановка)
+export const SAVE_VERSION = 18; // 16–17: слабші й численніші вороги на карті; 18: сильніші гарнізони замків
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -82,6 +82,7 @@ export function deserialize(data) {
     economy: { gold: data.economy.gold, salary: data.economy.salary },
     army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
     workers: { ...emptyWorkers(), ...data.workers },
+    regarrison: !!data.regarrison, // старе збереження: гарнізони замків набрати заново
   };
 }
 
@@ -166,6 +167,7 @@ function migrate(data) {
     data.version = 16;
   }
   if (data.version === 16) { for (const m of data.world.continents) m.enemies = null; data.version = 17; } // ще слабші, у 1,5 раза більше
+  if (data.version === 17) { data.regarrison = true; data.version = 18; } // main.js набере гарнізони замків заново
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }
