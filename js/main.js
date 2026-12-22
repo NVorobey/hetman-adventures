@@ -387,15 +387,17 @@ function takeChest(chest) {
   updateClock();
   autosaveSoon();
   input.setEnabled(false);
+  // Текст будуємо лише для того, що випало: у чар немає суми, і formatMoney(undefined) кидав помилку —
+  // гра лишалась без вікна з вимкненим керуванням («зависала»).
   const texts = {
-    gold: `Усередині ${formatMoney(r.amount)} грошинок.\nГроші: ${formatMoney(r.total)}`,
-    salary: `Усередині королівська грамота: зарплату підвищено на ${formatMoney(r.amount)}.\nТепер щотижня: ${formatMoney(r.total)}`,
-    authority: `Усередині знак пошани: ваш авторитет зріс на ${r.amount}.\nАвторитет: ${formatMoney(r.total)}`,
-    spell: `Усередині сувій із чарами «${r.spell?.name}».\nТаких чар у вас: ${r.total}. Скористатися — кнопка «Чари» (K).`,
+    gold: () => `Усередині ${formatMoney(r.amount)} грошинок.\nГроші: ${formatMoney(r.total)}`,
+    salary: () => `Усередині королівська грамота: зарплату підвищено на ${formatMoney(r.amount)}.\nТепер щотижня: ${formatMoney(r.total)}`,
+    authority: () => `Усередині знак пошани: ваш авторитет зріс на ${r.amount}.\nАвторитет: ${formatMoney(r.total)}`,
+    spell: () => `Усередині сувій із чарами «${r.spell?.name}».\nТаких чар у вас: ${r.total}. Скористатися — кнопка «Чари» (K).`,
   };
   ui.open({
     heading: 'Скриня зі скарбом',
-    text: texts[r.kind],
+    text: texts[r.kind](),
     closeLabel: 'Забрати',
   }, () => input.setEnabled(true));
 }
