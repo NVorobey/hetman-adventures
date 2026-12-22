@@ -24,7 +24,7 @@ export const OPTIONS = {
   chestEveryHours: [24, 96],   // нова скриня з'являється через випадкові 1–4 доби гри
   chestGold: [200, 1500],      // грошинок у скрині
   // Що буває в скрині: відносні ваги (шанс = вага / сума ваг).
-  chestWeights: { gold: 54, salary: 18, authority: 18, spell: 10 },
+  chestWeights: { gold: 87, salary: 5, authority: 5, spell: 3 }, // % (від Миколи)
   continentSize: [48, 48],     // розмір карти континенту (ширина, висота)
   landShare: 0.48,             // частка суходолу
   continentMinWalk: 300,       // головна прохідна область — не менше стількох клітинок
