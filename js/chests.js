@@ -81,10 +81,10 @@ export function openChest(map, chest, economy, hero, random = Math.random, spell
     spells[sp.id] = (spells[sp.id] ?? 0) + 1;
     return { kind, spell: sp, total: spells[sp.id] };
   }
-  // Чим дальший континент, тим більше скарбів: гроші, зарплата й авторитет × сила континенту (×1 … ×8).
+  // Чим дальший континент, тим більше скарбів: гроші й авторитет × сила континенту (×1 … ×8), зарплата — фіксована за континентом.
   const mult = continentOf(map).enemyMult;
   if (kind === 'salary') {
-    const add = roundTo(rnd(OPTIONS.chestSalary[0], OPTIONS.chestSalary[1], random) * mult, 10);
+    const add = OPTIONS.chestSalaryByContinent[map.index ?? 0] ?? OPTIONS.chestSalaryByContinent[0]; // фіксовано за континентом
     economy.salary += add;
     return { kind, amount: add, total: economy.salary };
   }
