@@ -3,6 +3,7 @@
 import { OPTIONS } from './config.js';
 import { isPassable, cityAt, castleCovering, isTeleport } from './map.js';
 import { randomMarchSpell } from './spells.js';
+import { continentOf } from './continents.js';
 
 const rnd = (a, b, random) => a + Math.floor(random() * (b - a + 1));
 // Округлення до кратного step (щоб суми були «круглі»).
@@ -80,17 +81,19 @@ export function openChest(map, chest, economy, hero, random = Math.random, spell
     spells[sp.id] = (spells[sp.id] ?? 0) + 1;
     return { kind, spell: sp, total: spells[sp.id] };
   }
+  // Чим дальший континент, тим більше скарбів: гроші, зарплата й авторитет × сила континенту (×1 … ×8).
+  const mult = continentOf(map).enemyMult;
   if (kind === 'salary') {
-    const add = roundTo(rnd(OPTIONS.chestSalary[0], OPTIONS.chestSalary[1], random), 10);
+    const add = roundTo(rnd(OPTIONS.chestSalary[0], OPTIONS.chestSalary[1], random) * mult, 10);
     economy.salary += add;
     return { kind, amount: add, total: economy.salary };
   }
   if (kind === 'authority') {
-    const add = rnd(OPTIONS.chestAuthority[0], OPTIONS.chestAuthority[1], random);
+    const add = Math.round(rnd(OPTIONS.chestAuthority[0], OPTIONS.chestAuthority[1], random) * mult);
     hero.authority += add;
     return { kind, amount: add, total: hero.authority };
   }
-  const gold = roundTo(rnd(OPTIONS.chestGold[0], OPTIONS.chestGold[1], random), 50);
+  const gold = roundTo(rnd(OPTIONS.chestGold[0], OPTIONS.chestGold[1], random) * mult, 50);
   economy.gold += gold;
   return { kind: 'gold', amount: gold, total: economy.gold };
 }
