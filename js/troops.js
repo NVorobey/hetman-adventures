@@ -18,7 +18,7 @@ export const TROOPS = [
   { id: 'chuhaisters', name: 'Чугайстри',     tier: 4, price: 150,  hp: 40,  dmg: [6, 10],  att: 7,  def: 5,  speed: 2 }, // лісовий дух з гуцульських легенд
   { id: 'centaurs',    name: 'Кентаври',      tier: 4, price: 133,  hp: 25,  dmg: [4, 6],   att: 5,  def: 4,  speed: 4, shots: 10, shot: [4, 6] },
   { id: 'trolls',      name: 'Тролі',         tier: 4, price: 167 , hp: 50,  dmg: [6, 12],  att: 7,  def: 5,  speed: 1 },
-  { id: 'giants',      name: 'Велетні',       tier: 5, price: 417 , hp: 80,  dmg: [10, 20], att: 9,  def: 6,  speed: 2 },
+  { id: 'giants',      name: 'Велетні',       tier: 5, price: 417 , hp: 80,  dmg: [10, 20], att: 9,  def: 6,  speed: 2, shots: 8, shot: [10, 18], thrower: true }, // кидають каміння; врукопаш б'ють на повну силу
   { id: 'cyclopes',    name: 'Циклопи',       tier: 5, price: 500 , hp: 100, dmg: [12, 20], att: 9,  def: 10, speed: 2 },
   { id: 'dragons',     name: 'Змії-горинищі', tier: 6, price: 1000, hp: 200, dmg: [25, 50], att: 12, def: 9,  speed: 1, fly: true },
 ];

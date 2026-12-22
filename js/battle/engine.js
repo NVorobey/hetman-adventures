@@ -148,7 +148,7 @@ function damage(b, att, def, ranged) {
   const ta = troopOf(att), td = troopOf(def);
   const [mn, mx] = ranged ? ta.shot : ta.dmg;
   let per = mn + b.random() * (mx - mn);
-  if (!ranged && ta.shots) per /= 2; // стрільці врукопаш слабші
+  if (!ranged && ta.shots && !ta.thrower) per /= 2; // стрільці врукопаш слабші (метальники каміння — ні)
   const defense = td.def * (def.defending ? 1.5 : 1);
   const mod = Math.min(3, Math.max(0.3, 1 + 0.1 * (ta.att - defense)));
   return Math.max(1, Math.round(att.count * per * mod));
