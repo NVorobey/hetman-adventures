@@ -573,12 +573,22 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, view.width, view.height);
 
     const pad = 16, titleH = 28;
-    const cell = Math.max(1, Math.floor(Math.min(
-      (view.width - pad * 2) / map.width,
-      (view.height - pad * 2 - titleH * 2) / map.height,
-    )));
-    const w = cell * map.width, h = cell * map.height;
-    const ox = Math.floor((view.width - w) / 2), oy = Math.floor((view.height - h) / 2);
+    // Кнопки вгорі праворуч і хрестик унизу не мають накривати назву й карту:
+    // якщо вони заходять на смугу карти, огляд уміщуємо між ними.
+    const rectOf = (el) => (el && el.offsetParent ? el.getBoundingClientRect() : null);
+    const bar = rectOf(document.querySelector('.top-right')), dpad = rectOf(document.getElementById('dpad'));
+    const layout = (top, bottom) => {
+      const cell = Math.max(1, Math.floor(Math.min((view.width - pad * 2) / map.width,
+        (bottom - top - pad * 2 - titleH * 2) / map.height)));
+      const w = cell * map.width, h = cell * map.height;
+      return { cell, w, h, ox: Math.floor((view.width - w) / 2), oy: top + Math.floor((bottom - top - h) / 2) };
+    };
+    let L = layout(0, view.height);
+    const hits = (r) => r && r.left < L.ox + L.w && r.right > L.ox;
+    const top = hits(bar) ? Math.ceil(bar.bottom) + 4 - pad : 0;
+    const bottom = hits(dpad) ? Math.floor(dpad.top) - 4 + pad : view.height;
+    if (top || bottom !== view.height) L = layout(Math.max(0, top), Math.min(view.height, bottom));
+    const { cell, w, h, ox, oy } = L;
 
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
