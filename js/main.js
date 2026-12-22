@@ -943,10 +943,11 @@ function openMenu() {
     heading: 'Меню',
     closeLabel: 'Повернутися до гри',
     buttons: [
-      { label: 'Перейти на інший континент', note: 'миттєво, без корабля; лише туди, чия карта у вас є',
+      // На інший континент — лише морем: пункт є, тільки коли герой на кораблі (або перенесе добрий чарівник).
+      ...(state.hero.onShip && localShip(state) ? [{ label: 'Перейти на інший континент', note: 'на кораблі; лише туди, чия карта у вас є',
         disabled: battleView.isActive() || isMoving(state.hero) || isTimeOver(state.clock)
           || !state.hero.maps.some((i) => i !== state.world.current),
-        onClick() { ui.replaceClose(); openJump(); } },
+        onClick() { ui.replaceClose(); openJump(); } }] : []),
       { label: 'Зберегти гру', note: `зараз: ${describe(SLOTS.manual)}`, onClick() {
         ui.replaceClose();
         ui.toast(saveToSlot(SLOTS.manual, state) ? 'Гру збережено' : 'Не вдалося зберегти');
@@ -970,8 +971,8 @@ function openMenu() {
   }, resumeInput);
 }
 
-// Перехід на інший континент без корабля (з меню): у випадкове місце,
-// а якщо герой пливе — разом із кораблем у лівий верхній кут (перша клітинка води звідти).
+// Перехід на інший континент з меню — лише коли герой на кораблі: разом із кораблем у лівий верхній кут
+// (перша клітинка води звідти). Пішки на інший континент можна потрапити лише з добрим чарівником.
 function openJump() {
   ui.open({
     heading: 'Інший континент',
@@ -979,15 +980,12 @@ function openJump() {
       label: CONTINENTS[i].name,
       onClick() {
         ui.replaceClose();
+        if (!(state.hero.onShip && localShip(state))) { resumeInput(); return; }
         const map = state.world.continents[i];
-        if (state.hero.onShip && localShip(state)) {
-          const p = topLeftWater(map);
-          enterContinent(state, i, p);
-          state.ship = { x: p.x, y: p.y, continent: i };
-          state.hero.onShip = true;
-        } else {
-          enterContinent(state, i, randomSpot(map));
-        }
+        const p = topLeftWater(map);
+        enterContinent(state, i, p);
+        state.ship = { x: p.x, y: p.y, continent: i };
+        state.hero.onShip = true;
         afterContinentChange();
         ui.toast(`Континент «${map.name}»`);
         resumeInput();
