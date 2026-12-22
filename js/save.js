@@ -10,7 +10,7 @@ import { emptySpells } from './spells.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 21; // 16–17: слабші й численніші вороги на карті; 18: сильніші гарнізони замків; 19–21: нова місцевість континентів
+export const SAVE_VERSION = 22; // 16–17: слабші й численніші вороги на карті; 18: сильніші гарнізони замків; 19–21: нова місцевість континентів; 22: фінал
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -62,6 +62,7 @@ export function serialize(state) {
     spells: { ...state.spells },
     contract: state.contract, // id лиходія або null
     siege: !!state.siege,     // є облогова зброя
+    victory: state.victory ? { ...state.victory } : null, // підсумок перемоги (finale.js) або null
   };
 }
 
@@ -78,6 +79,7 @@ export function deserialize(data) {
     spells: { ...emptySpells(), ...data.spells },
     contract: data.contract ?? null,
     siege: !!data.siege,
+    victory: data.victory ?? null,
     clock: { hoursLeft: data.clock.hoursLeft },
     economy: { gold: data.economy.gold, salary: data.economy.salary },
     army: data.army.map((u) => ({ troop: u.troop, count: u.count, inBattle: !!u.inBattle })),
@@ -172,6 +174,7 @@ function migrate(data) {
   if (data.version === 18) { data.regenUnseen = true; data.version = 19; } // main.js перегенерує ще не відомі континенти
   if (data.version === 19) { data.regenUnseen = true; data.version = 20; } // більше суходолу, ліс і гори плямами
   if (data.version === 20) { data.regenUnseen = true; data.version = 21; } // ще більше суходолу, без суцільних масивів
+  if (data.version === 21) { data.victory = null; data.version = 22; } // до фіналу; Темний континент догенерує completeWorld
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

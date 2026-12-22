@@ -98,7 +98,7 @@ export function removeWizard(map, w) {
 // Наступний континент після найдальшого, чия карта у героя (null — карти всіх уже є).
 export function nextContinentMap(hero) {
   const next = Math.max(...hero.maps) + 1;
-  return next < CONTINENTS.length ? next : null;
+  return next < CONTINENTS.length && !CONTINENTS[next].dark ? next : null;
 }
 
 // Перелік дарів. Карта наступного континенту трапляється лише з імовірністю OPTIONS.wizardMapChance.

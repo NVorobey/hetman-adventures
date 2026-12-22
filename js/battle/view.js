@@ -2,7 +2,7 @@
 import { drawSprite } from '../sprites.js';
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, meleeFrom, isObstacle,
-  actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved,
+  actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent,
 } from './engine.js';
 
 const AI_DELAY = 550; // мс між ходами комп'ютера
@@ -13,7 +13,7 @@ export function createBattleView() {
   const info = document.getElementById('battle-info');
   const logEl = document.getElementById('battle-log');
   const ctx = canvas.getContext('2d');
-  let b = null, onEnd = null, cell = 40, ox = 0, oy = 0, raf = 0, aiTimer = 0, hover = null;
+  let b = null, onEnd = null, cell = 40, ox = 0, oy = 0, raf = 0, aiTimer = 0, hover = null, dark = false;
 
   function resize() {
     const dpr = Math.max(1, window.devicePixelRatio || 1);
@@ -52,7 +52,7 @@ export function createBattleView() {
     const reach = isPlayerTurn() ? reachable(b, u) : new Map();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const px = ox + x * cell, py = oy + y * cell;
-      ctx.fillStyle = (x + y) % 2 ? '#5a9642' : '#62a048';
+      ctx.fillStyle = dark ? ((x + y) % 2 ? '#3d3a4a' : '#444153') : (x + y) % 2 ? '#5a9642' : '#62a048';
       ctx.fillRect(px, py, cell, cell);
       if (reach.has(`${x},${y}`)) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(px, py, cell, cell); }
       if (isObstacle(b, x, y)) drawRock(px, py);
@@ -118,7 +118,7 @@ export function createBattleView() {
     }
     // кількість
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const label = String(v.count);
+    const label = t.single ? `♥ ${hpPercent(v)}%` : String(v.count);
     ctx.font = `600 ${Math.round(cell * 0.19)}px system-ui, sans-serif`;
     const lw = ctx.measureText(label).width + 8, lh = cell * 0.24;
     ctx.fillStyle = 'rgba(0,0,0,0.75)';
@@ -135,7 +135,7 @@ export function createBattleView() {
     const extra = (t.shots ? ` · стріл: ${u.shots}${canShoot(b, u) ? '' : ' (ворог поруч — лише врукопаш)'}` : '')
       + (hasMoved(u) ? ` · кроків лишилось: ${u.movesLeft} («Чекати» — завершити хід)` : '');
     const others = isPlayerTurn() ? selectable(b).length - 1 : 0;
-    info.textContent = `${who}: ${t.name} × ${u.count}${t.fly ? ' · літають' : ''}${extra}`
+    info.textContent = `${who}: ${t.name}${t.single ? '' : ` × ${u.count}`}${t.fly ? ' · літають' : ''}${extra}`
       + (others > 0 ? ' · можна вибрати інший загін (жовта рамка)' : '');
     for (const btn of root.querySelectorAll('[data-act]')) btn.disabled = !isPlayerTurn();
   }
@@ -190,8 +190,9 @@ export function createBattleView() {
 
   return {
     isActive: () => !root.hidden,
-    // Запускає бій; onFinish(result: 'win' | 'lose' | 'retreat').
-    start(battle, onFinish) {
+    // Запускає бій; onFinish(result: 'win' | 'lose' | 'retreat'). onDark — поле Темного континенту.
+    start(battle, onFinish, onDark = false) {
+      dark = onDark;
       b = battle; onEnd = onFinish; hover = null;
       root.hidden = false;
       const rb = root.querySelector('[data-act="retreat"]');

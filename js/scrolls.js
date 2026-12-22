@@ -5,7 +5,7 @@ import { freeTiles } from './chests.js';
 import { CONTINENTS } from './continents.js';
 
 const nextUnknown = (state) => {
-  const i = CONTINENTS.findIndex((_, k) => !state.hero.maps.includes(k));
+  const i = CONTINENTS.findIndex((c, k) => !c.dark && !state.hero.maps.includes(k));
   return i < 0 ? null : i;
 };
 

@@ -1,6 +1,8 @@
 // Континенти світу. Назви — власні. Кожен наступний — небезпечніший:
 // enemyMult множить силу стартових ворогів.
 // troops — війська континенту: лише вони трапляються в пірамідках, у ворожих загонах і в гарнізонах лиходіїв.
+// dark — Темний континент (фінал): його карту дає лише зібрана стара карта, сувої й чарівники — ні.
+// Міст стільки, скільки назв у cities.
 // Частки місцевості (від суходолу): forest — ліс, mountain — гори, desert — пустеля.
 // land — частка суходолу (інакше OPTIONS.landShare); coastSand — смуга піску такої ширини вздовж моря;
 // bays / lakes — скільки невеликих заток і озер прорізати; water — 'bayOrLake': великий залив від моря або озеро всередині, відокремлене від моря гірським перешийком.
@@ -20,6 +22,10 @@ export const CONTINENTS = [
   { name: 'Південне Узбережжя', forest: 0.14, mountain: 0.42, desert: 0, coastSand: 2, water: 'bayOrLake', enemyMult: 8,
     troops: ['knights', 'centaurs', 'giants', 'cyclopes', 'dragons'],
     cities: ['Солоний Порт', 'Мисове', 'Виноградар', 'Скельськ', 'Кримоза'] },
+  { name: 'Темний континент', dark: true, forest: 0.2, mountain: 0.26, desert: 0.06, enemyMult: 11,
+    troops: ['wolfmen', 'trolls', 'giants', 'cyclopes', 'dragons'],
+    cities: ['Чорна Гавань', 'Попелище', 'Вороняче'] },
 ];
+export const DARK_INDEX = CONTINENTS.findIndex((c) => c.dark);
 
 export const continentOf = (map) => CONTINENTS[map.index ?? 0];

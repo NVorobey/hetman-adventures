@@ -1,8 +1,10 @@
 // Лиходії та їхні замки. На кожному континенті — OPTIONS.castlesPerContinent замки, у кожному лиходій із військом.
 // Контракт на лиходія береться в місті (один за раз); без контракту штурм заборонено; для штурму потрібна облогова зброя.
-// Переможений лиходій дає гроші за контракт і частину старої карти (згодом відкриє шостий континент).
+// Переможений лиходій дає гроші за контракт і частину старої карти (усі частини відкривають Темний континент — див. finale.js).
+// Володар Темного замку (FINAL_VILLAIN) — окремо: контракт на нього не потрібен, частини карти не дає.
 import { OPTIONS } from './config.js';
-import { CONTINENTS, continentOf } from './continents.js';
+import { CONTINENTS, DARK_INDEX, continentOf } from './continents.js';
+import { OVERLORD, troopWeight } from './troops.js';
 import { armyOfLoad } from './enemies.js';
 import { freeTiles } from './chests.js';
 import { castleCovering } from './map.js';
@@ -15,17 +17,25 @@ export const VILLAINS = [
   ['Опришок Чорногор', 'Відьма Скелиця', 'Князь Камінь'],
   ['Пірат Солоний Вус', 'Морська Відьма Мара', 'Адмірал Глибина'],
 ].flatMap((names, continent) => names.map((name, rank) => ({ id: continent * 3 + rank, name, continent, rank })));
-export const VILLAIN_BY_ID = Object.fromEntries(VILLAINS.map((v) => [v.id, v]));
+export const FINAL_VILLAIN = { id: VILLAINS.length, name: OVERLORD.name, continent: DARK_INDEX, rank: 0, final: true };
+export const VILLAIN_BY_ID = Object.fromEntries([...VILLAINS, FINAL_VILLAIN].map((v) => [v.id, v]));
 export const MAP_PIECES = VILLAINS.length;
 
 const mult = (v) => CONTINENTS[v.continent].enemyMult;
 // Сила гарнізону й нагорода за контракт.
 export const villainLoad = (v) => Math.round(OPTIONS.villainLoad[v.rank] * mult(v));
-export const villainReward = (v) => Math.round(OPTIONS.villainReward[v.rank] * mult(v) / 100) * 100;
+export const villainReward = (v) => v.final ? OPTIONS.finalReward : Math.round(OPTIONS.villainReward[v.rank] * mult(v) / 100) * 100;
 
 // Гарнізон замку: залежить лише від континенту й рангу лиходія (не від сили героя).
 // П'ять загонів із військ континенту; найсильніший рівень, який дозволяє сила.
+// Темний замок: сам володар і чотири загони охорони порівну.
+const FINAL_GUARD = ['dragons', 'cyclopes', 'giants', 'trolls'];
+function finalGarrison() {
+  const load = OPTIONS.finalGuardLoad / FINAL_GUARD.length;
+  return [{ troop: OVERLORD.id, count: 1 }, ...FINAL_GUARD.map((troop) => ({ troop, count: Math.round(load / troopWeight(troop)) }))];
+}
 export function garrisonOf(map, villainId, random = Math.random) {
+  if (VILLAIN_BY_ID[villainId].final) return finalGarrison();
   return armyOfLoad(villainLoad(VILLAIN_BY_ID[villainId]), random, 6, 5, continentOf(map).troops);
 }
 
@@ -35,7 +45,7 @@ export const castleAt = castleCovering; // замок — 3 клітинки в 
 // Під брамою (знизу) — прохідна клітинка, щоб до замку можна було підійти.
 export function placeCastles(map, random = Math.random) {
   map.castles = [];
-  const villains = VILLAINS.filter((v) => v.continent === (map.index ?? 0));
+  const villains = Object.values(VILLAIN_BY_ID).filter((v) => v.continent === (map.index ?? 0));
   const far = (p, list, r) => list.every((o) => Math.max(Math.abs(o.x - p.x), Math.abs(o.y - p.y)) >= r);
   for (const v of villains) {
     const free = freeTiles(map, null);
@@ -43,7 +53,11 @@ export function placeCastles(map, random = Math.random) {
     const fits = (p) => key.has(`${p.x - 1},${p.y}`) && key.has(`${p.x},${p.y}`) && key.has(`${p.x + 1},${p.y}`)
       && key.has(`${p.x},${p.y + 1}`);
     const spots = free.filter((p) => fits(p) && far(p, map.cities, 5) && far(p, [map.start], 6) && far(p, map.castles, 7));
-    const pool = spots.length ? spots : free.filter(fits);
+    let pool = spots.length ? spots : free.filter(fits);
+    if (v.final) { // Темний замок — у найдальшій від старту чверті придатних місць
+      const away = (p) => Math.hypot(p.x - map.start.x, p.y - map.start.y);
+      pool = pool.sort((a, b) => away(b) - away(a)).slice(0, Math.ceil(pool.length / 4));
+    }
     if (!pool.length) break;
     const p = pool[Math.floor(random() * pool.length)];
     map.castles.push({ x: p.x, y: p.y, villain: v.id, army: garrisonOf(map, v.id, random), captured: false });
@@ -72,5 +86,5 @@ export function castleOf(world, villainId) {
 
 // Контракти, які пропонує місто: ще не переможені лиходії цього континенту.
 export function offeredContracts(state) {
-  return (state.map.castles ?? []).filter((c) => !c.captured).map((c) => VILLAIN_BY_ID[c.villain]);
+  return (state.map.castles ?? []).filter((c) => !c.captured).map((c) => VILLAIN_BY_ID[c.villain]).filter((v) => !v.final);
 }

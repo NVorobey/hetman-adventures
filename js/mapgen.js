@@ -232,7 +232,7 @@ function attempt(cont, random) {
   const ports = cont.coastSand ? sandPort : grass;
   if (!placeCity((i) => walk.label[i] === main && coastal(i), ports)) return null;
   if (!placeCity((i) => walk.label[i] === main, cont.coastSand ? sandPort.concat(grass) : grass)) return null;
-  for (let k = 2; k < OPTIONS.citiesPerContinent; k++) {
+  for (let k = 2; k < Math.min(OPTIONS.citiesPerContinent, cont.cities.length); k++) {
     if (!placeCity((i) => random() < 0.6 ? coastal(i) : true, cont.coastSand ? sandPort.concat(grass) : grass)
       && !placeCity(() => true)) return null;
   }
