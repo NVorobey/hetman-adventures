@@ -206,7 +206,7 @@ export function exportToFile(state) {
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `kozatska-pryhoda-${data.savedAt.slice(0, 16).replace(/[:T]/g, '-')}.json`;
+  a.download = `cossack-adventure-${data.savedAt.slice(0, 16).replace(/[:T]/g, '-')}.json`;
   document.body.append(a);
   a.click();
   a.remove();

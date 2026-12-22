@@ -5,7 +5,7 @@
 
 ## Запуск
 
-- Онлайн: GitHub Pages — https://nvorobey.github.io/kozatska-pryhoda/
+- Онлайн: GitHub Pages — https://nvorobey.github.io/cossack-adventure/
 - Локально: модулі JS не працюють через `file://`, тому потрібен простий сервер, наприклад:
   `python3 -m http.server` у теці проєкту, далі відкрити http://localhost:8000
 
