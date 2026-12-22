@@ -84,7 +84,10 @@ export function buildArmyView(state, onDismiss, onToggle) {
   const head = el('tr');
   for (const h of ['Загін', 'К-сть', 'Макс.', 'Утрим.', 'Де', '']) head.append(el('th', '', h));
   table.append(head);
-  const lines = upkeepLines(state.army);
+  // Спершу загони в бою, потім запас; у кожній групі — за спаданням сили (вага × кількість).
+  const inBattle = (id) => state.army.find((u) => u.troop === id)?.inBattle ? 1 : 0;
+  const power = (l) => troopWeight(l.troop) * l.count;
+  const lines = upkeepLines(state.army).sort((a, b) => inBattle(b.troop) - inBattle(a.troop) || power(b) - power(a));
   for (const l of lines) {
     const tr = el('tr');
     const wild = l.count > authorityCap(state.hero, l.troop);
