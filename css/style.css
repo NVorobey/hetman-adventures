@@ -236,3 +236,6 @@ html, body {
 .victory { margin-bottom: 12px; }
 .victory canvas { display: block; width: 100%; border: 2px solid #c9a84a; border-radius: 8px; image-rendering: pixelated; }
 .victory-rank { margin: 10px 0 6px; font-size: 22px; font-weight: 700; color: #f2c230; }
+/* Огляд карти: ліве поле вгорі вільне (місцезнаходження сховане), тож кнопки стають ліворуч від годинника, а не під ним — карта більша. */
+body.overview .top-right { left: calc(8px + env(safe-area-inset-left)); flex-direction: row-reverse; justify-content: space-between; align-items: flex-start; }
+body.overview .top-buttons { grid-template-columns: repeat(2, auto); }

@@ -81,6 +81,7 @@ function toggleOverview(open = !overviewOpen) {
   input.setEnabled(!open);
   mapBtns.forEach((b) => b.classList.toggle('active', open));
   hud.hidden = open;
+  document.body.classList.toggle('overview', open); // кнопки вгорі стискаються, щоб карта була більшою
 }
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || battleView.isActive()) return;

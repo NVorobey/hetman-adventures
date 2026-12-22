@@ -572,15 +572,16 @@ export function createRenderer(canvas) {
     ctx.fillStyle = CONFIG.background;
     ctx.fillRect(0, 0, view.width, view.height);
 
-    const pad = 16, titleH = 28;
+    const pad = 8, titleH = 28;
     // Кнопки вгорі праворуч і хрестик унизу не мають накривати назву й карту:
     // якщо вони заходять на смугу карти, огляд уміщуємо між ними.
     const rectOf = (el) => (el && el.offsetParent ? el.getBoundingClientRect() : null);
     const bar = rectOf(document.querySelector('.top-right')), dpad = rectOf(document.getElementById('dpad'));
     const layout = (top, bottom) => {
-      const cell = Math.max(1, Math.floor(Math.min((view.width - pad * 2) / map.width,
-        (bottom - top - pad * 2 - titleH * 2) / map.height)));
-      const w = cell * map.width, h = cell * map.height;
+      // Клітинка може бути дробовою — карта заповнює всю ширину екрана.
+      const cell = Math.max(1, Math.min((view.width - pad * 2) / map.width,
+        (bottom - top - pad * 2 - titleH * 2) / map.height));
+      const w = Math.round(cell * map.width), h = Math.round(cell * map.height);
       return { cell, w, h, ox: Math.floor((view.width - w) / 2), oy: top + Math.floor((bottom - top - h) / 2) };
     };
     let L = layout(0, view.height);
@@ -594,7 +595,7 @@ export function createRenderer(canvas) {
       for (let x = 0; x < map.width; x++) {
         // Невідкриті клітинки — чорні (туман).
         ctx.fillStyle = map.explored[y * map.width + x] ? overviewColor(map.tiles[y * map.width + x], dark) : '#000';
-        ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
+        ctx.fillRect(ox + x * cell, oy + y * cell, cell + 0.5, cell + 0.5); // +0.5 — без щілин між дробовими клітинками
       }
     }
     // Міста — світлі квадрати з темною облямівкою.
