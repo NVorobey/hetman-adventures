@@ -25,7 +25,7 @@ import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './shi
 import { CONTINENTS } from './continents.js';
 import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf } from './villains.js';
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
-import { createWorld, completeWorld, enterContinent, randomSpot, portsOf } from './world.js';
+import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
@@ -846,6 +846,10 @@ function loadData(data) {
   const parts = deserialize(data); // кидає помилку, якщо дані зіпсовані
   const { world } = parts;
   completeWorld(world, parts.clock.hoursLeft); // збереження до континентів — догенеровуємо решту
+  // Нова місцевість континентів: ті, чиєї карти в героя немає (і де немає корабля), генеруємо заново.
+  if (parts.regenUnseen) world.continents.forEach((m, i) => {
+    if (i !== world.current && !parts.hero.maps.includes(i) && parts.ship?.continent !== i) world.continents[i] = createContinent(i, parts.clock.hoursLeft);
+  });
   for (const m of world.continents) {
     // Старі збереження тестової карти (до пірамідок) — додаємо пірамідки з її поточної версії.
     if (m.dwellings.length === 0 && m.name === TEST_MAP.name) m.dwellings = createMapFromRows(TEST_MAP).dwellings;

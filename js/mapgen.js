@@ -56,6 +56,67 @@ function components(w, h, ok) {
   return { label, sizes };
 }
 
+// Відстань (у кроках по 4 сусідах) від кожної клітинки до моря — води, з'єднаної з краєм карти.
+function seaDistance(T, w, h) {
+  const d = new Int32Array(w * h).fill(1e9);
+  const q = [];
+  const seaC = components(w, h, (i) => T[i] === '~');
+  const border = seaC.label[0];
+  for (let i = 0; i < w * h; i++) if (seaC.label[i] === border) { d[i] = 0; q.push(i); }
+  for (let k = 0; k < q.length; k++) {
+    const j = q[k], x = j % w, y = (j - x) / w;
+    for (const [dx, dy] of N4) {
+      const nx = x + dx, ny = y + dy, n = ny * w + nx;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h || d[n] <= d[j] + 1) continue;
+      d[n] = d[j] + 1; q.push(n);
+    }
+  }
+  return d;
+}
+
+// Великий залив: від берега до середини острова — смуга води шириною 3–5, що звужується. Повертає [] (перешийка немає).
+function carveBay(T, w, h, random) {
+  const cx = w / 2, cy = h / 2, ang = random() * Math.PI * 2;
+  const len = Math.min(w, h) * 0.42;
+  for (let t = 0; t <= 1; t += 0.01) {
+    const px = cx + Math.cos(ang) * len * (1 - t) * 1.25, py = cy + Math.sin(ang) * len * (1 - t) * 1.25;
+    const r = 1.2 + t * 1.6 + (random() < 0.3 ? 0.6 : 0);
+    for (let y = Math.floor(py - r); y <= py + r; y++) for (let x = Math.floor(px - r); x <= px + r; x++) {
+      if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) continue;
+      if (Math.hypot(x - px, y - py) <= r) T[y * w + x] = '~';
+    }
+  }
+  return [];
+}
+
+// Озеро всередині: кругла пляма води за 6–8 клітинок від моря; перешийок до моря (найкоротший шлях) повертається,
+// щоб зробити його горами.
+function carveLake(T, w, h, random) {
+  const sea = seaDistance(T, w, h);
+  const spots = [];
+  for (let i = 0; i < w * h; i++) if (sea[i] >= 6 && sea[i] <= 8) spots.push(i);
+  if (!spots.length) return null;
+  const c = spots[Math.floor(random() * spots.length)], cx = c % w, cy = (c - cx) / w;
+  const R = 2.6 + random();
+  const lake = [];
+  for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) {
+    const i = y * w + x;
+    if (Math.hypot(x - cx, y - cy) <= R && sea[i] >= 3) { T[i] = '~'; lake.push(i); }
+  }
+  // Перешийок: від краю озера вниз по відстані до моря.
+  let cur = lake.reduce((a, b) => (sea[b] < sea[a] ? b : a));
+  const path = [];
+  while (sea[cur] > 1) {
+    const x = cur % w, y = (cur - x) / w;
+    let best = cur;
+    for (const [dx, dy] of N4) { const n = (y + dy) * w + x + dx; if (sea[n] < sea[best]) best = n; }
+    if (best === cur) break;
+    cur = best;
+    if (T[cur] !== '~') path.push(cur);
+  }
+  return path;
+}
+
 // Одна спроба. Повертає опис карти або null, якщо вийшло погано.
 function attempt(cont, random) {
   const [w, h] = OPTIONS.continentSize;
@@ -71,7 +132,7 @@ function attempt(cont, random) {
     }
   }
   const all = [...Array(w * h).keys()];
-  const seaLevel = quantile(elev, all, OPTIONS.landShare);
+  const seaLevel = quantile(elev, all, cont.land ?? OPTIONS.landShare);
   let land = all.filter((i) => elev[i] >= seaLevel);
   land.forEach((i) => { T[i] = '.'; });
   // Дрібні острівці (менше 8 клітинок) топимо.
@@ -86,9 +147,23 @@ function attempt(cont, random) {
     const thr = quantile(noise, free, frac * land.length / free.length);
     free.forEach((i) => { if (noise[i] >= thr) T[i] = ch; });
   };
+  // Залив або озеро (Південне Узбережжя) — до розстановки гір і лісів.
+  let isthmus = [];
+  if (cont.water === 'bayOrLake') {
+    isthmus = random() < 0.5 ? carveBay(T, w, h, random) : carveLake(T, w, h, random);
+    if (isthmus === null) return null;
+    land = all.filter((i) => T[i] !== '~');
+  }
+  // Смуга піску вздовж моря: суходіл ближче ніж coastSand клітинок до моря стає піском.
+  const sea = cont.coastSand ? seaDistance(T, w, h) : null;
+  const belt = (i) => sea && sea[i] <= cont.coastSand;
+  if (sea) land.forEach((i) => { if (belt(i)) T[i] = ':'; });
+  if (sea) land = land.filter((i) => !belt(i)).concat(land.filter(belt)); // порядок не важливий
   put('^', cont.mountain);
   put('T', cont.forest);
   put(':', cont.desert);
+  // Перешийок між озером і морем — гори (каменярі знесуть, землекопи прокопають канал).
+  isthmus.forEach((i) => { T[i] = '^'; });
 
   // Область, по якій можна ходити (рівнина й пустеля). Старт — у найбільшій.
   const walk = components(w, h, (i) => T[i] === '.' || T[i] === ':');
@@ -99,25 +174,30 @@ function attempt(cont, random) {
   const dist = (a, b) => { const [ax, ay] = xy(a), [bx, by] = xy(b); return Math.max(Math.abs(ax - bx), Math.abs(ay - by)); };
   const coastal = (i) => { const [x, y] = xy(i); return N4.some(([dx, dy]) => T[(y + dy) * w + x + dx] === '~'); };
   const grassNear = (i) => { const [x, y] = xy(i); return N4.filter(([dx, dy]) => T[(y + dy) * w + x + dx] === '.').map(([dx, dy]) => (y + dy) * w + x + dx); };
+  const groundNear = (i) => { const [x, y] = xy(i); return N4.filter(([dx, dy]) => '.:'.includes(T[(y + dy) * w + x + dx])).map(([dx, dy]) => (y + dy) * w + x + dx); };
   const pick = (list) => list[Math.floor(random() * list.length)];
   const grass = all.filter((i) => T[i] === '.' && grassNear(i).length >= 1);
+  // На континенті з піщаним берегом порти стоять на піску біля моря (поруч має бути куди стати герою).
+  const sandPort = cont.coastSand ? all.filter((i) => T[i] === ':' && coastal(i) && groundNear(i).length >= 1) : [];
   const taken = [];
   const farFrom = (i, r) => taken.every((t) => dist(i, t) >= r);
 
   // Міста: перше (порт і старт героя) — на березі в головній області; ще одне теж у головній.
   const cities = [];
-  const placeCity = (filter) => {
-    const opts = grass.filter((i) => filter(i) && farFrom(i, OPTIONS.cityMinDistance));
+  const placeCity = (filter, pool = grass) => {
+    const opts = pool.filter((i) => filter(i) && farFrom(i, OPTIONS.cityMinDistance));
     if (!opts.length) return false;
     const c = pick(opts); cities.push(c); taken.push(c); return true;
   };
-  if (!placeCity((i) => walk.label[i] === main && coastal(i))) return null;
-  if (!placeCity((i) => walk.label[i] === main)) return null;
+  const ports = cont.coastSand ? sandPort : grass;
+  if (!placeCity((i) => walk.label[i] === main && coastal(i), ports)) return null;
+  if (!placeCity((i) => walk.label[i] === main, cont.coastSand ? sandPort.concat(grass) : grass)) return null;
   for (let k = 2; k < OPTIONS.citiesPerContinent; k++) {
-    if (!placeCity((i) => random() < 0.6 ? coastal(i) : true) && !placeCity(() => true)) return null;
+    if (!placeCity((i) => random() < 0.6 ? coastal(i) : true, cont.coastSand ? sandPort.concat(grass) : grass)
+      && !placeCity(() => true)) return null;
   }
   // Герой стоїть поруч із першим містом.
-  const hero = pick(grassNear(cities[0]).filter((i) => !cities.includes(i)));
+  const hero = pick((cont.coastSand ? groundNear : grassNear)(cities[0]).filter((i) => !cities.includes(i)));
   if (hero === undefined) return null;
   taken.push(hero);
   // Пірамідки: половина в головній області.
