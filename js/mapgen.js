@@ -89,18 +89,35 @@ function seaDistance(T, w, h) {
 }
 
 // Великий залив: від берега до середини острова — смуга води шириною 3–5, що звужується. Повертає [] (перешийка немає).
-function carveBay(T, w, h, random) {
+function carveBay(T, w, h, random, size = 0.42) {
   const cx = w / 2, cy = h / 2, ang = random() * Math.PI * 2;
-  const len = Math.min(w, h) * 0.42;
+  const len = Math.min(w, h) * size;
   for (let t = 0; t <= 1; t += 0.01) {
-    const px = cx + Math.cos(ang) * len * (1 - t) * 1.25, py = cy + Math.sin(ang) * len * (1 - t) * 1.25;
-    const r = 1.2 + t * 1.6 + (random() < 0.3 ? 0.6 : 0);
+    const reach = Math.min(w, h) * 0.52; // від берега (далеко від центру) вглиб на len
+    const px = cx + Math.cos(ang) * (reach - len * t), py = cy + Math.sin(ang) * (reach - len * t);
+    const r = (1.2 + t * 1.6 + (random() < 0.3 ? 0.6 : 0)) * Math.min(1, size / 0.3);
     for (let y = Math.floor(py - r); y <= py + r; y++) for (let x = Math.floor(px - r); x <= px + r; x++) {
       if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) continue;
       if (Math.hypot(x - px, y - py) <= r) T[y * w + x] = '~';
     }
   }
   return [];
+}
+
+// Дрібні озера всередині суходолу (не ближче 3 клітинок до моря): неправильні плями радіусом 1,5–2,8.
+function carveLakes(T, w, h, n, random) {
+  for (let k = 0; k < n; k++) {
+    const sea = seaDistance(T, w, h);
+    const spots = [];
+    for (let i = 0; i < w * h; i++) if (sea[i] >= 4 && T[i] !== '~') spots.push(i);
+    if (!spots.length) return;
+    const c = spots[Math.floor(random() * spots.length)], cx = c % w, cy = (c - cx) / w;
+    const R = 1.5 + random() * 1.3;
+    for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx - 3; x <= cx + 3; x++) {
+      const i = y * w + x;
+      if (Math.hypot(x - cx, y - cy) <= R + (random() - 0.5) * 0.8 && sea[i] >= 2) T[i] = '~';
+    }
+  }
 }
 
 // Озеро всередині: кругла пляма води за 6–8 клітинок від моря; перешийок до моря (найкоротший шлях) повертається,
@@ -161,6 +178,12 @@ function attempt(cont, random) {
     const thr = quantile(noise, free, frac * land.length / free.length);
     free.forEach((i) => { if (noise[i] >= thr) T[i] = ch; });
   };
+  // Затоки й озера (Сіверщина): cont.bays невеликих заток від моря вглиб і cont.lakes дрібних озер.
+  if (cont.bays || cont.lakes) {
+    for (let k = 0; k < (cont.bays ?? 0); k++) carveBay(T, w, h, random, 0.16 + random() * 0.1);
+    carveLakes(T, w, h, cont.lakes ?? 0, random);
+    land = all.filter((i) => T[i] !== '~');
+  }
   // Залив або озеро (Південне Узбережжя) — до розстановки гір і лісів.
   let isthmus = [];
   if (cont.water === 'bayOrLake') {

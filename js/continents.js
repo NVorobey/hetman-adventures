@@ -3,9 +3,9 @@
 // troops — війська континенту: лише вони трапляються в пірамідках, у ворожих загонах і в гарнізонах лиходіїв.
 // Частки місцевості (від суходолу): forest — ліс, mountain — гори, desert — пустеля.
 // land — частка суходолу (інакше OPTIONS.landShare); coastSand — смуга піску такої ширини вздовж моря;
-// water — 'bayOrLake': великий залив від моря або озеро всередині, відокремлене від моря гірським перешийком.
+// bays / lakes — скільки невеликих заток і озер прорізати; water — 'bayOrLake': великий залив від моря або озеро всередині, відокремлене від моря гірським перешийком.
 export const CONTINENTS = [
-  { name: 'Сіверщина', forest: 0.20, mountain: 0.06, desert: 0.03, enemyMult: 1,
+  { name: 'Сіверщина', forest: 0.20, mountain: 0.06, desert: 0.03, enemyMult: 1, bays: 3, lakes: 6,
     troops: ['peasants', 'militia', 'archers', 'cossacks', 'dwarves'],
     cities: ['Сіверськ', 'Глинськ', 'Остерець', 'Сосновиця', 'Дубовий Яр'] },
   { name: 'Полісся', forest: 0.6, mountain: 0.03, desert: 0.01, enemyMult: 2,
