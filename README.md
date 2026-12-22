@@ -1,11 +1,11 @@
-# Козацька пригода
+# Гетьманські пригоди (Hetman Adventures)
 
 Браузерний фан-ремейк покрокової стратегії King's Bounty 2 (DOS, 1993, автор Сергій Прокоф'єв).
 Власна графіка й тексти; відтворюємо механіки.
 
 ## Запуск
 
-- Онлайн: GitHub Pages — https://nvorobey.github.io/cossack-adventure/
+- Онлайн: GitHub Pages — https://nvorobey.github.io/hetman-adventures/
 - Локально: модулі JS не працюють через `file://`, тому потрібен простий сервер, наприклад:
   `python3 -m http.server` у теці проєкту, далі відкрити http://localhost:8000
 
