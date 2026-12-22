@@ -23,9 +23,11 @@ const fractal = (w, h, random) => {
   return a.map((v, i) => v * 0.6 + b[i] * 0.3 + c[i] * 0.1);
 };
 // Дрібніший шум для плям лісу, гір і пустель (щоб їх було кілька, а не одна велика).
-const patchy = (w, h, random) => {
-  const a = valueNoise(w, h, 7, random), b = valueNoise(w, h, 3, random);
-  return a.map((v, i) => v * 0.65 + b[i] * 0.35);
+// grain: 'coarse' — великі масиви; 'fine' — дрібні плями з проходами між ними.
+const patchy = (w, h, random, grain = 'coarse') => {
+  const [s1, s2, k] = grain === 'fine' ? [4, 2, 0.55] : [7, 3, 0.65];
+  const a = valueNoise(w, h, s1, random), b = valueNoise(w, h, s2, random);
+  return a.map((v, i) => v * k + b[i] * (1 - k));
 };
 // Поріг, вище за який лежить частка frac значень (серед індексів idx).
 function quantile(values, idx, frac) {
@@ -140,9 +142,9 @@ function attempt(cont, random) {
   all.forEach((i) => { if (lc.label[i] >= 0 && lc.sizes[lc.label[i]] < 8) T[i] = '~'; });
   land = all.filter((i) => T[i] !== '~');
   // Гори, ліси, пустелі — за окремими шумами.
-  const put = (ch, frac) => {
+  const put = (ch, frac, grain) => {
     if (frac <= 0) return;
-    const noise = patchy(w, h, random);
+    const noise = patchy(w, h, random, grain);
     const free = land.filter((i) => T[i] === '.');
     const thr = quantile(noise, free, frac * land.length / free.length);
     free.forEach((i) => { if (noise[i] >= thr) T[i] = ch; });
@@ -159,8 +161,8 @@ function attempt(cont, random) {
   const belt = (i) => sea && sea[i] <= cont.coastSand;
   if (sea) land.forEach((i) => { if (belt(i)) T[i] = ':'; });
   if (sea) land = land.filter((i) => !belt(i)).concat(land.filter(belt)); // порядок не важливий
-  put('^', cont.mountain);
-  put('T', cont.forest);
+  put('^', cont.mountain, cont.mountainGrain ?? 'coarse');
+  put('T', cont.forest, 'fine'); // ліс — плямами, без суцільних масивів
   put(':', cont.desert);
   // Перешийок між озером і морем — гори (каменярі знесуть, землекопи прокопають канал).
   isthmus.forEach((i) => { T[i] = '^'; });
@@ -217,7 +219,7 @@ function attempt(cont, random) {
 }
 
 export function generateContinent(cont, random = Math.random) {
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 300; i++) { // спроби дешеві (мілісекунди); на лісистих континентах інколи треба багато
     const def = attempt(cont, random);
     if (def) return def;
   }
