@@ -10,7 +10,7 @@ import { emptySpells } from './spells.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 15; // 15: замки, лиходії, контракти
+export const SAVE_VERSION = 16; // 16: слабші вороги на карті (перерозстановка)
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -161,6 +161,10 @@ function migrate(data) {
     data.version = 14;
   }
   if (data.version === 14) { data.contract = null; data.siege = false; data.hero.pieces = []; data.version = 15; } // до замків
+  if (data.version === 15) { // вороги стали слабшими: main.js розставить їх заново за новими правилами
+    for (const m of data.world.continents) m.enemies = null;
+    data.version = 16;
+  }
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

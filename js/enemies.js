@@ -56,7 +56,7 @@ export function armyOfLoad(load, random, maxTier = 6, squads = 1 + Math.floor(ra
 // Стартові вороги: сила й рівень військ — за відстанню від старту героя.
 // На дальших континентах (cont.enemyMult) вороги сильніші.
 function makeArmy(dist, random, cont = CONTINENTS[0]) {
-  const maxTier = Math.min(6, 1 + Math.floor(dist / 7) + Math.floor(cont.enemyMult / 2));
+  const maxTier = Math.min(6, 1 + Math.floor(dist / OPTIONS.enemyTierTiles) + Math.floor(cont.enemyMult / 2));
   const load = Math.round((OPTIONS.enemyBaseLoad + dist * OPTIONS.enemyLoadPerTile) * cont.enemyMult * (0.7 + random() * 0.6));
   return armyOfLoad(load, random, maxTier, undefined, cont.troops);
 }
