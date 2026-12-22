@@ -71,12 +71,12 @@ input.onConfirm((code) => {
 
 // --- Огляд усієї карти (M або кнопка «Карта») ---
 let overviewOpen = false;
-const mapBtn = document.getElementById('map-btn');
+const mapBtns = document.querySelectorAll('.map-toggle'); // у хрестику (сенсор) і серед верхніх кнопок (ПК)
 function toggleOverview(open = !overviewOpen) {
   if (ui.isOpen()) return;
   overviewOpen = open;
   input.setEnabled(!open);
-  mapBtn.classList.toggle('active', open);
+  mapBtns.forEach((b) => b.classList.toggle('active', open));
   hud.hidden = open;
 }
 window.addEventListener('keydown', (e) => {
@@ -87,7 +87,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyB' && !e.repeat) { e.preventDefault(); openBuild(); }
   if (e.code === 'KeyK' && !e.repeat) { e.preventDefault(); openSpells(); }
 });
-mapBtn.addEventListener('click', () => toggleOverview());
+mapBtns.forEach((b) => b.addEventListener('click', () => toggleOverview()));
 canvas.addEventListener('pointerdown', () => { if (overviewOpen) toggleOverview(false); });
 
 function enterCity(city) {

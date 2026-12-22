@@ -61,6 +61,13 @@ html, body {
   touch-action: none;
 }
 .dpad button.active { background: rgba(242, 194, 48, 0.7); color: #1b1f2a; }
+/* Кнопка карти — у центрі хрестика (на сенсорних екранах); на ПК — іконка серед верхніх кнопок. */
+.dpad .dpad-map { background: rgba(60, 45, 20, 0.75); border: 1px solid #c9a84a; display: grid; place-items: center; padding: 0; }
+.dpad .dpad-map.active { background: #c9a84a; }
+.map-icon { width: 30px; height: 30px; display: block; }
+.map-btn-desktop .map-icon { width: 22px; height: 22px; }
+.map-btn-desktop { padding: 4px 8px; line-height: 0; }
+@media (pointer: coarse) { .map-btn-desktop { display: none; } }
 
 /* --- Коротке повідомлення --- */
 .toast {
