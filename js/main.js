@@ -215,7 +215,7 @@ function meetCastle(castle) {
 function openVoyage(city) {
   ui.open({
     heading: 'Куди пливемо?',
-    text: `Карти континентів: ${state.hero.maps.length} з ${CONTINENTS.length}. Нові карти трапляються в сувоях.`,
+    text: `Карти континентів: ${state.hero.maps.length} з ${CONTINENTS.length}. Нові карти трапляються в сувоях і в доброго чарівника.`,
     buttons: CONTINENTS.map((c, i) => ({ c, i })).filter(({ i }) => i !== state.world.current).map(({ c, i }) => ({
       label: c.name,
       note: state.hero.maps.includes(i) ? '' : 'немає карти',
@@ -655,11 +655,10 @@ function meetWizard(w) {
   ui.open({
     heading: 'Добрий чарівник',
     text: `«Обери один дар, мандрівнику». Сила дарів залежить від вашої магічної сили (${state.hero.magic}).`,
-    buttons: goodGifts(state, CONTINENTS.length).map((g) => ({
+    buttons: goodGifts(state).map((g) => ({
       label: g.label, note: g.note, disabled: g.disabled,
       onClick() {
         if (g.id === 'workers') { ui.replaceClose(); chooseWorkersToDouble(); return; }
-        if (g.id === 'continent') { ui.replaceClose(); chooseContinentGift(); return; }
         const msg = applyGift(state, g.id);
         ui.replaceClose();
         updateClock();
@@ -668,26 +667,6 @@ function meetWizard(w) {
       },
     })),
     closeLabel: 'Нічого не треба',
-  }, afterAction);
-}
-
-// Дар доброго чарівника: перенестися на обраний континент (у випадкове місце; карта континенту — ваша).
-function chooseContinentGift() {
-  ui.open({
-    heading: 'Добрий чарівник',
-    text: 'Куди вас перенести?',
-    buttons: CONTINENTS.map((c, i) => ({ c, i })).filter(({ i }) => i !== state.world.current).map(({ c, i }) => ({
-      label: c.name,
-      note: state.hero.maps.includes(i) ? 'ви маєте карту цього континенту' : 'незнайомий континент',
-      onClick() {
-        ui.replaceClose();
-        enterContinent(state, i, randomSpot(state.world.continents[i]));
-        afterContinentChange();
-        input.setEnabled(false);
-        ui.open({ heading: 'Добрий чарівник', text: `Вихор підхопив вас — і ви на континенті «${c.name}».`, closeLabel: 'Далі' }, afterAction);
-      },
-    })),
-    closeLabel: 'Нікуди',
   }, afterAction);
 }
 

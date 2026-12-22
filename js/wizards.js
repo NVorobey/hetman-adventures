@@ -6,6 +6,7 @@ import { OPTIONS } from './config.js';
 import { inBounds, cityAt, castleCovering, isTeleport } from './map.js';
 import { chestAt, freeTiles } from './chests.js';
 import { WORKERS } from './workers.js';
+import { CONTINENTS } from './continents.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -94,8 +95,18 @@ export function removeWizard(map, w) {
 }
 
 // --- Дари доброго чарівника ---
-export function goodGifts(state, continents = 1) {
+// Наступний континент після найдальшого, чия карта у героя (null — карти всіх уже є).
+export function nextContinentMap(hero) {
+  const next = Math.max(...hero.maps) + 1;
+  return next < CONTINENTS.length ? next : null;
+}
+
+// Перелік дарів. Карта наступного континенту трапляється лише з імовірністю OPTIONS.wizardMapChance.
+export function goodGifts(state, random = Math.random) {
   const M = state.hero.magic;
+  const next = nextContinentMap(state.hero);
+  const map = next !== null && random() < OPTIONS.wizardMapChance
+    ? [{ id: 'map', label: `Карта континенту «${CONTINENTS[next].name}»`, note: 'туди можна буде відплисти на кораблі' }] : [];
   return [
     { id: 'authority', label: `Авторитет +${M * 2}` },
     { id: 'gold', label: `Подвоїти гроші (не більше ніж +${(M * OPTIONS.wizardGoldPerMagic).toLocaleString('uk-UA')})` },
@@ -105,7 +116,7 @@ export function goodGifts(state, continents = 1) {
       disabled: state.economy.gold < OPTIONS.wizardWorkersPrice || !WORKERS.some((w) => state.workers[w.id] > 0),
       note: !WORKERS.some((w) => state.workers[w.id] > 0) ? 'робітників у вас немає' : '',
     },
-    { id: 'continent', label: 'Перенести на інший континент', disabled: continents < 2, note: continents < 2 ? 'інших континентів поки немає' : '' },
+    ...map,
   ];
 }
 
@@ -116,6 +127,12 @@ export function applyGift(state, id) {
   if (id === 'gold') {
     const add = Math.min(economy.gold, M * OPTIONS.wizardGoldPerMagic);
     economy.gold += add; return `Гроші зросли на ${add.toLocaleString('uk-UA')}.`;
+  }
+  if (id === 'map') {
+    const next = nextContinentMap(hero);
+    if (next === null) return 'Карти всіх континентів у вас уже є.';
+    hero.maps.push(next);
+    return `Чарівник подарував карту континенту «${CONTINENTS[next].name}». Тепер туди можна відплисти на кораблі.`;
   }
   if (id === 'magic') {
     hero.magic = Math.min(OPTIONS.maxMagic, M + 1); return `Магічна сила зросла на 1: тепер ${hero.magic}.`;
