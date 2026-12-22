@@ -229,3 +229,5 @@ html, body {
 .army-list .troop-cell .troop-portrait { width: 32px; height: 32px; }
 @media (max-width: 480px) { .army-list .troop-cell { flex-direction: column; align-items: flex-start; gap: 1px; } }
 .cart-count { display: inline-block; min-width: 1.6em; text-align: center; font-weight: 700; color: #f2c230; }
+/* Тимчасово: номер коміту в лівому нижньому куті. */
+.build-tag { position: absolute; left: calc(6px + env(safe-area-inset-left)); bottom: calc(4px + env(safe-area-inset-bottom)); font: 11px monospace; color: #f2e6c4; opacity: 0.6; pointer-events: none; z-index: 5; }

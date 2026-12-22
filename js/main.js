@@ -4,6 +4,7 @@ import { createClock, spendHours, weeksLeft, hoursToNextWeek, isTimeOver } from 
 import { createRenderer } from './render.js';
 import { createMapFromRows, terrainAt, cityAt, reveal, updateCoasts } from './map.js';
 import { TEST_MAP } from './maps/test-map.js';
+import { BUILD } from './version.js';
 import { createHero, tryMove, updateHero, isMoving, heroDrawPos } from './hero.js';
 import { createCamera, updateCamera } from './camera.js';
 import { createInput } from './input.js';
@@ -43,6 +44,7 @@ const TEST_MODE = new URLSearchParams(location.search).get('map') === 'test';
 const canvas = document.getElementById('game');
 const hud = document.getElementById('hud');
 const clockEl = document.getElementById('clock');
+document.getElementById('build-tag').textContent = BUILD; // тимчасово: номер коміту на екрані
 
 // Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
 // economy — гроші й зарплата; army — найняті загони [{ troop, count }].
