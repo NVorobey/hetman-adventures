@@ -58,6 +58,18 @@ function components(w, h, ok) {
   return { label, sizes };
 }
 
+function thin(T, w, h, random) {
+  const solid = [];
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const c = T[y * w + x];
+    if (c !== 'T' && c !== '^') continue;
+    let same = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && T[(y + dy) * w + x + dx] === c) same++;
+    if (same >= 7) solid.push(y * w + x);
+  }
+  solid.forEach((i) => { if (random() < 0.4) T[i] = '.'; });
+}
+
 // Відстань (у кроках по 4 сусідах) від кожної клітинки до моря — води, з'єднаної з краєм карти.
 function seaDistance(T, w, h) {
   const d = new Int32Array(w * h).fill(1e9);
@@ -129,7 +141,7 @@ function attempt(cont, random) {
     for (let x = 0; x < w; x++) {
       const nx = (x / (w - 1)) * 2 - 1, ny = (y / (h - 1)) * 2 - 1;
       const d = Math.max(Math.abs(nx), Math.abs(ny)) * 0.5 + Math.hypot(nx, ny) * 0.5;
-      elev[y * w + x] -= d * d * 0.9;
+      elev[y * w + x] -= d * d * 0.55; // м'який спад до країв — суходіл займає більшу частину карти, береги порізані
       if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) elev[y * w + x] = -9; // рамка з води
     }
   }
@@ -161,9 +173,12 @@ function attempt(cont, random) {
   const belt = (i) => sea && sea[i] <= cont.coastSand;
   if (sea) land.forEach((i) => { if (belt(i)) T[i] = ':'; });
   if (sea) land = land.filter((i) => !belt(i)).concat(land.filter(belt)); // порядок не важливий
-  put('^', cont.mountain, cont.mountainGrain ?? 'coarse');
+  put('^', cont.mountain, 'fine'); // гори — пасмами й плямами з проходами
   put('T', cont.forest, 'fine'); // ліс — плямами, без суцільних масивів
   put(':', cont.desert);
+  // Без суцільних масивів: усередині великої плями лісу чи гір (клітинка, оточена такими ж з усіх 8 боків)
+  // частина клітинок стає рівниною — з'являються галявини й проходи.
+  thin(T, w, h, random);
   // Перешийок між озером і морем — гори (каменярі знесуть, землекопи прокопають канал).
   isthmus.forEach((i) => { T[i] = '^'; });
 
