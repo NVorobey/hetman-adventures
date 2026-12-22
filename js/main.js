@@ -2,7 +2,7 @@
 import { CONFIG, OPTIONS } from './config.js';
 import { createClock, spendHours, weeksLeft, hoursToNextWeek, isTimeOver } from './time.js';
 import { createRenderer } from './render.js';
-import { createMapFromRows, terrainAt, cityAt, reveal } from './map.js';
+import { createMapFromRows, terrainAt, cityAt, reveal, updateCoasts } from './map.js';
 import { TEST_MAP } from './maps/test-map.js';
 import { createHero, tryMove, updateHero, isMoving, heroDrawPos } from './hero.js';
 import { createCamera, updateCamera } from './camera.js';
@@ -133,7 +133,7 @@ function enterCity(city) {
   });
   ui.open({
     heading: city.name,
-    text: [shipText, 'Згодом тут будуть контракти.'].filter(Boolean).join('\n'),
+    text: shipText,
     buttons: [
       { label: 'Ринок', note: 'купити й продати товари', onClick() { ui.replaceClose(); openMarket(city); } },
       { label: 'Робітники', note: 'найм для будівництва', onClick() { ui.replaceClose(); openWorkers(city); } },
@@ -372,6 +372,7 @@ function openBuild() {
       ui.replaceClose();
       if (!j.to) { resumeInput(); return; }
       doJob(state.map, x, y, state.workers, j);
+      updateCoasts(state.map); // нова вода (канал) може дати місту причал
       ui.toast(`${j.worker.name}: готово (${j.worker.verb})`);
       spendTime(OPTIONS.workHours);
       revealAroundHero();
@@ -859,6 +860,7 @@ function loadData(data) {
     // Збереження до появи скринь — розставляємо стартові.
     if (m.nextChestAt === null) initChests(m, at, parts.clock.hoursLeft);
     initScrolls(m, parts.clock.hoursLeft); // сувої не зберігаються
+    updateCoasts(m); // причали й біля діагональної води та прокопаних каналів
     if (m.castles === null) placeCastles(m); // збереження до замків
     else fixCastleFootprint(m); // замок тепер на 3 клітинки
     if (parts.regarrison) for (const c of m.castles) if (!c.captured) c.army = garrisonOf(m, c.villain); // сильніші гарнізони

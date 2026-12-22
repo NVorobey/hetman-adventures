@@ -31,17 +31,8 @@ export function createMapFromRows(def) {
     }
   }
 
-  // Місто на березі: поруч (по сторонах) є вода. Знадобиться для кораблів.
-  for (const c of cities) {
-    c.coast = null;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = c.x + dx, ny = c.y + dy;
-      if (nx >= 0 && ny >= 0 && nx < width && ny < height && tiles[ny * width + nx] === TERRAIN.water.id) {
-        c.coast = { dx, dy };
-        break;
-      }
-    }
-  }
+  const map0 = { width, height, tiles, cities };
+  updateCoasts(map0);
 
   // Туман: 1 — клітинку вже бачили, 0 — ні. Частина стану гри (зберігатиметься).
   const explored = new Uint8Array(width * height);
@@ -88,4 +79,21 @@ export function reveal(map, x, y, r) {
 
 export function isExplored(map, x, y) {
   return inBounds(map, x, y) && map.explored[y * map.width + x] === 1;
+}
+
+// Місто на березі: поруч є вода — там причал для корабля. Спершу сторони, потім діагоналі.
+// Перераховується після змін ландшафту (канал землекопів, міст), тож причал з'являється й біля нової води.
+const COAST_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+export function updateCoasts(map) {
+  const { width, height, tiles } = map;
+  for (const c of map.cities) {
+    c.coast = null;
+    for (const [dx, dy] of COAST_DIRS) {
+      const nx = c.x + dx, ny = c.y + dy;
+      if (nx >= 0 && ny >= 0 && nx < width && ny < height && tiles[ny * width + nx] === TERRAIN.water.id) {
+        c.coast = { dx, dy };
+        break;
+      }
+    }
+  }
 }

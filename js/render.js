@@ -172,7 +172,10 @@ export function createRenderer(canvas) {
   function drawPier(px, py, s, { dx, dy }) {
     ctx.fillStyle = '#8a6239';
     const cx = px + s / 2, cy = py + s / 2;
-    if (dx) ctx.fillRect(dx > 0 ? cx : cx - s * 0.95, cy + s * 0.2, s * 0.95, s * 0.14);
+    if (dx && dy) { // причал навскіс — до діагональної клітинки води
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.atan2(dy, dx));
+      ctx.fillRect(0, -s * 0.07, s * 1.3, s * 0.14); ctx.restore();
+    } else if (dx) ctx.fillRect(dx > 0 ? cx : cx - s * 0.95, cy + s * 0.2, s * 0.95, s * 0.14);
     else ctx.fillRect(cx - s * 0.07, dy > 0 ? cy : cy - s * 0.95, s * 0.14, s * 0.95);
   }
 
