@@ -21,7 +21,7 @@ import { createBattleView } from './battle/view.js';
 import { estimateOdds, oddsWord } from './battle/odds.js';
 import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
-import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
+import { hire, dismiss, toggleBattle, fillBattle, authorityCap, leaveInCastle, takeFromCastle } from './army.js';
 import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
 import { CONTINENTS, DARK_INDEX, continentOf } from './continents.js';
 import { oldMapComplete, unlockDark, recordVictory, buildVictoryView } from './finale.js';
@@ -30,7 +30,7 @@ import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
-import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView } from './screens.js';
+import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView, buildGarrisonView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
 import {
   WORKERS, WORKER_BY_ID, emptyWorkers, initCityWorkers, weeklyWorkers, hireWorkers, jobAt, doJob,
@@ -198,10 +198,7 @@ function meetCastle(castle) {
   input.setEnabled(false);
   const v = VILLAIN_BY_ID[castle.villain];
   const mine = state.army.filter((u) => u.inBattle && u.count > 0);
-  if (castle.captured) {
-    ui.open({ heading: v.final ? 'Темний замок' : 'Замок', text: `Колись тут сидів ${v.name}. Тепер замок порожній.`, closeLabel: 'Далі' }, resumeInput);
-    return;
-  }
+  if (castle.captured) { openGarrison(castle); return; }
   const lines = [v.final ? `Тут править ${v.name}. Переможіть його — і темрява відступить.` : `Замок лиходія: ${v.name}.`, `Гарнізон: ${describeArmy(castle.army)}.`];
   let can = false;
   if (!v.final && state.contract !== v.id) lines.push('Без контракту на цього лиходія штурм заборонено (контракти — у містах).');
@@ -213,6 +210,23 @@ function meetCastle(castle) {
     text: lines.join('\n'),
     buttons: can ? [{ label: 'Штурмувати', onClick() { ui.replaceClose(); startBattle(castle, mine, false, castle); } }] : [],
     closeLabel: 'Відійти',
+  }, resumeInput);
+}
+
+// Захоплений замок: можна лишити загони в гарнізоні або забрати їх назад (без витрат часу).
+function openGarrison(castle) {
+  input.setEnabled(false);
+  const v = VILLAIN_BY_ID[castle.villain];
+  ui.open({
+    heading: v.final ? 'Темний замок (ваш)' : 'Ваш замок',
+    text: `Колись тут сидів ${v.name}. Тепер замок ваш.`,
+    content: buildGarrisonView(state, castle, (troop, dir) => {
+      if (dir === 'leave') leaveInCastle(state.army, castle, troop); else takeFromCastle(state.army, castle, troop);
+      updateHud();
+      autosaveSoon();
+      reopen(() => openGarrison(castle));
+    }),
+    closeLabel: 'Вийти із замку',
   }, resumeInput);
 }
 

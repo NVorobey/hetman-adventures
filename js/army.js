@@ -60,3 +60,29 @@ export function toggleBattle(army, troopId) {
 export function fillBattle(army) {
   for (const u of army) if (!u.inBattle && battleCount(army) < OPTIONS.battleSquads) u.inBattle = true;
 }
+
+// Гарнізон захопленого замку: castle.army = [{ troop, count }], до OPTIONS.garrisonSquads загонів.
+// Загін переходить цілим; однакові війська зливаються. Утримання за гарнізон не платиться.
+export function canGarrison(castle, troopId) {
+  return castle.army.some((u) => u.troop === troopId) || castle.army.length < OPTIONS.garrisonSquads;
+}
+
+export function leaveInCastle(army, castle, troopId) {
+  const i = army.findIndex((u) => u.troop === troopId);
+  if (i < 0 || !canGarrison(castle, troopId)) return false;
+  const [u] = army.splice(i, 1);
+  const g = castle.army.find((x) => x.troop === troopId);
+  if (g) g.count += u.count; else castle.army.push({ troop: troopId, count: u.count });
+  fillBattle(army);
+  return true;
+}
+
+export function takeFromCastle(army, castle, troopId) {
+  const i = castle.army.findIndex((u) => u.troop === troopId);
+  if (i < 0) return false;
+  const [g] = castle.army.splice(i, 1);
+  const u = army.find((x) => x.troop === troopId);
+  if (u) u.count += g.count;
+  else army.push({ troop: troopId, count: g.count, inBattle: battleCount(army) < OPTIONS.battleSquads });
+  return true;
+}

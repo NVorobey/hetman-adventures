@@ -1,7 +1,7 @@
 // Вміст вікон: найм у пірамідці та огляд армії. Повертають DOM-вузли для ui.open({ content }).
 import { OPTIONS } from './config.js';
 import { TROOP_BY_ID, troopWeight } from './troops.js';
-import { hireLimit, battleCount, authorityCap } from './army.js';
+import { hireLimit, battleCount, authorityCap, canGarrison } from './army.js';
 import { upkeepLines, formatMoney } from './economy.js';
 import { WORKERS } from './workers.js';
 import { GOODS, buyPrice, sellPrice } from './trade.js';
@@ -218,5 +218,35 @@ export function buildMarketView(state, city, onDeal) {
     row.append(btns);
     root.append(row);
   }
+  return root;
+}
+
+// Захоплений замок: гарнізон. Ліворуч — ваша армія (кнопка «Лишити»), праворуч — гарнізон («Забрати»).
+// onMove(troopId, 'leave' | 'take').
+export function buildGarrisonView(state, castle, onMove) {
+  const root = el('div', 'hire');
+  root.append(el('div', 'hire-note', `У замку можна лишити до ${OPTIONS.garrisonSquads} загонів. Гарнізону утримання не платять; загін переходить цілим.`));
+  const section = (title, list, label, dir, can) => {
+    root.append(el('div', 'hire-total', title));
+    if (!list.length) { root.append(el('div', 'hire-note', 'Порожньо.')); return; }
+    const table = el('table', 'army-list');
+    for (const u of [...list].sort((a, b) => troopWeight(b.troop) * b.count - troopWeight(a.troop) * a.count)) {
+      const tr = el('tr');
+      const nameTd = el('td');
+      const cell = el('div', 'troop-cell');
+      cell.append(troopPortrait(u.troop, 32), el('span', '', TROOP_BY_ID[u.troop].name));
+      nameTd.append(cell);
+      const td = el('td');
+      const b = el('button', '', label);
+      b.disabled = !can(u);
+      b.addEventListener('click', () => onMove(u.troop, dir));
+      td.append(b);
+      tr.append(nameTd, el('td', '', formatMoney(u.count)), td);
+      table.append(tr);
+    }
+    root.append(table);
+  };
+  section(`Гарнізон: ${castle.army.length} з ${OPTIONS.garrisonSquads} загонів`, castle.army, 'Забрати', 'take', () => true);
+  section('Ваша армія', state.army, 'Лишити', 'leave', (u) => canGarrison(castle, u.troop));
   return root;
 }
