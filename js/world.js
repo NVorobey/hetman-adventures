@@ -16,6 +16,13 @@ import { placeTeleports } from './teleports.js';
 
 // Новий континент з усім вмістом. test — перший континент береться з ручної тестової карти.
 export function createContinent(index, hoursLeft, test = false, random = Math.random) {
+  for (;;) {
+    const map = buildContinent(index, hoursLeft, test, random);
+    if (!CONTINENTS[index].dark || map.castles.length) return map; // без Темного замку гру не пройти — генеруємо ще раз
+  }
+}
+
+function buildContinent(index, hoursLeft, test, random) {
   const def = index === 0 && test ? TEST_MAP : generateContinent(CONTINENTS[index], random);
   const map = createMapFromRows(def);
   map.index = index;

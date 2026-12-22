@@ -318,12 +318,16 @@ export const TROOP_ATLAS = ['peasants', 'militia', 'archers', 'cossacks', 'dwarv
 const ATLAS_CELL = 128;
 const atlas = typeof Image !== 'undefined' ? new Image() : null;
 if (atlas) atlas.src = 'assets/troops.png';
+// Володар Темного замку — окремий спрайт 128×128 (генератор tools/overlord-gen.html).
+const overlordImg = typeof Image !== 'undefined' ? new Image() : null;
+if (overlordImg) overlordImg.src = 'assets/overlord.png';
 
 // Малює спрайт у квадрат (x, y, size). flip — дзеркально (обличчям ліворуч).
 export function drawSprite(ctx, id, x, y, size, flip = false) {
   const i = TROOP_ATLAS.indexOf(id);
+  const own = id === 'overlord' && overlordImg?.complete && overlordImg.naturalWidth > 0;
   const fromAtlas = i >= 0 && atlas && atlas.complete && atlas.naturalWidth > 0;
-  const c = fromAtlas ? null : spriteCanvas(id);
+  const c = fromAtlas ? null : own ? overlordImg : spriteCanvas(id);
   if (!fromAtlas && !c) return false;
   const draw = (dx, dy) => {
     if (fromAtlas) ctx.drawImage(atlas, (i % 5) * ATLAS_CELL, Math.floor(i / 5) * ATLAS_CELL, ATLAS_CELL, ATLAS_CELL, dx, dy, size, size);

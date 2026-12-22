@@ -6,6 +6,7 @@ import { heroDrawPos } from './hero.js';
 import { TROOP_BY_ID } from './troops.js';
 import { leaderOf, sizeWord } from './enemies.js';
 import { VILLAIN_BY_ID } from './villains.js';
+import { continentOf } from './continents.js';
 import { PAIR_COLORS } from './teleports.js';
 import { drawSprite } from './sprites.js';
 
@@ -17,6 +18,27 @@ heroImg.src = 'assets/hero.png';
 const terrainImg = new Image();
 terrainImg.src = 'assets/terrain.png';
 const ATLAS_ROW = { grass: 0, desert: 1, water: 2, forest: 3, mountain: 4 };
+// Темний континент: той самий атлас, знебарвлений і затемнений (готуємо один раз).
+const DARK_TINT = '#6f6690';
+let darkAtlas = null;
+function terrainAtlas(dark) {
+  if (!dark || !terrainImg.complete || !terrainImg.naturalWidth) return terrainImg;
+  if (!darkAtlas) {
+    darkAtlas = document.createElement('canvas');
+    darkAtlas.width = terrainImg.naturalWidth; darkAtlas.height = terrainImg.naturalHeight;
+    const g = darkAtlas.getContext('2d');
+    g.drawImage(terrainImg, 0, 0);
+    g.globalAlpha = 0.65; g.globalCompositeOperation = 'color'; g.fillStyle = DARK_TINT;
+    g.fillRect(0, 0, darkAtlas.width, darkAtlas.height);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#a096bb';
+    g.fillRect(0, 0, darkAtlas.width, darkAtlas.height);
+    g.globalCompositeOperation = 'destination-in'; // прозорі клітинки лишаються прозорими
+    g.drawImage(terrainImg, 0, 0);
+  }
+  return darkAtlas;
+}
+const DARK_COLORS = { grass: '#5b5a66', desert: '#8a7a78', forest: '#33323f', mountain: '#7d7690', water: '#262a48' };
+const overviewColor = (id, dark) => (dark && DARK_COLORS[id]) || TERRAIN[id].color;
 const enemyImg = new Image();
 enemyImg.src = 'assets/enemy.png';
 
@@ -80,12 +102,12 @@ export function createRenderer(canvas) {
     return (same(x, y - 1) ? 0 : 1) | (same(x + 1, y) ? 0 : 2) | (same(x, y + 1) ? 0 : 4) | (same(x - 1, y) ? 0 : 8);
   }
 
-  function drawTile(terrainId, x, y, px, py, s, time, edges = 0) {
+  function drawTile(terrainId, x, y, px, py, s, time, edges = 0, atlas = terrainImg) {
     const t = TERRAIN[terrainId];
     const r = hash(x, y);
     if (terrainImg.complete && terrainImg.naturalWidth) {
       const A = 128, wave = Math.floor(time * 2) % 3; // хвилі — однаковий кадр для всієї води (без швів)
-      const cell = (row, col) => ctx.drawImage(terrainImg, col * A, row * A, A, A, px, py, s + 0.5, s + 0.5);
+      const cell = (row, col) => ctx.drawImage(atlas, col * A, row * A, A, A, px, py, s + 0.5, s + 0.5);
       ctx.imageSmoothingEnabled = false;
       if (terrainId === 'bridge') { cell(2, wave); cell(5, 0); return; }
       if (terrainId === 'sandBridge') { cell(1, Math.floor(r * 3)); cell(5, 1); return; }
@@ -292,8 +314,10 @@ export function createRenderer(canvas) {
 
   // Замок лиходія на 3 клітинки (px, py — ліва клітинка, s — розмір однієї): стіна з вежами по краях,
   // висока вежа з брамою посередині; прапор — чорний (лиходій) або жовтий (замок узято).
-  function drawCastle(px, py, s, captured) {
-    const stone = '#5f5a66', light = '#77717f', dark = '#2f2b35', W = s * 3;
+  // final — Темний замок: чорний камінь і вікна, що світяться фіолетовим, доки там володар.
+  function drawCastle(px, py, s, captured, final = false, time = 0) {
+    const stone = final ? '#2c2538' : '#5f5a66', light = final ? '#463c58' : '#77717f', W = s * 3;
+    const dark = final && !captured ? `rgb(${150 + Math.round(50 * Math.sin(time * 3))}, 60, 240)` : '#2f2b35';
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(px + s * 0.1, py + s * 0.86, W - s * 0.2, s * 0.08);
     // стіна
@@ -434,6 +458,7 @@ export function createRenderer(canvas) {
 
   function render(state, time) {
     const { map, hero, camera } = state;
+    const atlas = terrainAtlas(continentOf(map).dark);
     const t = view.tile;
     ctx.fillStyle = CONFIG.background;
     ctx.fillRect(0, 0, view.width, view.height);
@@ -461,7 +486,7 @@ export function createRenderer(canvas) {
         ctx.beginPath(); ctx.rect(px, py, w, h); ctx.clip();
         // Краї лісу й гір: з боків, де сусід іншого типу, ялинки й вершини стоять цілими на траві.
         const edges = id === 'forest' || id === 'mountain' ? edgeMask(map, x, y, id) : 0;
-        scaled(px, py, (s) => drawTile(id, x, y, 0, 0, s, time, edges));
+        scaled(px, py, (s) => drawTile(id, x, y, 0, 0, s, time, edges, atlas));
         ctx.restore();
       }
     }
@@ -486,7 +511,7 @@ export function createRenderer(canvas) {
     }
     for (const c of map.castles ?? []) { // 3 клітинки: c.x − 1 … c.x + 1
       if (c.x < x0 - 2 || c.x > x1 + 2 || c.y < y0 - 1 || c.y > y1 + 1) continue;
-      scaled(sx(c.x - 1), sy(c.y), (s) => drawCastle(0, 0, s, c.captured));
+      scaled(sx(c.x - 1), sy(c.y), (s) => drawCastle(0, 0, s, c.captured, VILLAIN_BY_ID[c.villain].final, time));
     }
     for (const c of map.scrolls ?? []) { // на огляді карти сувоїв не видно — лише тут
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
@@ -525,7 +550,7 @@ export function createRenderer(canvas) {
     for (const c of map.castles ?? []) {
       if (c.x < x0 - 2 || c.x > x1 + 2 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       const v = VILLAIN_BY_ID[c.villain];
-      drawLabel(c.captured ? 'Замок (узято)' : `${state.contract === c.villain ? '📜 ' : ''}${v.name}`, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
+      drawLabel(v.final ? (c.captured ? 'Темний замок (узято)' : `Темний замок: ${v.name}`) : c.captured ? 'Замок (узято)' : `${state.contract === c.villain ? '📜 ' : ''}${v.name}`, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
     }
     for (const e of map.enemies) {
       if (!near(e)) continue;
@@ -543,6 +568,7 @@ export function createRenderer(canvas) {
   // Огляд усієї карти в зменшеному вигляді (клавіша M).
   function renderOverview(state, time) {
     const { map, hero } = state;
+    const dark = continentOf(map).dark;
     ctx.fillStyle = CONFIG.background;
     ctx.fillRect(0, 0, view.width, view.height);
 
@@ -557,7 +583,7 @@ export function createRenderer(canvas) {
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
         // Невідкриті клітинки — чорні (туман).
-        ctx.fillStyle = map.explored[y * map.width + x] ? TERRAIN[map.tiles[y * map.width + x]].color : '#000';
+        ctx.fillStyle = map.explored[y * map.width + x] ? overviewColor(map.tiles[y * map.width + x], dark) : '#000';
         ctx.fillRect(ox + x * cell, oy + y * cell, cell, cell);
       }
     }
@@ -602,9 +628,9 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#e6b93a';
       ctx.fillRect(ox + c.x * cell + m, oy + c.y * cell + m, cell - 2 * m, cell - 2 * m);
     }
-    // Замки — темні квадратики на відкритих клітинках; замок за контрактом видно завжди (червона рамка).
+    // Замки — темні квадратики на відкритих клітинках; замок за контрактом і Темний замок (його показує стара карта) видно завжди — червона рамка.
     for (const c of map.castles ?? []) {
-      const contract = state.contract === c.villain;
+      const contract = state.contract === c.villain || (VILLAIN_BY_ID[c.villain].final && !c.captured);
       const seen = [-1, 0, 1].some((d) => map.explored[c.y * map.width + c.x + d]);
       if (!contract && !seen) continue;
       const m = Math.max(0, Math.floor(cell * 0.1)), x = ox + (c.x - 1) * cell + m, y = oy + c.y * cell + m;

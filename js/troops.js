@@ -23,7 +23,12 @@ export const TROOPS = [
   { id: 'dragons',     name: 'Змії-горинищі', tier: 6, price: 1000, hp: 200, dmg: [25, 50], att: 12, def: 9,  speed: 1, fly: true },
 ];
 
-export const TROOP_BY_ID = Object.fromEntries(TROOPS.map((t) => [t.id, t]));
+// Володар Темного замку: один боєць, що вартий цілого війська. Не наймається й не трапляється на карті, тому не в TROOPS.
+// single — один воїн: у бою показуємо здоров'я замість кількості; weight — власна вага замість ваги за рівнем.
+export const OVERLORD = { id: 'overlord', name: 'Темний Гетьман', tier: 6, price: 400000, weight: 12000, single: true,
+  hp: 60000, dmg: [5000, 8000], att: 12, def: 10, speed: 3, shots: 6, shot: [3500, 6000], thrower: true };
+
+export const TROOP_BY_ID = Object.fromEntries([...TROOPS, OVERLORD].map((t) => [t.id, t]));
 
 // Максимальний запас солдатів у пірамідці за рівнем війська (попередньо; згодом змінимо для цікавості).
 export const DWELLING_MAX_BY_TIER = { 1: 10000, 2: 4000, 3: 1600, 4: 630, 5: 250, 6: 100 };
@@ -36,5 +41,6 @@ export function dwellingMax(troopId) {
 export const WEIGHT_BY_TIER = { 1: 1, 2: 2, 3: 4, 4: 8, 5: 15, 6: 30 };
 
 export function troopWeight(troopId) {
-  return WEIGHT_BY_TIER[TROOP_BY_ID[troopId]?.tier] ?? 1;
+  const t = TROOP_BY_ID[troopId];
+  return t?.weight ?? WEIGHT_BY_TIER[t?.tier] ?? 1;
 }

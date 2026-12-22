@@ -168,11 +168,17 @@ function hurt(def, dmg) {
 // У журналі ворожі загони позначаємо, щоб не плутати однакові війська.
 const nameOf = (b, u) => `${troopOf(u).name}${u.side === b.playerSide ? '' : ' (ворог)'}`;
 
+// Для володаря-одинака дієслова в однині, а замість «поранені» — скільки здоров'я лишилось.
+const verb = (u, many, one) => (troopOf(u).single ? one : many);
+export const hpPercent = (u) => Math.max(1, Math.round(((u.count - 1) * troopOf(u).hp + u.hpTop) / (u.startCount * troopOf(u).hp) * 100));
+
 function strike(b, att, def, ranged) {
   const dmg = damage(b, att, def, ranged);
   const wasWild = isWild(def);
   const killed = hurt(def, dmg);
-  b.log.push(`${nameOf(b, att)} ${ranged ? 'стріляють у' : 'б\u2019ють'} ${nameOf(b, def)}: ${killed ? `−${killed}` : 'лише поранені'}${def.count ? '' : ' (знищено)'}`);
+  b.log.push(`${nameOf(b, att)} ${ranged ? verb(att, 'стріляють у', 'стріляє у') : verb(att, 'б\u2019ють', 'б\u2019є')} ${nameOf(b, def)}: `
+    + (troopOf(def).single ? (def.count ? `здоров\u2019я ${hpPercent(def)}%` : 'переможено!')
+      : `${killed ? `−${killed}` : 'лише поранені'}${def.count ? '' : ' (знищено)'}`));
   if (wasWild && def.count > 0 && !isWild(def)) b.log.push(`${nameOf(b, def)} знову слухаються героя`);
 }
 
@@ -185,7 +191,7 @@ export function actMove(b, x, y, keepTurn = false) {
   if (d === undefined) return false;
   u.x = x; u.y = y;
   u.movesLeft = (u.movesLeft ?? troopOf(u).speed) - d;
-  b.log.push(`${nameOf(b, u)} переходять`);
+  b.log.push(`${nameOf(b, u)} ${verb(u, 'переходять', 'переходить')}`);
   if (keepTurn && canContinue(u)) return true;
   endTurn(b);
   return true;
@@ -217,7 +223,7 @@ export function actShoot(b, enemy) {
   return true;
 }
 
-export function actWait(b) { b.log.push(`${nameOf(b, currentUnit(b))} чекають`); endTurn(b); }
+export function actWait(b) { b.log.push(`${nameOf(b, currentUnit(b))} ${verb(currentUnit(b), 'чекають', 'чекає')}`); endTurn(b); }
 // Завершити хід достроково: усі свої загони, що ще не ходили в цьому циклі, пропускають хід.
 export function actEndTurn(b) {
   const u = currentUnit(b);

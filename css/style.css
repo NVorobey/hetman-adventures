@@ -231,3 +231,8 @@ html, body {
 .cart-count { display: inline-block; min-width: 1.6em; text-align: center; font-weight: 700; color: #f2c230; }
 /* Тимчасово: номер коміту в лівому нижньому куті. */
 .build-tag { position: absolute; left: calc(6px + env(safe-area-inset-left)); bottom: calc(4px + env(safe-area-inset-bottom)); font: 11px monospace; color: #f2e6c4; opacity: 0.6; pointer-events: none; z-index: 5; }
+
+/* --- Перемога --- */
+.victory { margin-bottom: 12px; }
+.victory canvas { display: block; width: 100%; border: 2px solid #c9a84a; border-radius: 8px; image-rendering: pixelated; }
+.victory-rank { margin: 10px 0 6px; font-size: 22px; font-weight: 700; color: #f2c230; }

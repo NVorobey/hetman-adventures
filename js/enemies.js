@@ -27,7 +27,7 @@ export function sizeWord(n) {
 }
 
 export function describeArmy(army) {
-  return army.map((u) => `${TROOP_BY_ID[u.troop].name} — ${sizeWord(u.count)}`).join(', ');
+  return army.map((u) => (TROOP_BY_ID[u.troop].single ? TROOP_BY_ID[u.troop].name : `${TROOP_BY_ID[u.troop].name} — ${sizeWord(u.count)}`)).join(', ');
 }
 
 // Найсильніший загін — для підпису на карті.

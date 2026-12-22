@@ -23,7 +23,8 @@ import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
 import { hire, dismiss, toggleBattle, fillBattle, authorityCap } from './army.js';
 import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
-import { CONTINENTS } from './continents.js';
+import { CONTINENTS, DARK_INDEX, continentOf } from './continents.js';
+import { oldMapComplete, unlockDark, recordVictory, buildVictoryView } from './finale.js';
 import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf } from './villains.js';
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
@@ -48,7 +49,7 @@ document.getElementById('build-tag').textContent = BUILD; // тимчасово:
 
 // Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
 // economy — гроші й зарплата; army — найняті загони [{ troop, count }].
-const state = { world: null, map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null, cargo: emptyCargo(), spells: emptySpells(), contract: null, siege: false };
+const state = { world: null, map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null, cargo: emptyCargo(), spells: emptySpells(), contract: null, siege: false, victory: null };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
 window.game = state;
@@ -159,6 +160,7 @@ function enterCity(city) {
 // --- Контракти на лиходіїв ---
 function contractText() {
   const lines = [`Частин старої карти: ${state.hero.pieces.length} з ${MAP_PIECES}.`];
+  if (oldMapComplete(state.hero)) lines.push(state.victory ? 'Темний замок узято.' : 'Стара карта зібрана: пливіть на Темний континент. Контракт на його володаря не потрібен.');
   if (state.contract === null) lines.push('Контракту немає.');
   else {
     const v = VILLAIN_BY_ID[state.contract], where = castleOf(state.world, v.id);
@@ -196,17 +198,17 @@ function meetCastle(castle) {
   const v = VILLAIN_BY_ID[castle.villain];
   const mine = state.army.filter((u) => u.inBattle && u.count > 0);
   if (castle.captured) {
-    ui.open({ heading: 'Замок', text: `Колись тут сидів ${v.name}. Тепер замок порожній.`, closeLabel: 'Далі' }, resumeInput);
+    ui.open({ heading: v.final ? 'Темний замок' : 'Замок', text: `Колись тут сидів ${v.name}. Тепер замок порожній.`, closeLabel: 'Далі' }, resumeInput);
     return;
   }
-  const lines = [`Замок лиходія: ${v.name}.`, `Гарнізон: ${describeArmy(castle.army)}.`];
+  const lines = [v.final ? `Тут править ${v.name}. Переможіть його — і темрява відступить.` : `Замок лиходія: ${v.name}.`, `Гарнізон: ${describeArmy(castle.army)}.`];
   let can = false;
-  if (state.contract !== v.id) lines.push('Без контракту на цього лиходія штурм заборонено (контракти — у містах).');
+  if (!v.final && state.contract !== v.id) lines.push('Без контракту на цього лиходія штурм заборонено (контракти — у містах).');
   else if (!state.siege) lines.push('Для штурму потрібна облогова зброя (купується в місті).');
   else if (!mine.length) lines.push('Без армії замок не взяти.');
   else { can = true; lines.push(`Ваші сили в бою: ${squadList(mine)}.`, oddsLine(castle, mine, false)); }
   ui.open({
-    heading: 'Замок',
+    heading: v.final ? 'Темний замок' : 'Замок',
     text: lines.join('\n'),
     buttons: can ? [{ label: 'Штурмувати', onClick() { ui.replaceClose(); startBattle(castle, mine, false, castle); } }] : [],
     closeLabel: 'Відійти',
@@ -217,10 +219,10 @@ function meetCastle(castle) {
 function openVoyage(city) {
   ui.open({
     heading: 'Куди пливемо?',
-    text: `Карти континентів: ${state.hero.maps.length} з ${CONTINENTS.length}. Нові карти трапляються в сувоях і в доброго чарівника.`,
+    text: `Карти континентів: ${state.hero.maps.length} з ${CONTINENTS.length}. Нові карти трапляються в сувоях і в доброго чарівника, а карту Темного континенту складають із частин, відібраних у лиходіїв.`,
     buttons: CONTINENTS.map((c, i) => ({ c, i })).filter(({ i }) => i !== state.world.current).map(({ c, i }) => ({
       label: c.name,
-      note: state.hero.maps.includes(i) ? '' : 'немає карти',
+      note: state.hero.maps.includes(i) ? '' : c.dark ? `частин старої карти: ${state.hero.pieces.length} з ${MAP_PIECES}` : 'немає карти',
       disabled: !state.hero.maps.includes(i),
       onClick() { ui.replaceClose(); sail(i); },
     })),
@@ -582,17 +584,18 @@ function startBattle(enemy, mine, enemyAttacks, castle = null) {
       mine: start, left: survivors(b, side), enemyStart, enemyLeft: survivors(b, side === 'A' ? 'B' : 'A'),
     });
     fillBattle(state.army);
-    if (castle) siegeResult(castle, result, rep);
+    const next = castle ? siegeResult(castle, result, rep) : afterAction;
     if (result !== 'win') teleportHero();
     // Замість переможеного десь з'являється новий — за силою героя й переможеного.
     if (!castle) refillEnemies(state.map, state.hero, state.army, result === 'win' ? armyLoadOf(enemyStart) : null);
     afterStateChange();
     autosaveNow();
-    showBattleReport(rep);
-  });
+    showBattleReport(rep, next);
+  }, !!continentOf(state.map).dark);
 }
 
 // Наслідки штурму: перемога — нагорода й частина карти; невдача — облогова зброя пропадає.
+// Повертає, що показати після звіту про бій (зібрану стару карту, фінал або нічого особливого).
 function siegeResult(castle, result, rep) {
   const v = VILLAIN_BY_ID[castle.villain];
   if (result === 'win') {
@@ -600,21 +603,54 @@ function siegeResult(castle, result, rep) {
     castle.army = [];
     const reward = villainReward(v);
     state.economy.gold += reward;
+    if (v.final) {
+      recordVictory(state);
+      rep.extra = [`${v.name} переможений! Скарбниця Темного замку: +${formatMoney(reward)} грошинок.`];
+      return showVictory;
+    }
     state.hero.pieces.push(v.id);
     state.contract = null;
     rep.extra = [`${v.name} у полоні! Нагорода за контракт: +${formatMoney(reward)} грошинок.`,
       `Ви отримали частину старої карти (${state.hero.pieces.length} з ${MAP_PIECES}).`];
+    if (unlockDark(state)) return showOldMap;
   } else {
     state.siege = false;
     castle.army = garrisonOf(state.map, castle.villain); // гарнізон поповнюється до повної сили
     rep.extra = ['Облогову зброю втрачено.', 'Лиходій поповнив гарнізон до повної сили.'];
   }
+  return afterAction;
+}
+
+// Останню частину старої карти знайдено — відкрито Темний континент.
+function showOldMap() {
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Стару карту складено!',
+    text: `Усі ${MAP_PIECES} частин зійшлися, і на пергаменті проступили обриси невідомої землі — це Темний континент.\n\n`
+      + `Там стоїть Темний замок, а в ньому — ${VILLAIN_BY_ID[MAP_PIECES].name}, якому служили всі ваші лиходії.\n\n`
+      + 'Відпливайте туди кораблем із будь-якого порту. Візьміть облогову зброю й найкраще військо.',
+    closeLabel: 'Далі',
+  }, afterAction);
+}
+
+// Фінал: підсумок перемоги. Далі можна грати вільно або почати нову гру.
+function showVictory() {
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Темний замок узято!',
+    text: 'Над Темним континентом уперше за сто років сходить сонце. Землі вільні, а ваше ім\'я співатимуть кобзарі.',
+    content: buildVictoryView(state),
+    buttons: [{ label: 'Нова гра', onClick: confirmNewGame }],
+    closeLabel: 'Грати далі',
+  }, afterAction);
 }
 
 // Після поразки чи відступу герой опиняється у випадковому вільному місці.
 // anyContinent — можливо, й на іншому континенті (злий чарівник). Корабель лишається, де був.
 function teleportHero(anyContinent = false) {
-  const index = anyContinent ? Math.floor(Math.random() * CONTINENTS.length) : state.world.current;
+  // На Темний континент чари не закидають, а звідти не виносять.
+  const open = CONTINENTS.map((_, i) => i).filter((i) => i !== DARK_INDEX);
+  const index = anyContinent && state.world.current !== DARK_INDEX ? open[Math.floor(Math.random() * open.length)] : state.world.current;
   const map = state.world.continents[index];
   const spots = freeTiles(map, index === state.world.current ? state.hero : null);
   if (!spots.length) return;
@@ -630,7 +666,7 @@ function afterContinentChange() {
   autosaveNow();
 }
 
-function showBattleReport(r) {
+function showBattleReport(r, next = afterAction) {
   const head = { win: 'Перемога!', lose: 'Поразка', retreat: 'Відступ' }[r.result];
   const lines = [
     `Авторитет: ${r.delta > 0 ? '+' : '−'}${formatMoney(Math.abs(r.delta))} (${formatMoney(r.authorityBefore)} → ${formatMoney(r.authorityAfter)})`,
@@ -640,7 +676,7 @@ function showBattleReport(r) {
   if (r.extra) lines.push('', ...r.extra);
   if (r.result !== 'win') lines.push('', 'Розбитий герой опинився в незнайомому місці.');
   input.setEnabled(false);
-  ui.open({ heading: head, text: lines.join('\n'), closeLabel: 'Далі' }, afterAction);
+  ui.open({ heading: head, text: lines.join('\n'), closeLabel: 'Далі' }, next);
 }
 
 // --- Чарівники ---
@@ -835,6 +871,7 @@ function newGame() {
   state.hero.pieces = [];
   state.contract = null;
   state.siege = false;
+  state.victory = null;
   state.economy = createEconomy();
   state.army = [];
   state.workers = emptyWorkers();
@@ -880,6 +917,7 @@ function loadData(data) {
   state.hero.pieces = parts.hero.pieces;
   state.contract = parts.contract;
   state.siege = parts.siege;
+  state.victory = parts.victory;
   state.clock = parts.clock;
   state.economy = parts.economy;
   state.army = parts.army;
@@ -891,7 +929,9 @@ function loadData(data) {
   pendingReports.length = 0;
   ambush = null;
   wizardMet = null;
+  const mapDone = unlockDark(state); // усі частини зібрано ще до появи фіналу
   afterStateChange();
+  if (mapDone) showOldMap();
 }
 
 function afterStateChange() {
@@ -937,6 +977,7 @@ function openMenu() {
         disabled: battleView.isActive() || isMoving(state.hero) || isTimeOver(state.clock)
           || !state.hero.maps.some((i) => i !== state.world.current),
         onClick() { ui.replaceClose(); openJump(); } }] : []),
+      ...(state.victory ? [{ label: 'Підсумок перемоги', onClick() { ui.replaceClose(); showVictory(); } }] : []),
       { label: 'Зберегти гру', note: `зараз: ${describe(SLOTS.manual)}`, onClick() {
         ui.replaceClose();
         ui.toast(saveToSlot(SLOTS.manual, state) ? 'Гру збережено' : 'Не вдалося зберегти');
