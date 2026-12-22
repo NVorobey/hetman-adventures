@@ -4,6 +4,8 @@ import { OPTIONS } from './config.js';
 import { isPassable, cityAt, castleCovering, isTeleport } from './map.js';
 import { randomMarchSpell } from './spells.js';
 import { continentOf } from './continents.js';
+import { authorityCap } from './army.js';
+import { upkeepLines } from './economy.js';
 
 const rnd = (a, b, random) => a + Math.floor(random() * (b - a + 1));
 // Округлення до кратного step (щоб суми були «круглі»).
@@ -72,10 +74,22 @@ function pickWeighted(weights, random) {
   return entries[entries.length - 1][0];
 }
 
-// Відкриває скриню: прибирає з карти, нараховує вміст. Повертає опис знахідки.
-export function openChest(map, chest, economy, hero, random = Math.random, spells = null) {
+// Шанси вмісту скрині (у %, разом 100) — залежать від стану героя в момент відкриття:
+// є загони понад авторитет (вийшли з-під контролю) — авторитет ×chestAuthorityWildMult;
+// тижневе утримання армії ≥ зарплати — підвищення зарплати ×chestSalaryUpkeepMult. Гроші — решта.
+export function chestWeights(economy, hero, army = []) {
+  const w = { ...OPTIONS.chestWeights };
+  if (army.some((u) => u.count > authorityCap(hero, u.troop))) w.authority *= OPTIONS.chestAuthorityWildMult;
+  const upkeep = upkeepLines(army).reduce((a, l) => a + l.total, 0);
+  if (upkeep > 0 && upkeep >= economy.salary) w.salary *= OPTIONS.chestSalaryUpkeepMult;
+  w.gold = Math.max(0, 100 - w.salary - w.authority - w.spell);
+  return w;
+}
+
+// Відкриває скриню: прибирає з карти, вміст вирішується саме зараз. Повертає опис знахідки.
+export function openChest(map, chest, economy, hero, random = Math.random, spells = null, army = []) {
   map.chests = map.chests.filter((c) => c !== chest);
-  const kind = pickWeighted(OPTIONS.chestWeights, random);
+  const kind = pickWeighted(chestWeights(economy, hero, army), random);
   if (kind === 'spell' && spells) {
     const sp = randomMarchSpell(random);
     spells[sp.id] = (spells[sp.id] ?? 0) + 1;

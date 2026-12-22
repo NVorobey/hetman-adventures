@@ -391,7 +391,7 @@ function openBuild() {
 document.getElementById('build-btn').addEventListener('click', openBuild);
 
 function takeChest(chest) {
-  const r = openChest(state.map, chest, state.economy, state.hero, Math.random, state.spells);
+  const r = openChest(state.map, chest, state.economy, state.hero, Math.random, state.spells, state.army);
   updateClock();
   autosaveSoon();
   input.setEnabled(false);
