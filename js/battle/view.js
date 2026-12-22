@@ -2,7 +2,7 @@
 import { drawSprite } from '../sprites.js';
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, meleeFrom, isObstacle,
-  actMove, actAttack, actShoot, actWait, actDefend, aiAct, isWild, selectable, selectUnit, hasMoved,
+  actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved,
 } from './engine.js';
 
 const AI_DELAY = 550; // мс між ходами комп'ютера
@@ -179,6 +179,7 @@ export function createBattleView() {
       const act = btn.dataset.act;
       if (act === 'wait') { actWait(b); step(); }
       else if (act === 'defend') { actDefend(b); step(); }
+      else if (act === 'end') { actEndTurn(b); step(); }
       else if (act === 'retreat') {
         if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = 'Відступити'; finish('retreat'); }
         else { btn.dataset.armed = '1'; btn.textContent = 'Точно відступити?'; }

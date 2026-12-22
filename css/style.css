@@ -185,8 +185,8 @@ html, body {
 #battle-canvas { flex: 1 1 auto; min-height: 0; width: 100%; touch-action: none; }
 .battle-info { text-align: center; font-weight: 600; color: #f2c230; min-height: 1.3em; }
 .battle-log { white-space: pre-line; font-size: 13px; line-height: 1.35; min-height: 3.9em; opacity: 0.85; text-align: center; }
-.battle-actions { display: flex; gap: 8px; justify-content: center; }
-.battle-actions .btn { flex: 0 1 140px; min-width: 0; padding: 10px 6px; }
+.battle-actions { display: flex; gap: 6px; justify-content: center; }
+.battle-actions .btn { flex: 0 1 140px; min-width: 0; padding: 10px 2px; font-size: 14px; line-height: 1.15; }
 
 /* Кнопки праворуч угорі — сіткою по 3 в ряд, щоб не залазили на карту на телефоні. */
 .top-buttons { display: grid; grid-template-columns: repeat(3, auto); gap: 6px; }

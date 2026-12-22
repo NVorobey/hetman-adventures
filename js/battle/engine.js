@@ -218,6 +218,16 @@ export function actShoot(b, enemy) {
 }
 
 export function actWait(b) { b.log.push(`${nameOf(b, currentUnit(b))} чекають`); endTurn(b); }
+// Завершити хід достроково: усі свої загони, що ще не ходили в цьому циклі, пропускають хід.
+export function actEndTurn(b) {
+  const u = currentUnit(b);
+  const skipped = alive(b, u.side).filter((v) => !v.acted);
+  const n = skipped.length, word = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'загони' : 'загонів';
+  b.log.push(n > 1 ? `Хід завершено: ${n} ${word} пропускають` : `${nameOf(b, u)} чекають`);
+  for (const v of skipped) if (v !== u) v.acted = true;
+  if (u.side === 'A') b.opening = 0; // перший цикл нападника теж закінчується — далі хід супротивника
+  endTurn(b);
+}
 export function actDefend(b) {
   const u = currentUnit(b);
   b.log.push(`${nameOf(b, u)} захищаються`);
