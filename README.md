@@ -1,11 +1,11 @@
-# KB2 Remake (робоча назва)
+# Козацька пригода
 
 Браузерний фан-ремейк покрокової стратегії King's Bounty 2 (DOS, 1993, автор Сергій Прокоф'єв).
 Власна графіка й тексти; відтворюємо механіки.
 
 ## Запуск
 
-- Онлайн: GitHub Pages — https://nvorobey.github.io/kb2remake/
+- Онлайн: GitHub Pages — https://nvorobey.github.io/kozatska-pryhoda/
 - Локально: модулі JS не працюють через `file://`, тому потрібен простий сервер, наприклад:
   `python3 -m http.server` у теці проєкту, далі відкрити http://localhost:8000
 
