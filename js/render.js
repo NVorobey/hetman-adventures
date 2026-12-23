@@ -511,7 +511,7 @@ export function createRenderer(canvas) {
     }
     for (const c of map.castles ?? []) { // 3 клітинки: c.x − 1 … c.x + 1
       if (c.x < x0 - 2 || c.x > x1 + 2 || c.y < y0 - 1 || c.y > y1 + 1) continue;
-      scaled(sx(c.x - 1), sy(c.y), (s) => drawCastle(0, 0, s, c.captured && !c.occupied, VILLAIN_BY_ID[c.villain].final, time));
+      scaled(sx(c.x - 1), sy(c.y), (s) => drawCastle(0, 0, s, c.captured && !(c.occupied && c.occupiedSeen), VILLAIN_BY_ID[c.villain].final, time));
     }
     for (const c of map.scrolls ?? []) { // на огляді карти сувоїв не видно — лише тут
       if (c.x < x0 - 1 || c.x > x1 + 1 || c.y < y0 - 1 || c.y > y1 + 1) continue;
@@ -550,7 +550,7 @@ export function createRenderer(canvas) {
     for (const c of map.castles ?? []) {
       if (c.x < x0 - 2 || c.x > x1 + 2 || c.y < y0 - 1 || c.y > y1 + 1) continue;
       const v = VILLAIN_BY_ID[c.villain];
-      drawLabel(v.final ? (c.captured ? 'Темний замок (узято)' : `Темний замок: ${v.name}`) : c.captured ? (c.occupied ? 'Замок: розбійники' : 'Замок (узято)') : `${state.contract === c.villain ? '📜 ' : ''}${v.name}`, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
+      drawLabel(v.final ? (c.captured ? 'Темний замок (узято)' : `Темний замок: ${v.name}`) : c.captured ? (c.occupied && c.occupiedSeen ? 'Замок: розбійники' : 'Замок (узято)') : `${state.contract === c.villain ? '📜 ' : ''}${v.name}`, sx(c.x) + t / 2, sy(c.y + 1) - Math.round(t * 0.02) - labelHeight());
     }
     for (const e of map.enemies) {
       if (!near(e)) continue;
@@ -648,7 +648,7 @@ export function createRenderer(canvas) {
       const w = cell * 3 - 2 * m, h = cell - 2 * m;
       ctx.fillStyle = contract ? '#ff3b30' : '#1b1f2a';
       ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-      ctx.fillStyle = c.captured && !c.occupied ? '#f2c230' : '#5a5560';
+      ctx.fillStyle = c.captured && !(c.occupied && c.occupiedSeen) ? '#f2c230' : '#5a5560';
       ctx.fillRect(x, y, w, h);
     }
     // Корабель (коли герой не на ньому) — білий ромбик.
