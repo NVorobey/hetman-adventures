@@ -25,7 +25,7 @@ import { hire, dismiss, toggleBattle, fillBattle, authorityCap, leaveInCastle, t
 import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
 import { CONTINENTS, DARK_INDEX, continentOf } from './continents.js';
 import { oldMapComplete, unlockDark, recordVictory, buildVictoryView } from './finale.js';
-import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf, tickCastles } from './villains.js';
+import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf, tickCastles, occupantArmy } from './villains.js';
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
@@ -631,11 +631,11 @@ function siegeResult(castle, result, rep) {
     if (result === 'win') {
       castle.occupied = false;
       castle.army = [];
-      castle.emptySince = state.clock.hoursLeft;
+      castle.occupyAt = null; // відлік почнеться заново
       rep.extra = ['Замок знову ваш! Лиште в ньому гарнізон, інакше розбійники повернуться.'];
     } else {
       state.siege = false;
-      castle.army = garrisonOf(state.map, castle.villain);
+      castle.army = occupantArmy(state.map, castle.lastLoad);
       rep.extra = ['Облогову зброю втрачено.', 'Розбійники поповнили загони.'];
     }
     return afterAction;

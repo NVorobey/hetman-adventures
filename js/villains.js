@@ -89,20 +89,30 @@ export function offeredContracts(state) {
   return (state.map.castles ?? []).filter((c) => !c.captured).map((c) => VILLAIN_BY_ID[c.villain]).filter((v) => !v.final);
 }
 
-// Порожні захоплені замки (без гарнізону) через OPTIONS.castleEmptyHours займають розбійники:
-// castle.occupied = true, castle.army — їхнє військо (сила — як гарнізон лиходія цього континенту).
-// castle.emptySince — коли (у годинах, що лишились) замок спорожнів. Повертає [{ map, castle }] щойно зайнятих.
+// Порожні захоплені замки (без гарнізону) через випадкові OPTIONS.castleEmptyWeeks тижнів займають розбійники:
+// castle.occupied = true, castle.army — їхнє військо: усі 5 загонів (по одному кожного війська континенту),
+// сила — удвічі більша за попередніх власників (перші — удвічі сильніші за гарнізон лиходія).
+// castle.occupyAt — коли (у годинах, що лишились) прийдуть розбійники; castle.lastLoad — сила попередніх.
+// Повертає [{ map, castle }] щойно зайнятих.
+export function occupantArmy(map, load) {
+  const troops = continentOf(map).troops;
+  return troops.map((troop) => ({ troop, count: Math.max(1, Math.round(load / troops.length / troopWeight(troop))) }));
+}
+
 export function tickCastles(world, hoursLeft, random = Math.random) {
   const taken = [];
+  const [lo, hi] = OPTIONS.castleEmptyWeeks;
   for (const map of world.continents) {
     for (const c of map.castles ?? []) {
       if (!c.captured || c.occupied || VILLAIN_BY_ID[c.villain].final) continue;
-      if (c.army.length) { c.emptySince = null; continue; }
-      if (c.emptySince == null) { c.emptySince = hoursLeft; continue; }
-      if (c.emptySince - hoursLeft >= OPTIONS.castleEmptyHours) {
+      if (c.army.length) { c.occupyAt = null; continue; }
+      if (c.occupyAt == null) { c.occupyAt = hoursLeft - Math.round((lo + random() * (hi - lo)) * 168); continue; }
+      if (hoursLeft <= c.occupyAt) {
+        const load = (c.lastLoad ?? villainLoad(VILLAIN_BY_ID[c.villain])) * OPTIONS.occupantMult;
         c.occupied = true;
-        c.emptySince = null;
-        c.army = garrisonOf(map, c.villain, random);
+        c.occupyAt = null;
+        c.lastLoad = load;
+        c.army = occupantArmy(map, load);
         taken.push({ map, castle: c });
       }
     }
