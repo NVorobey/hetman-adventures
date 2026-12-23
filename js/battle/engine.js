@@ -1,7 +1,7 @@
 // Логіка бою без графіки. Сторони: 'A' — нападник, 'B' — захисник.
-// Ходи по черзі: загін A, загін B, загін A… Кожен загін ходить раз за цикл своєї сторони;
-// коли всі загони сторони походили, у неї починається новий цикл. Гравець може вибрати, який із
-// загонів, що ще не ходили в цьому циклі, ходить зараз (selectUnit).
+// Бій іде раундами, спільними для обох сторін: кожен загін ходить раз за раунд. Сторони чергуються
+// (загін A, загін B, загін A…), а коли в однієї всі вже походили, решта загонів іншої ходить підряд.
+// Гравець може вибрати, який із загонів, що ще не ходили в цьому раунді, ходить зараз (selectUnit).
 import { OPTIONS } from '../config.js';
 import { TROOP_BY_ID } from '../troops.js';
 
@@ -39,8 +39,8 @@ export function createBattle(squadsA, squadsB, playerSide, random = Math.random)
     const x = 2 + Math.floor(random() * (W - 4)), y = Math.floor(random() * H);
     b.obstacles.add(key(x, y));
   }
-  // Нападник б'є першим: на початку бою всі його загони ходять один цикл раніше за захисника.
-  b.opening = squadsA.length;
+  // Нападник б'є першим: на початку бою всі його загони ходять один раз раніше за захисника.
+  b.opening = true;
   nextTurn(b);
   return b;
 }
@@ -62,18 +62,23 @@ function startTurn(u) {
 }
 
 function nextTurn(b) {
-  if (b.opening > 0) { b.opening--; b.nextSide = 'A'; }
-  const side = b.nextSide;
-  const own = alive(b, side);
-  let fresh = own.filter((u) => !u.acted);
-  if (!fresh.length) { own.forEach((u) => { u.acted = false; }); fresh = own; } // новий цикл
-  const u = fresh[0];
+  const waiting = (side) => alive(b, side).filter((u) => !u.acted);
+  const newRound = () => { for (const u of b.units) u.acted = false; };
+  let side = b.nextSide;
+  if (b.opening) {
+    side = 'A';
+    if (!waiting('A').length) { b.opening = false; newRound(); side = 'B'; } // далі — звичайні раунди
+  } else {
+    if (!waiting('A').length && !waiting('B').length) newRound();
+    if (!waiting(side).length) side = enemySide(side); // ця сторона вже вся походила — решта іншої ходить підряд
+  }
+  const u = waiting(side)[0];
   b.current = u.id;
   b.nextSide = enemySide(side);
   startTurn(u);
 }
 
-// Загони, якими гравець може походити замість поточного: свої, живі, керовані, ще не ходили в цьому циклі.
+// Загони, якими гравець може походити замість поточного: свої, живі, керовані, ще не ходили в цьому раунді.
 export function selectable(b) {
   const u = currentUnit(b);
   if (!u || b.over || u.side !== b.playerSide) return [];
@@ -271,14 +276,13 @@ export function actShoot(b, enemy) {
 }
 
 export function actWait(b) { b.log.push(`${nameOf(b, currentUnit(b))} ${verb(currentUnit(b), 'чекають', 'чекає')}`); endTurn(b); }
-// Завершити хід достроково: усі свої загони, що ще не ходили в цьому циклі, пропускають хід.
+// Завершити хід достроково: усі свої загони, що ще не ходили в цьому раунді, пропускають хід.
 export function actEndTurn(b) {
   const u = currentUnit(b);
   const skipped = alive(b, u.side).filter((v) => !v.acted);
   const n = skipped.length, word = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'загони' : 'загонів';
   b.log.push(n > 1 ? `Хід завершено: ${n} ${word} пропускають` : `${nameOf(b, u)} чекають`);
   for (const v of skipped) if (v !== u) v.acted = true;
-  if (u.side === 'A') b.opening = 0; // перший цикл нападника теж закінчується — далі хід супротивника
   endTurn(b);
 }
 export function actDefend(b) {

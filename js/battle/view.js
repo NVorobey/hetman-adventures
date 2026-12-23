@@ -184,7 +184,7 @@ export function createBattleView() {
     for (let i = 0; i <= W; i++) { ctx.beginPath(); ctx.moveTo(ox + i * cell + 0.5, oy); ctx.lineTo(ox + i * cell + 0.5, oy + H * cell); ctx.stroke(); }
     for (let i = 0; i <= H; i++) { ctx.beginPath(); ctx.moveTo(ox, oy + i * cell + 0.5); ctx.lineTo(ox + W * cell, oy + i * cell + 0.5); ctx.stroke(); }
 
-    // Свої загони, що ще не ходили в цьому циклі, — тонка жовта рамка (торкніться, щоб ходити ними).
+    // Свої загони, що ще не ходили в цьому раунді, — тонка жовта рамка (торкніться, щоб ходити ними).
     if (isPlayerTurn() && !busy) {
       ctx.strokeStyle = 'rgba(242,194,48,0.85)'; ctx.lineWidth = 2;
       for (const v of selectable(b)) if (v !== u) ctx.strokeRect(ox + v.x * cell + 3, oy + v.y * cell + 3, cell - 6, cell - 6);
