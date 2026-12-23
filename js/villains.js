@@ -110,7 +110,6 @@ export function tickCastles(world, hoursLeft, random = Math.random) {
       if (hoursLeft <= c.occupyAt) {
         const load = (c.lastLoad ?? villainLoad(VILLAIN_BY_ID[c.villain])) * OPTIONS.occupantMult;
         c.occupied = true;
-        c.occupiedSeen = false; // на карті замок виглядає вашим, доки герой не підійде
         c.occupyAt = null;
         c.lastLoad = load;
         c.army = occupantArmy(map, load);

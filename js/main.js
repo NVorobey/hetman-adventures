@@ -199,7 +199,6 @@ function meetCastle(castle) {
   const v = VILLAIN_BY_ID[castle.villain];
   const mine = state.army.filter((u) => u.inBattle && u.count > 0);
   if (castle.captured && castle.occupied) {
-    castle.occupiedSeen = true; // відтепер і на карті видно, що замок зайнятий
     const lines = [`Ваш замок, що стояв без гарнізону, зайняли розбійники.`, `Їхнє військо: ${describeArmy(castle.army)}.`];
     let can = false;
     if (!state.siege) lines.push('Для штурму потрібна облогова зброя (купується в місті). Контракт не потрібен.');
