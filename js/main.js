@@ -25,7 +25,7 @@ import { hire, dismiss, toggleBattle, fillBattle, authorityCap, leaveInCastle, t
 import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
 import { CONTINENTS, DARK_INDEX, continentOf } from './continents.js';
 import { oldMapComplete, unlockDark, recordVictory, buildVictoryView } from './finale.js';
-import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf } from './villains.js';
+import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf, tickCastles } from './villains.js';
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
@@ -198,6 +198,20 @@ function meetCastle(castle) {
   input.setEnabled(false);
   const v = VILLAIN_BY_ID[castle.villain];
   const mine = state.army.filter((u) => u.inBattle && u.count > 0);
+  if (castle.captured && castle.occupied) {
+    const lines = [`Ваш замок, що стояв без гарнізону, зайняли розбійники.`, `Їхнє військо: ${describeArmy(castle.army)}.`];
+    let can = false;
+    if (!state.siege) lines.push('Для штурму потрібна облогова зброя (купується в місті). Контракт не потрібен.');
+    else if (!mine.length) lines.push('Без армії замок не відбити.');
+    else { can = true; lines.push(`Ваші сили в бою: ${squadList(mine)}.`, oddsLine(castle, mine, false)); }
+    ui.open({
+      heading: 'Замок зайняли розбійники',
+      text: lines.join('\n'),
+      buttons: can ? [{ label: 'Відбити замок', onClick() { ui.replaceClose(); startBattle(castle, mine, false, castle); } }] : [],
+      closeLabel: 'Відійти',
+    }, resumeInput);
+    return;
+  }
   if (castle.captured) { openGarrison(castle); return; }
   const lines = [v.final ? `Тут править ${v.name}. Переможіть його — і темрява відступить.` : `Замок лиходія: ${v.name}.`, `Гарнізон: ${describeArmy(castle.army)}.`];
   let can = false;
@@ -613,6 +627,19 @@ function startBattle(enemy, mine, enemyAttacks, castle = null) {
 // Повертає, що показати після звіту про бій (зібрану стару карту, фінал або нічого особливого).
 function siegeResult(castle, result, rep) {
   const v = VILLAIN_BY_ID[castle.villain];
+  if (castle.occupied) { // замок, який зайняли розбійники
+    if (result === 'win') {
+      castle.occupied = false;
+      castle.army = [];
+      castle.emptySince = state.clock.hoursLeft;
+      rep.extra = ['Замок знову ваш! Лиште в ньому гарнізон, інакше розбійники повернуться.'];
+    } else {
+      state.siege = false;
+      castle.army = garrisonOf(state.map, castle.villain);
+      rep.extra = ['Облогову зброю втрачено.', 'Розбійники поповнили загони.'];
+    }
+    return afterAction;
+  }
   if (result === 'win') {
     castle.captured = true;
     castle.army = [];
@@ -784,6 +811,9 @@ function spendTime(hours) {
     });
   }
   tickChests(state.map, state.hero, state.clock.hoursLeft);
+  for (const { map } of tickCastles(state.world, state.clock.hoursLeft)) {
+    ui.toast(map === state.map ? 'Порожній замок зайняли розбійники!' : `На континенті ${continentOf(map).name} порожній замок зайняли розбійники`);
+  }
   tickScrolls(state.map, state.hero, state.clock.hoursLeft);
   tickMarkets(state.map, state.clock.hoursLeft);
   const chase = moveChasers(state.map, state.hero);

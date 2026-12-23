@@ -88,3 +88,24 @@ export function castleOf(world, villainId) {
 export function offeredContracts(state) {
   return (state.map.castles ?? []).filter((c) => !c.captured).map((c) => VILLAIN_BY_ID[c.villain]).filter((v) => !v.final);
 }
+
+// Порожні захоплені замки (без гарнізону) через OPTIONS.castleEmptyHours займають розбійники:
+// castle.occupied = true, castle.army — їхнє військо (сила — як гарнізон лиходія цього континенту).
+// castle.emptySince — коли (у годинах, що лишились) замок спорожнів. Повертає [{ map, castle }] щойно зайнятих.
+export function tickCastles(world, hoursLeft, random = Math.random) {
+  const taken = [];
+  for (const map of world.continents) {
+    for (const c of map.castles ?? []) {
+      if (!c.captured || c.occupied || VILLAIN_BY_ID[c.villain].final) continue;
+      if (c.army.length) { c.emptySince = null; continue; }
+      if (c.emptySince == null) { c.emptySince = hoursLeft; continue; }
+      if (c.emptySince - hoursLeft >= OPTIONS.castleEmptyHours) {
+        c.occupied = true;
+        c.emptySince = null;
+        c.army = garrisonOf(map, c.villain, random);
+        taken.push({ map, castle: c });
+      }
+    }
+  }
+  return taken;
+}
