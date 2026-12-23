@@ -1,7 +1,7 @@
 // Герой: позиція на карті та рух у 8 напрямках.
 import { CONFIG, OPTIONS } from './config.js';
 import { inBounds, isPassable, terrainAt, cityAt } from './map.js';
-import { stepHours, WATER_BRIDGES } from './terrain.js';
+import { stepHours, isBridge } from './terrain.js';
 
 // authority — авторитет героя (зростає за перемоги в боях і зі скринь).
 export function createHero(x = 0, y = 0, authority = OPTIONS.startAuthority) {
@@ -36,7 +36,8 @@ export function tryMove(hero, map, dx, dy, ship = null) {
     return { moved: true, hours: stepHours(t), city: cityAt(map, nx, ny), ...extra };
   };
   if (hero.onShip) {
-    if (t.id === 'water' || WATER_BRIDGES.includes(t.id)) { ship.x = nx; ship.y = ny; return go({}); } // пливемо разом з кораблем (і під мостами)
+    // Пливемо разом з кораблем; мостами (над водою й над піском) корабель теж проходить — так його перетягують суходолом.
+    if (t.id === 'water' || isBridge(t.id)) { ship.x = nx; ship.y = ny; return go({}); }
     if (!t.passable) return { moved: false, blocked: t };
     hero.onShip = false; // висадка: корабель лишається біля берега
     return go({ landed: true });
