@@ -24,11 +24,12 @@ export function applyOutcome(state, enemy, result, { mine, left, enemyStart, ene
   const { army, hero, economy, map } = state;
   const M = armyLoadOf(mine), E = armyLoadOf(enemyStart);
   const delta = authorityDelta(result, M, E, hero.authority);
-  const report = { result, delta, gold: 0, lost: [], authorityBefore: hero.authority };
+  const report = { result, delta, gold: 0, lost: [], gained: [], authorityBefore: hero.authority };
   hero.authority = Math.max(0, hero.authority + delta);
 
   const lose = (u, n) => {
-    if (n <= 0) return;
+    if (n < 0) { report.gained.push({ troop: u.troop, count: -n }); u.count -= n; return; } // регенерація: загін виріс у бою
+    if (n === 0) return;
     report.lost.push({ troop: u.troop, count: n });
     u.count -= n;
   };

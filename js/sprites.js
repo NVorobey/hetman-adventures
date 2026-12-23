@@ -314,7 +314,8 @@ export function spriteCanvas(id) {
 // Атлас військ: піксель-арт 128×128, 256 кольорів (assets/troops.png, генератор tools/troops-gen.html).
 // Клітинки 5×3 у цьому порядку. Поки атлас не завантажився — малюємо старі спрайти 16×16.
 export const TROOP_ATLAS = ['peasants', 'militia', 'archers', 'cossacks', 'dwarves', 'elves', 'mavkas', 'wolfmen',
-  'knights', 'chuhaisters', 'centaurs', 'trolls', 'giants', 'cyclopes', 'dragons'];
+  'knights', 'chuhaisters', 'centaurs', 'trolls', 'giants', 'cyclopes', 'dragons',
+  'slingers', 'druzhyna', 'lisovyky', 'drowners', 'haidamaky', 'horsearchers', 'opryshky', 'eagles', 'blacksea', 'upyri', 'griffins', 'mary'];
 const ATLAS_CELL = 128;
 const atlas = typeof Image !== 'undefined' ? new Image() : null;
 if (atlas) atlas.src = 'assets/troops.png';

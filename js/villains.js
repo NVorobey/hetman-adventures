@@ -90,12 +90,13 @@ export function offeredContracts(state) {
 }
 
 // Порожні захоплені замки (без гарнізону) через випадкові OPTIONS.castleEmptyWeeks тижнів займають розбійники:
-// castle.occupied = true, castle.army — їхнє військо: усі 5 загонів (по одному кожного війська континенту),
+// castle.occupied = true, castle.army — їхнє військо: усі 5 загонів (5 найсильніших військ континенту),
 // сила — удвічі більша за попередніх власників (перші — удвічі сильніші за гарнізон лиходія).
 // castle.occupyAt — коли (у годинах, що лишились) прийдуть розбійники; castle.lastLoad — сила попередніх.
 // Повертає [{ map, castle }] щойно зайнятих.
 export function occupantArmy(map, load) {
-  const troops = continentOf(map).troops;
+  // 5 найсильніших військ континенту (на континенті їх 7).
+  const troops = [...continentOf(map).troops].sort((a, b) => troopWeight(b) - troopWeight(a)).slice(0, OPTIONS.battleSquads);
   return troops.map((troop) => ({ troop, count: Math.max(1, Math.round(load / troops.length / troopWeight(troop))) }));
 }
 

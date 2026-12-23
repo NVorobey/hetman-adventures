@@ -180,6 +180,20 @@ function strike(b, att, def, ranged) {
     + (troopOf(def).single ? (def.count ? `здоров\u2019я ${hpPercent(def)}%` : 'переможено!')
       : `${killed ? `−${killed}` : 'лише поранені'}${def.count ? '' : ' (знищено)'}`));
   if (wasWild && def.count > 0 && !isWild(def)) b.log.push(`${nameOf(b, def)} знову слухаються героя`);
+  return killed;
+}
+
+// Регенерація (потопельники, упирі): загін поповнюється, коли знищив ворожий загін
+// або вбив щонайменше OPTIONS.regenSignificant частку ворожого загону, не втративши жодного свого.
+// Приріст — OPTIONS.regenShare від здоров'я вбитих, переведеного у воїнів цього загону; не більше ніж regenCap × початкова кількість.
+function regenerate(b, u, killed, victim, destroyed, before, lostOwn) {
+  if (!troopOf(u).regen || u.count <= 0 || killed <= 0) return;
+  if (!destroyed && !(killed >= Math.max(1, Math.ceil(before * OPTIONS.regenSignificant)) && lostOwn === 0)) return;
+  const cap = Math.ceil(u.startCount * OPTIONS.regenCap);
+  const gain = Math.min(cap - u.count, Math.max(1, Math.round(killed * troopOf(victim).hp * OPTIONS.regenShare / troopOf(u).hp)));
+  if (gain <= 0) return;
+  u.count += gain;
+  b.log.push(`${nameOf(b, u)}: загін поповнився (+${gain})`);
 }
 
 // --- Дії поточного загону ---
@@ -207,8 +221,12 @@ export function actAttack(b, enemy) {
   const from = meleeFrom(b, u, enemy);
   if (!from || enemy === u || (enemy.side === u.side && !isWild(u))) return false;
   u.x = from.x; u.y = from.y;
-  strike(b, u, enemy, false);
-  if (enemy.count > 0 && !enemy.retaliated) { enemy.retaliated = true; strike(b, enemy, u, false); }
+  const uBefore = u.count, eBefore = enemy.count;
+  const killed = strike(b, u, enemy, false);
+  let back = 0;
+  if (enemy.count > 0 && !enemy.retaliated) { enemy.retaliated = true; back = strike(b, enemy, u, false); }
+  regenerate(b, u, killed, enemy, enemy.count === 0, eBefore, uBefore - u.count);
+  if (back) regenerate(b, enemy, back, u, u.count === 0, u.count + back, killed);
   endTurn(b);
   return true;
 }

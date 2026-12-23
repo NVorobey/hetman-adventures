@@ -715,6 +715,7 @@ function showBattleReport(r, next = afterAction) {
   ];
   if (r.gold) lines.push(`Трофеї: +${formatMoney(r.gold)} грошинок`);
   lines.push(r.lost.length ? `Утрати: ${squadList(r.lost)}` : 'Утрат немає');
+  if (r.gained?.length) lines.push(`Поповнення: ${squadList(r.gained)}`);
   if (r.extra) lines.push('', ...r.extra);
   if (r.result !== 'win') lines.push('', 'Розбитий герой опинився в незнайомому місці.');
   input.setEnabled(false);
