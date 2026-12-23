@@ -404,7 +404,7 @@ function openBuild() {
       const j = job(x, y);
       ui.replaceClose();
       if (!j.to) { resumeInput(); return; }
-      doJob(state.map, x, y, state.workers, j);
+      doJob(state.map, x, y, state.workers, j, state.hero);
       updateCoasts(state.map); // нова вода (канал) може дати місту причал
       ui.toast(`${j.worker.name}: готово (${j.worker.verb})`);
       spendTime(OPTIONS.workHours);

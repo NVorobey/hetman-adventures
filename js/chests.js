@@ -1,6 +1,7 @@
 // Скрині зі скарбами. Кілька є на старті, нові з'являються час від часу
 // на випадковій вільній прохідній клітинці. Вміст визначається при відкритті.
 import { OPTIONS } from './config.js';
+import { isBridge } from './terrain.js';
 import { isPassable, cityAt, castleCovering, isTeleport } from './map.js';
 import { randomMarchSpell } from './spells.js';
 import { continentOf } from './continents.js';
@@ -21,7 +22,7 @@ export function freeTiles(map, hero) {
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       if (!isPassable(map, x, y)) continue;
-      if (map.tiles[y * map.width + x] === 'bridge' || map.tiles[y * map.width + x] === 'sandBridge') continue;
+      if (isBridge(map.tiles[y * map.width + x])) continue;
       if (cityAt(map, x, y) || chestAt(map, x, y)) continue;
       if (map.dwellings.some((d) => d.x === x && d.y === y)) continue;
       if (map.enemies?.some((e) => e.x === x && e.y === y)) continue;

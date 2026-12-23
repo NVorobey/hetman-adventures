@@ -59,7 +59,16 @@ export function jobAt(map, x, y, heroWorkers, hero, ship = null) {
 }
 
 
-export function doJob(map, x, y, heroWorkers, job) {
-  map.tiles[y * map.width + x] = job.to;
+// Міст лягає в напрямку від героя: герой над/під клітинкою — міст вздовж (вертикальний), збоку — поперек.
+// Навскіс — продовжує сусідній вертикальний міст, якщо він є над або під клітинкою, інакше поперек.
+export function doJob(map, x, y, heroWorkers, job, hero = null) {
+  let to = job.to;
+  if (hero && (to === 'bridge' || to === 'sandBridge')) {
+    const dx = x - hero.x, dy = y - hero.y;
+    const at = (ax, ay) => (inBounds(map, ax, ay) ? map.tiles[ay * map.width + ax] : null);
+    const vNear = [at(x, y - 1), at(x, y + 1)].some((t) => t === 'bridgeV' || t === 'sandBridgeV');
+    if ((dx === 0 && dy !== 0) || (dx !== 0 && dy !== 0 && vNear)) to += 'V';
+  }
+  map.tiles[y * map.width + x] = to;
   heroWorkers[job.worker.id]--;
 }

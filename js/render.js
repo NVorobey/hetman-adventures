@@ -111,6 +111,13 @@ export function createRenderer(canvas) {
       ctx.imageSmoothingEnabled = false;
       if (terrainId === 'bridge') { cell(2, wave); cell(5, 0); return; }
       if (terrainId === 'sandBridge') { cell(1, Math.floor(r * 3)); cell(5, 1); return; }
+      if (terrainId === 'bridgeV' || terrainId === 'sandBridgeV') { // настил вздовж: той самий малюнок, повернутий на 90°
+        const water = terrainId === 'bridgeV';
+        if (water) cell(2, wave); else cell(1, Math.floor(r * 3));
+        ctx.save(); ctx.translate(px + s / 2, py + s / 2); ctx.rotate(Math.PI / 2);
+        ctx.drawImage(atlas, (water ? 0 : 1) * A, 5 * A, A, A, -s / 2 - 0.25, -s / 2 - 0.25, s + 0.5, s + 0.5);
+        ctx.restore(); return;
+      }
       if (terrainId === 'forest' && edges) { cell(5 + edges, Math.floor(r * 3)); return; } // рядки 6..20 атласу: краї лісу
       if (terrainId === 'mountain') { cell(21 + edges, edges === 15 ? Math.floor(r * 3) : ((x - y) % 3 + 3) % 3); return; } // рядки 21..36: скелі (варіант за (x−y) mod 3 — без швів), 36 — окрема гора
       if (terrainId in ATLAS_ROW) { cell(ATLAS_ROW[terrainId], terrainId === 'water' ? wave : Math.floor(r * 3)); return; }
@@ -140,8 +147,10 @@ export function createRenderer(canvas) {
         break;
       case 'bridge':
       case 'sandBridge':
+      case 'bridgeV':
+      case 'sandBridgeV':
         // Міст: вода (або пісок) під ним і дерев'яний настил з поручнями.
-        ctx.fillStyle = terrainId === 'bridge' ? TERRAIN.water.color : TERRAIN.desert.color;
+        ctx.fillStyle = terrainId === 'bridge' || terrainId === 'bridgeV' ? TERRAIN.water.color : TERRAIN.desert.color;
         ctx.fillRect(px, py, s, s);
         ctx.fillStyle = '#9a6a3c';
         ctx.fillRect(px, py + s * 0.25, s, s * 0.5);
