@@ -190,7 +190,7 @@ function regenerate(b, u, killed, victim, destroyed, before, lostOwn) {
   if (!troopOf(u).regen || u.count <= 0 || killed <= 0) return;
   if (!destroyed && !(killed >= Math.max(1, Math.ceil(before * OPTIONS.regenSignificant)) && lostOwn === 0)) return;
   const cap = Math.ceil(u.startCount * OPTIONS.regenCap);
-  const gain = Math.min(cap - u.count, Math.max(1, Math.round(killed * troopOf(victim).hp * OPTIONS.regenShare / troopOf(u).hp)));
+  const gain = Math.min(cap - u.count, Math.floor(killed * troopOf(victim).hp * OPTIONS.regenShare / troopOf(u).hp));
   if (gain <= 0) return;
   u.count += gain;
   b.log.push(`${nameOf(b, u)}: загін поповнився (+${gain})`);
