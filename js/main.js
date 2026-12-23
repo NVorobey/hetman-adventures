@@ -17,7 +17,7 @@ import {
   enemyAt, placeEnemies, refillEnemies, describeArmy, refuseBattle, moveChasers, armyLoadOf,
 } from './enemies.js';
 import { createBattle, survivors } from './battle/engine.js';
-import { createBattleView } from './battle/view.js';
+import { createBattleView, ANIM_SPEEDS, getAnimSpeed, setAnimSpeed } from './battle/view.js';
 import { estimateOdds, oddsWord } from './battle/odds.js';
 import { applyOutcome } from './battle/outcome.js';
 import { TROOP_BY_ID } from './troops.js';
@@ -1041,6 +1041,10 @@ function openMenu() {
       { label: 'Нова гра', onClick: confirmNewGame },
       { label: 'Зберегти у файл', note: 'щоб перенести на інший пристрій', onClick() {
         ui.replaceClose(); vanishWizards(); exportToFile(state); resumeInput();
+      } },
+      { label: `Анімація бою: ${ANIM_SPEEDS[getAnimSpeed()]}`, note: 'натисніть, щоб змінити', onClick() {
+        setAnimSpeed((getAnimSpeed() + 1) % ANIM_SPEEDS.length);
+        ui.replaceClose(); openMenu();
       } },
       { label: 'Завантажити з файлу', onClick() {
         ui.replaceClose(); resumeInput();

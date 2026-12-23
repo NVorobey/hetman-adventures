@@ -20,6 +20,7 @@ export function createBattle(squadsA, squadsB, playerSide, random = Math.random)
   const b = {
     units: [], obstacles: new Set(), playerSide, random,
     nextSide: 'A', current: null, log: [], over: null,
+    events: [], // для анімації: { type: 'move' | 'hit' | 'regen', … } — екран бою забирає й програє їх
   };
   const place = (squads, side, x) => {
     squads.forEach((s, i) => {
@@ -175,7 +176,9 @@ export const hpPercent = (u) => Math.max(1, Math.round(((u.count - 1) * troopOf(
 function strike(b, att, def, ranged) {
   const dmg = damage(b, att, def, ranged);
   const wasWild = isWild(def);
+  const before = def.count;
   const killed = hurt(def, dmg);
+  b.events.push({ type: 'hit', att: att.id, def: def.id, ranged, killed, before, after: def.count, hp: hpPercent(def) });
   b.log.push(`${nameOf(b, att)} ${ranged ? verb(att, 'стріляють у', 'стріляє у') : verb(att, 'б\u2019ють', 'б\u2019є')} ${nameOf(b, def)}: `
     + (troopOf(def).single ? (def.count ? `здоров\u2019я ${hpPercent(def)}%` : 'переможено!')
       : `${killed ? `−${killed}` : 'лише поранені'}${def.count ? '' : ' (знищено)'}`));
@@ -192,8 +195,32 @@ function regenerate(b, u, killed, victim, destroyed, before, lostOwn) {
   const cap = Math.ceil(u.startCount * OPTIONS.regenCap);
   const gain = Math.min(cap - u.count, Math.floor(killed * troopOf(victim).hp * OPTIONS.regenShare / troopOf(u).hp));
   if (gain <= 0) return;
+  b.events.push({ type: 'regen', unit: u.id, gain, before: u.count, after: u.count + gain });
   u.count += gain;
   b.log.push(`${nameOf(b, u)}: загін поповнився (+${gain})`);
+}
+
+// Шлях піших від їхньої клітинки до (x, y) найкоротшими кроками (для анімації). Літаючі — просто [звідки, куди].
+function pathTo(b, u, x, y) {
+  if (troopOf(u).fly) return [{ x: u.x, y: u.y }, { x, y }];
+  const prev = new Map([[key(u.x, u.y), null]]);
+  const q = [[u.x, u.y]];
+  while (q.length) {
+    const [cx, cy] = q.shift();
+    if (cx === x && cy === y) break;
+    for (const [dx, dy] of DIRS) {
+      const nx = cx + dx, ny = cy + dy, k = key(nx, ny);
+      if (prev.has(k) || !free(b, nx, ny)) continue;
+      prev.set(k, [cx, cy]); q.push([nx, ny]);
+    }
+  }
+  const path = [];
+  for (let p = [x, y]; p; p = prev.get(key(p[0], p[1]))) path.unshift({ x: p[0], y: p[1] });
+  return path.length ? path : [{ x: u.x, y: u.y }, { x, y }];
+}
+function moveEvent(b, u, x, y) {
+  if (u.x === x && u.y === y) return;
+  b.events.push({ type: 'move', unit: u.id, path: pathTo(b, u, x, y), fly: !!troopOf(u).fly });
 }
 
 // --- Дії поточного загону ---
@@ -203,6 +230,7 @@ export function actMove(b, x, y, keepTurn = false) {
   const u = currentUnit(b);
   const d = reachable(b, u).get(key(x, y));
   if (d === undefined) return false;
+  moveEvent(b, u, x, y);
   u.x = x; u.y = y;
   u.movesLeft = (u.movesLeft ?? troopOf(u).speed) - d;
   b.log.push(`${nameOf(b, u)} ${verb(u, 'переходять', 'переходить')}`);
@@ -220,6 +248,7 @@ export function actAttack(b, enemy) {
   const u = currentUnit(b);
   const from = meleeFrom(b, u, enemy);
   if (!from || enemy === u || (enemy.side === u.side && !isWild(u))) return false;
+  moveEvent(b, u, from.x, from.y);
   u.x = from.x; u.y = from.y;
   const uBefore = u.count, eBefore = enemy.count;
   const killed = strike(b, u, enemy, false);
