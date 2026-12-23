@@ -53,12 +53,23 @@ export function armyOfLoad(load, random, maxTier = 6, squads = 1 + Math.floor(ra
   return army;
 }
 
+// Військо ворога на карті: 4–5 різних загонів із військ континенту (від Миколи).
+// Спершу — війська дозволеного рівня (вищі першими, у випадковому порядку), бракує — додаються найслабші з вищих рівнів.
+export function mapArmyOfLoad(load, random, maxTier, allowed) {
+  const n = OPTIONS.enemySquads[0] + Math.floor(random() * (OPTIONS.enemySquads[1] - OPTIONS.enemySquads[0] + 1));
+  const base = TROOPS.filter((t) => allowed.includes(t.id));
+  const ok = base.filter((t) => t.tier <= maxTier).map((t) => [t, t.tier + random()]).sort((a, b) => b[1] - a[1]).map(([t]) => t);
+  const extra = base.filter((t) => t.tier > maxTier).sort((a, b) => a.tier - b.tier);
+  const picked = [...ok, ...extra].slice(0, Math.min(n, base.length));
+  return picked.map((t) => ({ troop: t.id, count: Math.max(1, Math.floor(load / picked.length / troopWeight(t.id))) }));
+}
+
 // Стартові вороги: сила й рівень військ — за відстанню від старту героя.
 // На дальших континентах (cont.enemyMult) вороги сильніші.
 function makeArmy(dist, random, cont = CONTINENTS[0]) {
   const maxTier = Math.min(6, 1 + Math.floor(dist / OPTIONS.enemyTierTiles) + Math.floor(cont.enemyMult / 2));
-  const load = Math.round((OPTIONS.enemyBaseLoad + dist * OPTIONS.enemyLoadPerTile) * cont.enemyMult * (0.7 + random() * 0.6));
-  return armyOfLoad(load, random, maxTier, undefined, cont.troops);
+  const load = Math.round((OPTIONS.enemyBaseLoad + dist * OPTIONS.enemyLoadPerTile) * cont.enemyMult * OPTIONS.enemyMapMult * (0.7 + random() * 0.6));
+  return mapArmyOfLoad(load, random, maxTier, cont.troops);
 }
 
 // Сила бойової частини армії героя (те, що вийде на поле).
@@ -73,7 +84,7 @@ export function spawnEnemy(map, hero, random = Math.random, load = null) {
   const p = spots[Math.floor(random() * spots.length)];
   const dist = Math.hypot(p.x - map.start.x, p.y - map.start.y);
   const id = map.enemies.reduce((m, e) => Math.max(m, e.id + 1), 0);
-  const army = load === null ? makeArmy(dist, random, continentOf(map)) : armyOfLoad(Math.max(5, Math.round(load)), random, 6, undefined, continentOf(map).troops);
+  const army = load === null ? makeArmy(dist, random, continentOf(map)) : mapArmyOfLoad(Math.max(5, Math.round(load)), random, 6, continentOf(map).troops);
   const enemy = { id, x: p.x, y: p.y, army };
   map.enemies.push(enemy);
   return enemy;
