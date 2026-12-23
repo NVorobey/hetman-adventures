@@ -723,6 +723,12 @@ function showBattleReport(r, next = afterAction) {
 }
 
 // --- Чарівники ---
+// Збереження гри (у слот чи файл): чарівники на всіх континентах зникають — у збереженні їх немає (від Миколи).
+function vanishWizards() {
+  for (const m of state.world.continents) m.wizards.length = 0;
+  wizardMet = null;
+}
+
 let wizardMet = null; // злий чарівник дістав героя — покажемо, щойно герой зупиниться
 function meetWizard(w) {
   removeWizard(state.map, w);
@@ -1024,6 +1030,7 @@ function openMenu() {
       ...(state.victory ? [{ label: 'Підсумок перемоги', onClick() { ui.replaceClose(); showVictory(); } }] : []),
       { label: 'Зберегти гру', note: `зараз: ${describe(SLOTS.manual)}`, onClick() {
         ui.replaceClose();
+        vanishWizards();
         ui.toast(saveToSlot(SLOTS.manual, state) ? 'Гру збережено' : 'Не вдалося зберегти');
         resumeInput();
       } },
@@ -1033,7 +1040,7 @@ function openMenu() {
         onClick: () => tryLoad(auto, 'Автозбереження завантажено') },
       { label: 'Нова гра', onClick: confirmNewGame },
       { label: 'Зберегти у файл', note: 'щоб перенести на інший пристрій', onClick() {
-        ui.replaceClose(); exportToFile(state); resumeInput();
+        ui.replaceClose(); vanishWizards(); exportToFile(state); resumeInput();
       } },
       { label: 'Завантажити з файлу', onClick() {
         ui.replaceClose(); resumeInput();
