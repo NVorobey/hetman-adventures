@@ -1,0 +1,12 @@
+<body style="margin:0;background:#1b1f2a"><canvas id=c></canvas><script type=module>
+import {land,mountains,trees} from './land.js';import * as O from './things.js';
+const q=new URLSearchParams(location.search),T=+(q.get('t')||256);
+const M=['FFgMM','FFggM','ggggg','WWggg','WWWdd'];
+const c=document.getElementById('c');c.width=c.height=T*5;const g=c.getContext('2d');
+const put=(fn,x,y,s=1,...a)=>{const S=T*s;g.save();g.translate((x+.5)*T-S/2,(y+1)*T-S);g.scale(S/100,S/100);fn(g,S/100,...a);g.restore();};
+const L=land(c,M,T);put(O.pier,1.3,3);
+mountains(c,M,T,L);trees(g,M,T,L);
+put(O.pyramid,3,2,.96);put(O.chest,4,3,.62);
+put(O.city,2,3,1.08);put(O.rider,2,2,.94,O.HERO);put(O.rider,2,1,.9,O.ENEMY);put(O.chest,4,3,.6);
+document.title='done';
+</script></body>
