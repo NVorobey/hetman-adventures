@@ -1,0 +1,24 @@
+<!-- Генератор об'єктів карти: малює їх у атлас. Відкрити через локальний сервер, полотно зберегти як assets/map-objects.webp.
+     Розташування в атласі має збігатися з ATLAS у js/art/objects.js (координати беремо звідти). -->
+<!DOCTYPE html><html><body style="margin:0;background:#1b1f2a"><canvas id="c"></canvas>
+<script type="module">
+import * as O from './map-objects.js';
+import { ATLAS, UNIT, ATLAS_SIZE } from '../js/art/objects.js';
+const draw = {
+  hero: (g, k) => O.rider(g, k, O.HERO), enemy: (g, k) => O.rider(g, k, O.ENEMY),
+  city: O.city, pyramid: O.pyramid, chest: O.chest, pier: O.pier, ship: O.ship, teleport: O.teleport, scroll: O.scroll,
+  wizardGood: (g, k) => O.wizard(g, k, true), wizardEvil: (g, k) => O.wizard(g, k, false),
+  castle: (g, k) => O.castle(g, k, false), castleDark: (g, k) => O.castle(g, k, true),
+  flagEvil: (g, k) => O.flag(g, k, false), flagOwn: (g, k) => O.flag(g, k, true),
+};
+const c = document.getElementById('c'), g = c.getContext('2d');
+[c.width, c.height] = ATLAS_SIZE;
+for (const [name, a] of Object.entries(ATLAS)) {
+  g.save();
+  g.beginPath(); g.rect(a.x, a.y, a.w * UNIT, a.h * UNIT); g.clip();
+  g.translate(a.x + a.ox * UNIT, a.y + a.oy * UNIT); g.scale(UNIT, UNIT);
+  draw[name](g, UNIT);
+  g.restore();
+}
+document.title = 'done';
+</script></body></html>

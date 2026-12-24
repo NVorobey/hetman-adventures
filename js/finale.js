@@ -1,5 +1,6 @@
 // Фінал гри: стара карта з усіх частин відкриває Темний континент, а перемога над його володарем завершує гру.
 // Тут лише правила й вміст вікна перемоги; вікна відкриває main.js.
+import { drawObject, whenObjectsReady } from './art/objects.js';
 import { OPTIONS } from './config.js';
 import { DARK_INDEX } from './continents.js';
 import { MAP_PIECES } from './villains.js';
@@ -31,9 +32,6 @@ export function recordVictory(state) {
 
 // Звання за швидкістю: OPTIONS.victoryRanks — [[тижнів не більше, звання], …].
 export const victoryRank = (weeks) => OPTIONS.victoryRanks.find(([max]) => weeks <= max)[1];
-
-const heroImg = typeof Image !== 'undefined' ? new Image() : null;
-if (heroImg) heroImg.src = 'assets/hero.png';
 
 // Світанок над узятим Темним замком: герой і його військо.
 function drawScene(canvas, army) {
@@ -69,7 +67,7 @@ function drawScene(canvas, army) {
   // військо позаду, герой попереду
   g.imageSmoothingEnabled = false;
   army.slice(0, 4).forEach((u, i) => drawSprite(g, u.troop, 4 + i * 54, ground - 62, 76));
-  g.drawImage(heroImg, W * 0.32, ground - 96, 128, 128);
+  drawObject(g, 'hero', W * 0.32, ground - 96, 128);
 }
 
 export function buildVictoryView(state) {
@@ -80,7 +78,7 @@ export function buildVictoryView(state) {
   canvas.width = 560; canvas.height = 260;
   const army = state.army.filter((u) => u.inBattle && u.count > 0);
   const paint = () => drawScene(canvas, army);
-  if (heroImg.complete) paint(); else heroImg.addEventListener('load', paint, { once: true });
+  whenObjectsReady(paint);
   const rank = document.createElement('div');
   rank.className = 'victory-rank';
   rank.textContent = victoryRank(v.weeks);
