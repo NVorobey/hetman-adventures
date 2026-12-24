@@ -47,9 +47,10 @@ js/teleports.js — пірамідки-телепорти (пари на кон�
 js/sprites.js   — спрайти військ (бій): атлас assets/troops.png, запасні 16×16
 assets/troops.png — 15 видів військ, піксель-арт 128×128 (атлас 5×3), 256 кольорів (tools/troops-gen.html)
 assets/overlord.png — Темний Гетьман, 128×128 (tools/overlord-gen.html)
-assets/enemy.png — ворожий воїн на карті, 128×128, 256 кольорів (tools/enemy-gen.html)
-assets/terrain.png — атлас місцевості 128×128, 256 кольорів (tools/terrain-gen.html)
-assets/hero.png — герой-вершник, піксель-арт 128×128, 256 кольорів (генератор — tools/hero-gen.html)
+js/art/         — мальована карта: noise.js (шум, кольори), tile.js і trees.js (клітинка місцевості), water.js (рухома вода),
+                  worker.js (фоновий потік), ground.js (кеш клітинок і малювання), objects.js (атлас об'єктів)
+assets/map-objects.webp — об'єкти карти: герой, ворог, місто, замки, корабель тощо
+                  (генератор — tools/map-objects-gen.html, малюнки — tools/map-objects.js, пензлі — tools/map-brush.js)
 js/battle/      — бій: engine.js (логіка), view.js (екран), outcome.js (наслідки), odds.js (оцінка шансів)
 js/screens.js   — вміст вікон найму та армії
 js/save.js      — збереження/завантаження (localStorage, файл), формат з версією
