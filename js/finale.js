@@ -7,7 +7,7 @@ import { MAP_PIECES } from './villains.js';
 import { weeksLeft } from './time.js';
 import { formatMoney } from './economy.js';
 import { TROOP_BY_ID } from './troops.js';
-import { drawSprite } from './sprites.js';
+import { drawSprite, whenTroopsReady } from './sprites.js';
 
 export const oldMapComplete = (hero) => hero.pieces.length >= MAP_PIECES;
 
@@ -35,7 +35,8 @@ export const victoryRank = (weeks) => OPTIONS.victoryRanks.find(([max]) => weeks
 
 // Світанок над узятим Темним замком: герой і його військо.
 function drawScene(canvas, army) {
-  const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, ground = H * 0.78;
+  const g = canvas.getContext('2d'), W = 560, H = 260, ground = H * 0.78;
+  g.setTransform(2, 0, 0, 2, 0, 0);
   const sky = g.createLinearGradient(0, 0, 0, ground);
   sky.addColorStop(0, '#3a2a5e'); sky.addColorStop(0.55, '#c8605a'); sky.addColorStop(1, '#ffd27a');
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
@@ -49,24 +50,14 @@ function drawScene(canvas, army) {
     g.lineTo(sx + Math.cos(a + 0.07) * W, sy + Math.sin(a + 0.07) * W); g.fill();
   }
   g.fillStyle = '#fff0b8'; g.beginPath(); g.arc(sx, sy, 54, 0, Math.PI * 2); g.fill();
-  // замок
-  g.fillStyle = '#2a2038';
-  const tower = (x, w, h) => {
-    g.fillRect(x, ground - h, w, h);
-    for (let k = 0; k < 3; k++) g.fillRect(x + k * w * 0.38, ground - h - 8, w * 0.24, 9);
-  };
-  g.fillRect(sx - 90, ground - 58, 180, 58);
-  tower(sx - 104, 38, 92); tower(sx + 66, 38, 92); tower(sx - 26, 52, 128);
-  g.fillStyle = '#ffd27a';
-  for (const [x, y] of [[-88, 70], [80, 70], [-4, 100]]) g.fillRect(sx + x, ground - y, 8, 13);
-  // прапор переможця
-  g.fillStyle = '#2a2038'; g.fillRect(sx - 2, ground - 176, 3, 48);
-  g.fillStyle = '#f2c230'; g.beginPath(); g.moveTo(sx + 1, ground - 176); g.lineTo(sx + 44, ground - 165); g.lineTo(sx + 1, ground - 153); g.fill();
-  g.fillStyle = '#4c7a3a'; g.fillRect(0, ground, W, H - ground);
-  g.fillStyle = '#5e9c45'; g.fillRect(0, ground, W, 5);
+  // узятий Темний замок із прапором переможця
+  drawObject(g, 'flagOwn', sx - 28, ground - 128, 48);
+  drawObject(g, 'castleDark', sx - 135, ground - 78, 90);
+  const grass = g.createLinearGradient(0, ground, 0, H);
+  grass.addColorStop(0, '#7da044'); grass.addColorStop(1, '#3f6428');
+  g.fillStyle = grass; g.fillRect(0, ground, W, H - ground);
   // військо позаду, герой попереду
-  g.imageSmoothingEnabled = false;
-  army.slice(0, 4).forEach((u, i) => drawSprite(g, u.troop, 4 + i * 54, ground - 62, 76));
+  army.slice(0, 4).forEach((u, i) => drawSprite(g, u.troop, 2 + i * 52, ground - 66, 92));
   drawObject(g, 'hero', W * 0.32, ground - 96, 128);
 }
 
@@ -75,10 +66,10 @@ export function buildVictoryView(state) {
   const root = document.createElement('div');
   root.className = 'victory';
   const canvas = document.createElement('canvas');
-  canvas.width = 560; canvas.height = 260;
+  canvas.width = 1120; canvas.height = 520; // удвічі щільніше за розмітку сцени 560×260
   const army = state.army.filter((u) => u.inBattle && u.count > 0);
   const paint = () => drawScene(canvas, army);
-  whenObjectsReady(paint);
+  whenObjectsReady(paint); whenTroopsReady(paint);
   const rank = document.createElement('div');
   rank.className = 'victory-rank';
   rank.textContent = victoryRank(v.weeks);

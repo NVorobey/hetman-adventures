@@ -9,6 +9,7 @@ const draw = {
   city: O.city, pyramid: O.pyramid, chest: O.chest, pier: O.pier, ship: O.ship, teleport: O.teleport, scroll: O.scroll,
   wizardGood: (g, k) => O.wizard(g, k, true), wizardEvil: (g, k) => O.wizard(g, k, false),
   castle: (g, k) => O.castle(g, k, false), castleDark: (g, k) => O.castle(g, k, true),
+  rock: O.rock,
   flagEvil: (g, k) => O.flag(g, k, false), flagOwn: (g, k) => O.flag(g, k, true),
 };
 const c = document.getElementById('c'), g = c.getContext('2d');
