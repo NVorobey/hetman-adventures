@@ -109,7 +109,8 @@ export function tickCastles(world, hoursLeft, random = Math.random) {
       if (c.army.length) { c.occupyAt = null; continue; }
       if (c.occupyAt == null) { c.occupyAt = hoursLeft - Math.round((lo + random() * (hi - lo)) * 168); continue; }
       if (hoursLeft <= c.occupyAt) {
-        const load = (c.lastLoad ?? villainLoad(VILLAIN_BY_ID[c.villain])) * OPTIONS.occupantMult;
+        const base = villainLoad(VILLAIN_BY_ID[c.villain]);
+        const load = Math.min((c.lastLoad ?? base) * OPTIONS.occupantMult, base * OPTIONS.occupantMaxMult);
         c.occupied = true;
         c.occupyAt = null;
         c.lastLoad = load;

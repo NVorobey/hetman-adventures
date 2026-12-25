@@ -25,7 +25,7 @@ export function targetsOf(index) {
   for (const v of villains) out.push({ kind: v.final ? 'Темний замок' : 'Замок', name: v.name, army: garrisonOf({ index }, v.id) });
   if (!villains[0]?.final) {
     const base = villainLoad(villains[villains.length - 1]);
-    for (const m of [2, 4, 8]) out.push({ kind: 'Розбійники', name: `×${m} (від ${villains[villains.length - 1].name})`, army: occupantArmy({ index }, base * m) });
+    for (const m of [2, 4].filter((k) => k <= OPTIONS.occupantMaxMult)) out.push({ kind: 'Розбійники', name: `×${m} (від ${villains[villains.length - 1].name})`, army: occupantArmy({ index }, base * m) });
   }
   return out;
 }

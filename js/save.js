@@ -10,7 +10,7 @@ import { emptySpells } from './spells.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 23; // 23: вороги ×1,5 і 4–5 загонів; 16–17: слабші й численніші вороги на карті; 18: сильніші гарнізони замків; 19–21: нова місцевість континентів; 22: фінал
+export const SAVE_VERSION = 24; // 24: вороги на карті ×4; 23: вороги ×1,5 і 4–5 загонів; 16–17: слабші й численніші вороги на карті; 18: сильніші гарнізони замків; 19–21: нова місцевість континентів; 22: фінал
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -176,6 +176,7 @@ function migrate(data) {
   if (data.version === 20) { data.regenUnseen = true; data.version = 21; } // ще більше суходолу, без суцільних масивів
   if (data.version === 21) { data.victory = null; data.version = 22; } // до фіналу; Темний континент догенерує completeWorld
   if (data.version === 22) { for (const m of data.world.continents) m.enemies = null; data.version = 23; } // вороги ×1,5, по 4–5 загонів
+  if (data.version === 23) { for (const m of data.world.continents) m.enemies = null; data.version = 24; } // вороги на карті ×4 (баланс)
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }
