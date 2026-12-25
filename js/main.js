@@ -244,17 +244,29 @@ function openGarrison(castle) {
   }, resumeInput);
 }
 
+// Кнопки континентів для вікон переходу. Номер — сталий порядковий номер континенту у світі (не залежить від того,
+// які карти зібрано); цифрою його й обирають. Поточний континент — у переліку, але недоступний.
+function continentButtons(indexes, go, noteOf = () => '') {
+  return indexes.map((i) => {
+    const current = i === state.world.current;
+    return {
+      number: i + 1,
+      label: CONTINENTS[i].name,
+      note: current ? 'ви зараз тут' : noteOf(i),
+      current,
+      disabled: current || !state.hero.maps.includes(i),
+      onClick() { ui.replaceClose(); go(i); },
+    };
+  });
+}
+
 // Плавання до іншого континенту: корабель припливає до порту там, герой — у місті.
 function openVoyage(city) {
   ui.open({
     heading: 'Куди пливемо?',
     text: `Карти континентів: ${state.hero.maps.length} з ${CONTINENTS.length}. Нові карти трапляються в сувоях і в доброго чарівника, а карту Темного континенту складають із частин, відібраних у лиходіїв.`,
-    buttons: CONTINENTS.map((c, i) => ({ c, i })).filter(({ i }) => i !== state.world.current).map(({ c, i }) => ({
-      label: c.name,
-      note: state.hero.maps.includes(i) ? '' : c.dark ? `частин старої карти: ${state.hero.pieces.length} з ${MAP_PIECES}` : 'немає карти',
-      disabled: !state.hero.maps.includes(i),
-      onClick() { ui.replaceClose(); sail(i); },
-    })),
+    buttons: continentButtons(CONTINENTS.map((_, i) => i), sail, (i) => (state.hero.maps.includes(i) ? ''
+      : CONTINENTS[i].dark ? `частин старої карти: ${state.hero.pieces.length} з ${MAP_PIECES}` : 'немає карти')),
     closeLabel: 'Назад',
   }, () => enterCity(city));
 }
@@ -1061,21 +1073,17 @@ function openMenu() {
 function openJump() {
   ui.open({
     heading: 'Інший континент',
-    buttons: state.hero.maps.filter((i) => i !== state.world.current).sort((a, b) => a - b).map((i) => ({
-      label: CONTINENTS[i].name,
-      onClick() {
-        ui.replaceClose();
-        if (!(state.hero.onShip && localShip(state))) { resumeInput(); return; }
-        const map = state.world.continents[i];
-        const p = topLeftWater(map);
-        enterContinent(state, i, p);
-        state.ship = { x: p.x, y: p.y, continent: i };
-        state.hero.onShip = true;
-        afterContinentChange();
-        ui.toast(`Континент «${map.name}»`);
-        resumeInput();
-      },
-    })),
+    buttons: continentButtons([...state.hero.maps].sort((a, b) => a - b), (i) => {
+      if (!(state.hero.onShip && localShip(state))) { resumeInput(); return; }
+      const map = state.world.continents[i];
+      const p = topLeftWater(map);
+      enterContinent(state, i, p);
+      state.ship = { x: p.x, y: p.y, continent: i };
+      state.hero.onShip = true;
+      afterContinentChange();
+      ui.toast(`Континент «${map.name}»`);
+      resumeInput();
+    }),
     closeLabel: 'Назад',
   }, resumeInput);
 }
