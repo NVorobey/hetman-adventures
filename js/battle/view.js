@@ -1,7 +1,7 @@
 // Екран бою: малювання поля, вибір дій гравцем, ходи комп'ютера.
 import { drawSprite } from '../sprites.js';
 import {
-  W, H, troopOf, unitAt, currentUnit, reachable, canShoot, meleeFrom, isObstacle,
+  W, H, troopOf, unitAt, currentUnit, reachable, canShoot, canShootAt, canTarget, meleeFrom, isObstacle,
   actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent,
 } from './engine.js';
 
@@ -155,11 +155,11 @@ export function createBattleView() {
     if (!isPlayerTurn()) return null;
     const u = currentUnit(b);
     const target = unitAt(b, x, y);
-    if (target && target.side === u.side) {
+    if (target && !canTarget(u, target)) { // свій керований загін
       return target !== u && selectable(b).includes(target) ? { kind: 'select', target } : null;
     }
-    if (target && target.side !== u.side) {
-      if (canShoot(b, u)) return { kind: 'shoot', target };
+    if (target) { // ворог або свій некерований
+      if (canShootAt(b, u, target)) return { kind: 'shoot', target };
       if (meleeFrom(b, u, target)) return { kind: 'attack', target };
       return null;
     }

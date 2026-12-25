@@ -53,6 +53,9 @@ const free = (b, x, y) => inField(x, y) && !b.obstacles.has(key(x, y)) && !unitA
 export const isObstacle = (b, x, y) => b.obstacles.has(key(x, y));
 export const currentUnit = (b) => b.units[b.current] ?? null;
 export const isWild = (u) => u.cap !== null && u.count > u.cap;
+// Чи можна загону att бити target: ворога — завжди, свого — лише якщо хтось із двох некерований
+// (некеровані б'ють будь-кого, а слухняні загони можуть бити своїх некерованих).
+export const canTarget = (att, target) => target !== att && (target.side !== att.side || isWild(att) || isWild(target));
 const enemySide = (s) => (s === 'A' ? 'B' : 'A');
 
 function startTurn(u) {
@@ -134,6 +137,11 @@ export const adjacentEnemies = (b, u) => alive(b, enemySide(u.side)).filter((e) 
 
 // Стрілець може стріляти, якщо є стріли і жоден ворог не стоїть поруч.
 export const canShoot = (b, u) => !!troopOf(u).shots && u.shots > 0 && adjacentEnemies(b, u).length === 0;
+
+// Чи може загін вистрілити саме в цю ціль. Впритул не стріляють: сусіднього некерованого свого б'ють врукопаш
+// (сам він стріляти по ворогах не заважає).
+export const canShootAt = (b, u, target) => canTarget(u, target) && cheb(u, target) > 1
+  && (isWild(u) ? wildCanShoot(b, u) : canShoot(b, u));
 
 // Звідки загін може атакувати ворога врукопаш: поточна клітинка або досяжна сусідня. null — не дістає.
 export function meleeFrom(b, u, enemy, reach = reachable(b, u)) {
@@ -252,7 +260,7 @@ export const hasMoved = (u) => u.movesLeft !== undefined && u.movesLeft < troopO
 export function actAttack(b, enemy) {
   const u = currentUnit(b);
   const from = meleeFrom(b, u, enemy);
-  if (!from || enemy === u || (enemy.side === u.side && !isWild(u))) return false;
+  if (!from || !canTarget(u, enemy)) return false;
   moveEvent(b, u, from.x, from.y);
   u.x = from.x; u.y = from.y;
   const uBefore = u.count, eBefore = enemy.count;
@@ -267,8 +275,7 @@ export function actAttack(b, enemy) {
 
 export function actShoot(b, enemy) {
   const u = currentUnit(b);
-  if (enemy === u || (enemy.side === u.side && !isWild(u))) return false;
-  if (!(isWild(u) ? wildCanShoot(b, u) : canShoot(b, u))) return false;
+  if (!canShootAt(b, u, enemy)) return false;
   u.shots--;
   strike(b, u, enemy, true);
   endTurn(b);
