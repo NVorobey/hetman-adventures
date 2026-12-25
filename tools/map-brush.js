@@ -4,7 +4,7 @@ export function noise(x,y,s=0){const X=Math.floor(x),Y=Math.floor(y);let u=x-X,v
  const a=hash(X,Y,s),b=hash(X+1,Y,s),c=hash(X,Y+1,s),d=hash(X+1,Y+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
 export function fbm(x,y,o=4,s=0){let a=.5,t=0,n=0;for(let i=0;i<o;i++){t+=a*noise(x,y,s+i);n+=a;a*=.5;x=x*2.03+7.1;y=y*2.03+3.7;}return t/n;}
 export const sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);};
-export const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+export const rgb=h=>h[0]==='r'?h.match(/[\d.]+/g).slice(0,3).map(Number):[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 export const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 export const css=(c,a=1)=>`rgba(${c.map(v=>Math.max(0,Math.min(255,Math.round(v)))).join(',')},${a})`;
 export const tint=(h,t)=>{const c=typeof h==='string'?rgb(h):h;return t<0?mix(c,[22,12,34],-t):mix(c,[255,244,210],t);};

@@ -44,14 +44,13 @@ js/world.js     — світ із кількох континентів, пер�
 js/villains.js  — лиходії, замки, контракти, частини карти
 js/finale.js    — фінал: стара карта, Темний континент, екран перемоги
 js/teleports.js — пірамідки-телепорти (пари на континенті)
-js/sprites.js   — спрайти військ (бій): атлас assets/troops.png, запасні 16×16
-assets/troops.png — 15 видів військ, піксель-арт 128×128 (атлас 5×3), 256 кольорів (tools/troops-gen.html)
-assets/overlord.png — Темний Гетьман, 128×128 (tools/overlord-gen.html)
+js/sprites.js   — війська: атлас assets/troops.webp, 28 клітинок по 256×256 (генератор — tools/troops-gen.html, малюнки — tools/troops-art.js)
 js/art/         — мальована карта: noise.js (шум, кольори), tile.js і trees.js (клітинка місцевості), water.js (рухома вода),
-                  worker.js (фоновий потік), ground.js (кеш клітинок і малювання), objects.js (атлас об'єктів)
+                  worker.js (фоновий потік), ground.js (кеш клітинок і малювання), objects.js (атлас об'єктів),
+                  scaled.js (копії малюнків у розмірі екрана)
 assets/map-objects.webp — об'єкти карти: герой, ворог, місто, замки, корабель тощо
                   (генератор — tools/map-objects-gen.html, малюнки — tools/map-objects.js, пензлі — tools/map-brush.js)
-js/battle/      — бій: engine.js (логіка), view.js (екран), outcome.js (наслідки), odds.js (оцінка шансів)
+js/battle/      — бій: engine.js (логіка), view.js (екран), field.js (трава поля), outcome.js (наслідки), odds.js (оцінка шансів)
 js/screens.js   — вміст вікон найму та армії
 js/save.js      — збереження/завантаження (localStorage, файл), формат з версією
 ```

@@ -1,5 +1,7 @@
 // Екран бою: малювання поля, вибір дій гравцем, ходи комп'ютера.
 import { drawSprite } from '../sprites.js';
+import { drawObject } from '../art/objects.js';
+import { createField } from './field.js';
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, canShootAt, canTarget, meleeFrom, isObstacle,
   actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent,
@@ -25,6 +27,7 @@ export function createBattleView() {
   const info = document.getElementById('battle-info');
   const logEl = document.getElementById('battle-log');
   const ctx = canvas.getContext('2d');
+  const field = createField();
   let b = null, onEnd = null, cell = 40, ox = 0, oy = 0, raf = 0, aiTimer = 0, hover = null, dark = false;
   // Стан анімації: busy — програємо події (ввід вимкнено); pos — видима позиція загону (дробова, у клітинках);
   // shown — видима кількість (до удару показуємо стару); flash — коли загін блимає; fade — згасання знищених;
@@ -143,8 +146,8 @@ export function createBattleView() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cell = Math.floor(Math.min(w / W, h / H));
-    ox = Math.floor((w - cell * W) / 2); oy = Math.floor((h - cell * H) / 2);
+    cell = Math.floor(Math.min(w / W, h / H) * dpr) / dpr; // ціле число пікселів екрана — без розмиття
+    ox = Math.floor((w - cell * W) / 2 * dpr) / dpr; oy = Math.floor((h - cell * H) / 2 * dpr) / dpr;
   }
 
   // Хід гравця — лише для керованих загонів; некеровані ходять самі.
@@ -173,29 +176,32 @@ export function createBattleView() {
     ctx.fillRect(0, 0, w, h);
     const u = b && !b.over ? currentUnit(b) : null;
     const reach = isPlayerTurn() && !busy ? reachable(b, u) : new Map();
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const px = ox + x * cell, py = oy + y * cell;
-      ctx.fillStyle = dark ? ((x + y) % 2 ? '#3d3a4a' : '#444153') : (x + y) % 2 ? '#5a9642' : '#62a048';
-      ctx.fillRect(px, py, cell, cell);
-      if (reach.has(`${x},${y}`)) { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(px, py, cell, cell); }
-      if (isObstacle(b, x, y)) drawRock(px, py);
+    field.draw(ctx, ox, oy, cell, dark);
+    for (const key of reach.keys()) { // куди можна піти
+      const [x, y] = key.split(',').map(Number), m = cell * 0.05;
+      ctx.fillStyle = 'rgba(255,244,190,0.26)'; ctx.strokeStyle = 'rgba(255,244,190,0.55)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(ox + x * cell + m, oy + y * cell + m, cell - 2 * m, cell - 2 * m, cell * 0.1); ctx.fill(); ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
-    for (let i = 0; i <= W; i++) { ctx.beginPath(); ctx.moveTo(ox + i * cell + 0.5, oy); ctx.lineTo(ox + i * cell + 0.5, oy + H * cell); ctx.stroke(); }
-    for (let i = 0; i <= H; i++) { ctx.beginPath(); ctx.moveTo(ox, oy + i * cell + 0.5); ctx.lineTo(ox + W * cell, oy + i * cell + 0.5); ctx.stroke(); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (isObstacle(b, x, y)) drawObject(ctx, 'rock', ox + x * cell, oy + y * cell, cell, { scale: 0.94, flip: (x + y) % 2 === 1 });
+    }
 
     // Свої загони, що ще не ходили в цьому раунді, — тонка жовта рамка (торкніться, щоб ходити ними).
     if (isPlayerTurn() && !busy) {
       ctx.strokeStyle = 'rgba(242,194,48,0.85)'; ctx.lineWidth = 2;
       for (const v of selectable(b)) if (v !== u) ctx.strokeRect(ox + v.x * cell + 3, oy + v.y * cell + 3, cell - 6, cell - 6);
     }
-    for (const v of b.units) if (v.count > 0 || anim.pos.has(v.id) || anim.shown.get(v.id) > 0) drawUnit(v, v === u && !busy, time);
+    // Дальні ряди першими; кількість — поверх усіх, щоб сусід знизу її не затулив.
+    const yOf = (v) => (anim.pos.get(v.id) ?? v).y;
+    const seen = b.units.filter((v) => v.count > 0 || anim.pos.has(v.id) || anim.shown.get(v.id) > 0).sort((a, z) => yOf(a) - yOf(z));
+    for (const v of seen) drawUnit(v, v === u && !busy, time);
+    for (const v of seen) drawCount(v);
     const now = performance.now();
     for (const [id, f] of anim.fade) { // знищені загони згасають
       const k = (now - f.t0) / f.ms;
       if (k >= 1 || anim.shown.get(id) > 0) { anim.fade.delete(id); continue; }
       ctx.globalAlpha = 1 - k;
-      drawUnit(unitById(id), false, time, { x: f.x, y: f.y + k * 0.15 }, 0);
+      drawUnit(unitById(id), false, time, { x: f.x, y: f.y + k * 0.15 });
       ctx.globalAlpha = 1;
     }
     for (const sh of anim.shots) drawShot(sh);
@@ -224,41 +230,36 @@ export function createBattleView() {
     ctx.strokeRect(ox - 1, oy - 1, W * cell + 2, H * cell + 2);
   }
 
-  function drawRock(px, py) {
-    ctx.fillStyle = '#7d776d';
-    ctx.beginPath();
-    ctx.moveTo(px + cell * 0.15, py + cell * 0.85);
-    ctx.lineTo(px + cell * 0.3, py + cell * 0.35);
-    ctx.lineTo(px + cell * 0.6, py + cell * 0.2);
-    ctx.lineTo(px + cell * 0.85, py + cell * 0.5);
-    ctx.lineTo(px + cell * 0.85, py + cell * 0.85);
-    ctx.fill();
-  }
-
   function drawShot(sh) {
     const x = ox + (sh.x + 0.5) * cell, y = oy + (sh.y + 0.4) * cell;
     const ang = Math.atan2(sh.y - (sh.py ?? sh.y), sh.x - (sh.px ?? sh.x - 0.01));
     ctx.save(); ctx.translate(x, y);
+    const u = cell / 100; // усе нижче — у сотих частках клітинки
+    ctx.scale(u, u); ctx.lineCap = 'round';
     if (sh.kind === 'arrow') {
-      ctx.rotate(ang); ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = Math.max(2, cell * 0.035);
-      ctx.beginPath(); ctx.moveTo(-cell * 0.22, 0); ctx.lineTo(cell * 0.18, 0); ctx.stroke();
-      ctx.fillStyle = '#b9c0c8'; ctx.beginPath(); ctx.moveTo(cell * 0.24, 0); ctx.lineTo(cell * 0.14, -cell * 0.05); ctx.lineTo(cell * 0.14, cell * 0.05); ctx.fill();
+      ctx.rotate(ang);
+      for (const [c, w] of [['#2a1a10', 5], ['#c9a26a', 2.8]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(18, 0); ctx.stroke(); }
+      ctx.fillStyle = '#efe7d2'; ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1;
+      for (const f of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-20, f * 6); ctx.lineTo(-29, f * 6); ctx.lineTo(-24, 0); ctx.fill(); ctx.stroke(); }
+      ctx.fillStyle = '#d3dce6'; ctx.beginPath(); ctx.moveTo(29, 0); ctx.lineTo(16, -5); ctx.lineTo(16, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else {
-      const r = { rock: 0.13, stone: 0.05, bullet: 0.035, orb: 0.16 }[sh.kind] * cell;
-      ctx.fillStyle = { rock: '#7d776d', stone: '#9a9a9a', bullet: '#2a2a2a', orb: '#b04dff' }[sh.kind];
-      ctx.strokeStyle = sh.kind === 'orb' ? '#e6c8ff' : '#1a1410'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, Math.max(2, r), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const r = { rock: 14, stone: 6, bullet: 4, orb: 16 }[sh.kind];
+      const [light, base, shade] = { rock: ['#c4beb6', '#8d8a86', '#4a4646'], stone: ['#d8d4cc', '#9b9a98', '#5a5858'], bullet: ['#8a8a92', '#3a3a42', '#15151a'], orb: ['#ffffff', '#b04dff', '#4a1080'] }[sh.kind];
+      if (sh.kind === 'orb') { const q = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 2); q.addColorStop(0, 'rgba(176,77,255,.6)'); q.addColorStop(1, 'rgba(176,77,255,0)'); ctx.fillStyle = q; ctx.beginPath(); ctx.arc(0, 0, r * 2, 0, 7); ctx.fill(); }
+      const q = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); q.addColorStop(0, light); q.addColorStop(0.5, base); q.addColorStop(1, shade);
+      ctx.fillStyle = q; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = sh.kind === 'orb' ? 0.1 : 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }
 
-  function drawUnit(v, active, time, at = null, shownCount = null) {
+  function drawUnit(v, active, time, at = null) {
     const t = troopOf(v);
     const p = at ?? anim.pos.get(v.id) ?? v;
     const flashAge = anim.flash.has(v.id) ? performance.now() - anim.flash.get(v.id) : Infinity;
     const shake = flashAge < 300 ? Math.sin(flashAge / 18) * cell * 0.05 * (1 - flashAge / 300) : 0;
-    v = { ...v, x: p.x + shake / cell, y: p.y, count: shownCount ?? anim.shown.get(v.id) ?? v.count };
-    const cx = ox + (v.x + 0.5) * cell, cy = oy + (v.y + 0.45) * cell, r = cell * 0.32;
+    v = { ...v, x: p.x + shake / cell, y: p.y };
+    const cx = ox + (v.x + 0.5) * cell, cy = oy + (v.y + 0.45) * cell;
     const mine = v.side === b.playerSide;
     if (active) {
       ctx.fillStyle = `rgba(242,194,48,${0.35 + 0.25 * Math.sin(time * 5)})`;
@@ -267,14 +268,14 @@ export function createBattleView() {
     const wild = isWild(v); // некерований — фіолетовий з пунктиром
     // підставка кольору сторони під спрайтом
     ctx.fillStyle = wild ? 'rgba(107,63,160,0.75)' : mine ? 'rgba(42,79,168,0.75)' : 'rgba(168,50,45,0.75)';
-    ctx.beginPath(); ctx.ellipse(cx, oy + (v.y + 0.78) * cell, cell * 0.38, cell * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, oy + (v.y + 0.8) * cell, cell * 0.41, cell * 0.14, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = wild ? '#e0b0ff' : mine ? '#9cc0ff' : '#ffb0a8'; ctx.lineWidth = 2;
     if (wild) ctx.setLineDash([4, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
-    const size = Math.floor(cell * 0.82);
+    const size = cell; // ноги малюнка — на 0,955 його висоти, ставимо їх на підставку
     const bob = Math.round(Math.sin(time * 3 + v.x + v.y) * cell * 0.015);
-    if (!drawSprite(ctx, t.id, Math.round(cx - size / 2), Math.round(oy + v.y * cell + cell * 0.02) + bob, size, v.side === 'B')) {
+    if (!drawSprite(ctx, t.id, cx - size / 2, oy + (v.y - 0.125) * cell + bob, size, v.side === 'B')) {
       ctx.fillStyle = '#fff';
       ctx.font = `700 ${Math.round(cell * 0.2)}px system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -284,14 +285,20 @@ export function createBattleView() {
       ctx.fillStyle = `rgba(255,60,40,${0.45 * (1 - flashAge / 260)})`;
       ctx.beginPath(); ctx.ellipse(cx, oy + (v.y + 0.45) * cell, cell * 0.4, cell * 0.45, 0, 0, Math.PI * 2); ctx.fill();
     }
-    if (v.count <= 0 && !at) return;
-    // кількість
+  }
+
+  // Кількість бійців — табличка кольору сторони під загоном.
+  function drawCount(u) {
+    const t = troopOf(u), p = anim.pos.get(u.id) ?? u, v = { ...u, x: p.x, y: p.y, count: anim.shown.get(u.id) ?? u.count };
+    if (v.count <= 0) return;
+    const cx = ox + (v.x + 0.5) * cell;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const label = t.single ? `♥ ${hpPercent(v)}%` : String(v.count);
     ctx.font = `600 ${Math.round(cell * 0.19)}px system-ui, sans-serif`;
     const lw = ctx.measureText(label).width + 8, lh = cell * 0.24;
-    ctx.fillStyle = 'rgba(0,0,0,0.75)';
-    ctx.fillRect(cx - lw / 2, oy + (v.y + 1) * cell - lh - 2, lw, lh);
+    ctx.fillStyle = 'rgba(16,14,22,0.85)';
+    ctx.strokeStyle = isWild(v) ? '#c08af0' : v.side === b.playerSide ? '#7fb0ff' : '#ff9488'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(cx - lw / 2, oy + (v.y + 1) * cell - lh - 2, lw, lh, lh * 0.3); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffe9a8';
     ctx.fillText(label, cx, oy + (v.y + 1) * cell - lh / 2 - 2);
   }

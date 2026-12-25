@@ -23,7 +23,6 @@ html, body {
   display: block;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
 }
 
 .hud {
@@ -220,7 +219,7 @@ html, body {
 .army-list .wild { font-size: 11px; color: #e0b0ff; }
 
 /* Портрети військ у вікнах армії та пірамідки */
-.troop-portrait { image-rendering: pixelated; background: radial-gradient(ellipse at 50% 85%, #4f8f36 0 38%, #2f4f26 70%, transparent 71%); border-radius: 8px; flex: none; }
+.troop-portrait { background: radial-gradient(ellipse at 50% 85%, #4f8f36 0 38%, #2f4f26 70%, transparent 71%); border-radius: 8px; flex: none; }
 .troop-portrait-big { width: 112px; height: 112px; border: 2px solid #c9a84a; border-radius: 10px; background: linear-gradient(#3a6b2a, #5e9c45); }
 .troop-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .troop-name { font-size: 20px; font-weight: 700; color: #f2c230; }
@@ -234,7 +233,7 @@ html, body {
 
 /* --- Перемога --- */
 .victory { margin-bottom: 12px; }
-.victory canvas { display: block; width: 100%; border: 2px solid #c9a84a; border-radius: 8px; image-rendering: pixelated; }
+.victory canvas { display: block; width: 100%; border: 2px solid #c9a84a; border-radius: 8px; }
 .victory-rank { margin: 10px 0 6px; font-size: 22px; font-weight: 700; color: #f2c230; }
 /* Огляд карти: ліве поле вгорі вільне (місцезнаходження сховане), тож кнопки стають ліворуч від годинника, а не під ним — карта більша. */
 body.overview .top-right { left: calc(8px + env(safe-area-inset-left)); flex-direction: row-reverse; justify-content: space-between; align-items: flex-start; }
