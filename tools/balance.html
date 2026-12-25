@@ -1,0 +1,64 @@
+<!-- Перевірка балансу: бої «комп'ютер проти комп'ютера» для кожного ворога, замку й розбійників континенту. -->
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Баланс — Гетьманські пригоди</title>
+<style>
+  body { margin: 0; padding: 12px; background: #1b1f2a; color: #f2e6c4; font: 14px system-ui, sans-serif; }
+  h1 { font-size: 20px; color: #f2c230; margin: 0 0 8px; }
+  .note { opacity: .75; font-size: 13px; margin: 4px 0 10px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 10px; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+  select, input, button { font: inherit; padding: 7px 9px; border-radius: 6px; border: 1px solid #c9a84a; background: #0f1219; color: #f2e6c4; }
+  button { background: #c9a84a; color: #1b1f2a; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid #333a4a; padding: 5px 4px; text-align: left; vertical-align: top; }
+  th { color: #f2c230; position: sticky; top: 0; background: #1b1f2a; }
+  td.n { text-align: right; white-space: nowrap; }
+  .army { font-size: 12px; opacity: .8; }
+  .good { color: #7dff8a; } .mid { color: #ffd23f; } .bad { color: #ff6b5e; }
+  #mine { margin: 6px 0 10px; }
+</style></head>
+<body>
+<h1>Перевірка балансу</h1>
+<div class="note">Для кожної цілі на континенті — сотні боїв, у яких за обидві сторони грає комп'ютер (гравець зазвичай грає трохи краще).
+Армія героя — 5 найсильніших військ континенту, кожного стільки, скільки дозволяє авторитет. «Авторитет для 50% / 90%» — найменший авторитет,
+з яким така армія перемагає з цим шансом.</div>
+<form id="f">
+  <label>Континент <select id="cont"></select></label>
+  <label>Авторитет героя <input id="auth" type="number" value="100" min="10" step="10" style="width:110px"></label>
+  <label>Боїв на ціль <input id="runs" type="number" value="100" min="10" max="1000" step="10" style="width:90px"></label>
+  <button id="go">Порахувати</button>
+</form>
+<div id="mine"></div>
+<table><thead><tr><th>Ціль</th><th>Сила</th><th>Шанс</th><th>Авт. 50%</th><th>Авт. 90%</th></tr></thead><tbody id="rows"></tbody></table>
+<script type="module">
+import { CONTINENTS } from '../js/continents.js';
+import { heroArmy, armyText, targetsOf, authorityFor } from './balance.js';
+import { estimateOdds } from '../js/battle/odds.js';
+import { armyLoadOf, armyValue } from '../js/enemies.js';
+const $ = (id) => document.getElementById(id);
+CONTINENTS.forEach((c, i) => $('cont').append(new Option(`${i + 1}. ${c.name}`, i)));
+const fmt = (n) => (n == null ? '—' : n.toLocaleString('uk-UA'));
+const cls = (p) => (p >= 0.75 ? 'good' : p >= 0.4 ? 'mid' : 'bad');
+const tick = () => new Promise((r) => setTimeout(r, 0));
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('go').disabled = true; $('rows').replaceChildren();
+  const idx = +$('cont').value, auth = +$('auth').value, runs = +$('runs').value;
+  const mine = heroArmy(idx, auth);
+  $('mine').textContent = `Армія героя: ${armyText(mine)} · сила ${fmt(armyLoadOf(mine))} · коштує ${fmt(armyValue(mine))} грошинок`;
+  await tick();
+  for (const t of targetsOf(idx)) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${t.kind} ${t.name}<div class="army">${armyText(t.army)}</div></td><td class="n">${fmt(armyLoadOf(t.army))}</td><td class="n">…</td><td class="n"></td><td class="n"></td>`;
+    $('rows').append(tr); await tick();
+    const p = estimateOdds(mine, t.army, false, runs);
+    tr.children[2].innerHTML = `<span class="${cls(p)}">${Math.round(p * 100)}%</span>`; await tick();
+    tr.children[3].textContent = fmt(authorityFor(idx, t.army, 0.5)); await tick();
+    tr.children[4].textContent = fmt(authorityFor(idx, t.army, 0.9)); await tick();
+  }
+  $('go').disabled = false;
+});
+</script>
+</body></html>
