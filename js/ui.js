@@ -9,6 +9,7 @@ export function createUI() {
   const toast = document.getElementById('toast');
   let onClose = null;
   let toastTimer = 0;
+  let hotkeys = new Map(); // цифра → кнопка відкритого вікна
 
   function close() {
     if (modal.hidden) return;
@@ -18,21 +19,35 @@ export function createUI() {
   }
   closeBtn.addEventListener('click', close);
 
+  // Цифри (верхній ряд і цифрова клавіатура) натискають пронумеровані кнопки. Перехоплюємо раніше за рух
+  // героя (js/input.js), інакше після закриття вікна герой пішов би в бік натиснутої цифри.
+  window.addEventListener('keydown', (e) => {
+    if (modal.hidden || e.ctrlKey || e.altKey || e.metaKey || e.target instanceof HTMLInputElement) return;
+    const el = hotkeys.get(Number(/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? NaN));
+    if (!el) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) el.click(); // на вимкненій кнопці click() нічого не робить
+  }, { capture: true });
+
   return {
     isOpen: () => !modal.hidden,
-    // buttons: [{ label, note?, onClick, disabled? }] — кнопки дій над кнопкою закриття.
+    // buttons: [{ label, note?, onClick, disabled?, number?, current? }] — кнопки дій над кнопкою закриття.
+    // number — цифра перед назвою, нею ж кнопку можна натиснути з клавіатури; current — «ви тут».
     // content — довільний DOM-вузол (наприклад, вікно найму) між текстом і кнопками.
     open({ heading, text = '', content: node = null, buttons = [], closeLabel = 'Вийти' }, closeCallback) {
       title.textContent = heading;
       body.textContent = text;
       body.hidden = !text;
       content.replaceChildren(...(node ? [node] : []));
+      hotkeys = new Map();
       actions.replaceChildren(...buttons.map((b) => {
         const el = document.createElement('button');
-        el.className = 'btn btn-wide';
+        el.className = b.current ? 'btn btn-wide btn-current' : 'btn btn-wide';
         el.disabled = !!b.disabled;
         const label = document.createElement('span');
-        label.textContent = b.label;
+        label.textContent = b.number ? `${b.number}. ${b.label}` : b.label;
+        if (b.number) hotkeys.set(b.number, el);
         el.append(label);
         if (b.note) {
           const note = document.createElement('small');
