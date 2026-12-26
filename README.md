@@ -44,13 +44,15 @@ js/world.js     — світ із кількох континентів, пер�
 js/villains.js  — лиходії, замки, контракти, частини карти
 js/finale.js    — фінал: стара карта, Темний континент, екран перемоги
 js/teleports.js — пірамідки-телепорти (пари на континенті)
-js/sprites.js   — війська: атлас assets/troops.webp, 28 клітинок по 256×256 (генератор — tools/troops-gen.html, малюнки — tools/troops-art.js)
+js/sprites.js   — війська: атлас assets/troops.webp, 28 клітинок по 256×256 (генератор — tools/troops-gen.html, малюнки — tools/troops-art.js;
+                  з них гра малює й великий портрет, тож tools/troops-art.js, map-brush.js і map-objects.js потрібні на сайті)
 js/art/         — мальована карта: noise.js (шум, кольори), tile.js і trees.js (клітинка місцевості), water.js (рухома вода),
                   worker.js (фоновий потік), ground.js (кеш клітинок і малювання), objects.js (атлас об'єктів),
                   scaled.js (копії малюнків у розмірі екрана)
 assets/map-objects.webp — об'єкти карти: герой, ворог, місто, замки, корабель тощо
                   (генератор — tools/map-objects-gen.html, малюнки — tools/map-objects.js, пензлі — tools/map-brush.js)
 js/battle/      — бій: engine.js (логіка), view.js (екран), field.js (трава поля), outcome.js (наслідки), odds.js (оцінка шансів)
+js/troop-view.js — вікно «про військо»: велике зображення й пояснені характеристики (з пірамідки)
 js/screens.js   — вміст вікон найму та армії
 js/save.js      — збереження/завантаження (localStorage, файл), формат з версією
 ```

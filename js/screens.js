@@ -6,6 +6,7 @@ import { upkeepLines, formatMoney } from './economy.js';
 import { WORKERS } from './workers.js';
 import { GOODS, buyPrice, sellPrice } from './trade.js';
 import { troopPortrait } from './sprites.js';
+import { troopKind } from './troop-view.js';
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -21,16 +22,23 @@ const LIMIT_TEXT = {
 };
 
 // Вікно найму. onHire(n) викликається після натискання «Найняти»; після цього вікно оновлюють заново.
-export function buildHireView(state, dwelling, onHire) {
+// onDetails(n) — натиснули на зображення війська; n — обрана кількість, щоб повернути її як start.
+export function buildHireView(state, dwelling, { onHire, onDetails, start = 1 }) {
   const t = TROOP_BY_ID[dwelling.troop];
   const lim = hireLimit(state, t.id, dwelling.stock);
   const root = el('div', 'hire');
   const upkeep = t.price * OPTIONS.upkeepPercent / 100;
   // Шапка: великий портрет війська і його назва.
   const top = el('div', 'troop-head');
-  top.append(troopPortrait(t.id, 112, 'troop-portrait troop-portrait-big'));
+  let n = Math.min(lim.max, start);
+  const zoom = el('button', 'troop-zoom');
+  zoom.title = 'Докладніше про військо';
+  zoom.setAttribute('aria-label', `${t.name}: велике зображення й характеристики`);
+  zoom.append(troopPortrait(t.id, 112, 'troop-portrait troop-portrait-big'), el('span', 'troop-zoom-mark', 'i'));
+  zoom.addEventListener('click', () => onDetails(n));
+  top.append(zoom);
   const title = el('div', 'troop-title');
-  title.append(el('div', 'troop-name', t.name), el('div', 'hire-note', `рівень ${t.tier}${t.shots ? ' · стріляє' : ''}${t.fly ? ' · літає' : ''}`));
+  title.append(el('div', 'troop-name', t.name), el('div', 'hire-note', troopKind(t)));
   top.append(title);
   root.append(top);
   root.append(
@@ -48,7 +56,6 @@ export function buildHireView(state, dwelling, onHire) {
     return root;
   }
 
-  let n = Math.min(lim.max, 1);
   const input = el('input');
   input.type = 'number'; input.min = '1'; input.max = String(lim.max); input.inputMode = 'numeric';
   const total = el('div', 'hire-total');

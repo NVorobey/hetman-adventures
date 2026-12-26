@@ -226,3 +226,17 @@ function brute(g, k, o) {
   if (o.human) { part('M43 14C41 30 48 48 60 50C71 46 74 30 70 22C68 28 62 27 58 27C52 27 48 24 47 14Z', '#9a5a2c', { b: 5, off: 2.6 }); hair([[46, 26], [70, 27]], [[50, 46], [66, 46]], 50, '#b8743a', 1, 4, 6); line('M57 30.4q4 1.6 8 0', '#4a2416', 1.4); part('M42 15C38 4 46 -7 58 -6C68 -5 73 2 71 8C64 3 54 4 49 8C48 12 46 14 45 17Z', '#7a4626', { b: 3.4, off: 1.8 }); }
   else { part('M52 28Q61 32 70 27Q69 34 61 34.4Q54 34 52 28Z', '#4a1a1c', { line: .8, hi: 0 }); for (const [x, f] of [[55, 1], [59.6, 1], [64, 1], [67.6, 1]]) part(`M${x - 1.6} ${o.nose ? 33.6 : 28.8}h3.2l-1.6 ${o.nose ? -6 : 3.4}Z`, '#f3ead0', { line: .4, b: .6 }); if (o.nose) { hair([[47, 1], [62, -1]], [[40, -8], [62, -10]], 36, '#3f4a22', 1.4, 4, 7); } }
 }
+
+// Зброя, роги й крила виступають за клітинку 100×100, тож малюнок трохи зменшено.
+const FIT = 0.84;
+// Крилаті ширші за решту: свій масштаб і зсув праворуч (частка клітинки).
+const OWN = { eagles: [0.76, 0.12], griffins: [0.78, 0.13], dragons: [0.72, 0.07] };
+
+// Військо на прозорому полотні size×size: для атласу (troops-gen.html) і великих портретів у грі (js/sprites.js).
+export function paintTroop(id, size) {
+  const cell = document.createElement('canvas'), q = cell.getContext('2d'), [fit, dx] = OWN[id] ?? [FIT, 0.08], k = size / 100 * fit;
+  cell.width = cell.height = size;
+  q.translate(size * dx, size * (0.98 - 0.96 * fit)); q.scale(k, k);
+  TROOPS[id](q, k);
+  return cell;
+}

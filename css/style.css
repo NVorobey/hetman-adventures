@@ -239,3 +239,20 @@ html, body {
 /* Огляд карти: ліве поле вгорі вільне (місцезнаходження сховане), тож кнопки стають ліворуч від годинника, а не під ним — карта більша. */
 body.overview .top-right { left: calc(8px + env(safe-area-inset-left)); flex-direction: row-reverse; justify-content: space-between; align-items: flex-start; }
 body.overview .top-buttons { grid-template-columns: repeat(2, auto); }
+
+/* --- Про військо: велике зображення й характеристики --- */
+.troop-zoom { position: relative; flex: none; padding: 0; border: 0; border-radius: 10px; background: none; line-height: 0; cursor: pointer; }
+.troop-zoom:hover .troop-portrait, .troop-zoom:focus-visible .troop-portrait { border-color: #f2c230; }
+.troop-zoom-mark { position: absolute; right: 7px; bottom: 7px; width: 22px; height: 22px; border-radius: 50%; background: #c9a84a; color: #1b1f2a;
+  font: italic 700 15px/22px Georgia, serif; text-align: center; }
+.troop-view { cursor: pointer; margin-bottom: 14px; text-align: left; }
+.troop-portrait-full { display: block; width: min(320px, 100%, 45vh); aspect-ratio: 1; margin: 0 auto; border: 2px solid #c9a84a; border-radius: 12px;
+  background: linear-gradient(#3a6b2a, #5e9c45); }
+.troop-kind { margin: 8px 0 4px; text-align: center; font-size: 15px; }
+.troop-view h3 { margin: 14px 0 2px; font-size: 16px; color: #f2c230; }
+.troop-facts { margin: 0; }
+.troop-facts > div { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.troop-facts dt { font-size: 15px; }
+.troop-facts dd { margin: 0; }
+.troop-facts .troop-value { font-weight: 700; text-align: right; }
+.troop-facts .troop-fact-note { grid-column: 1 / -1; font-size: 13px; line-height: 1.35; opacity: 0.75; }
