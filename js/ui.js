@@ -39,6 +39,7 @@ export function createUI() {
     // number — цифра перед назвою, нею ж кнопку можна натиснути з клавіатури; current — «ви тут».
     // fromTop — прокрутити вікно догори (інакше лишається прокрутка попереднього вікна).
     // closeOnClick — вікно закриває клік або тап будь-де (прокрутка пальцем кліком не вважається).
+    // closeLabel: null — без кнопки закриття (content має власні кнопки); Esc однаково закриває.
     // content — довільний DOM-вузол (наприклад, вікно найму) між текстом і кнопками.
     open({ heading, text = '', content: node = null, buttons = [], closeLabel = 'Вийти', fromTop = false, closeOnClick = false }, closeCallback) {
       title.textContent = heading;
@@ -62,7 +63,8 @@ export function createUI() {
         el.addEventListener('click', () => b.onClick());
         return el;
       }));
-      closeBtn.textContent = closeLabel;
+      closeBtn.hidden = closeLabel === null;
+      closeBtn.textContent = closeLabel ?? '';
       onClose = closeCallback ?? null;
       modal.hidden = false;
       anyClick = closeOnClick;

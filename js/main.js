@@ -31,6 +31,7 @@ import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
+import { buildIntroView, needsIntro, markIntroSeen } from './intro.js';
 import { buildTroopView } from './troop-view.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView, buildGarrisonView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
@@ -1038,6 +1039,17 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) autos
 const describe = (slot) => describeSave(readSlot(slot), weeksLeft);
 const resumeInput = () => input.setEnabled(!isTimeOver(state.clock));
 
+// Вступ для нових гравців: сам — на початку першої гри, далі — з меню.
+function openIntro(doneLabel) {
+  input.setEnabled(false);
+  ui.open({
+    heading: 'Як грати',
+    content: buildIntroView({ onDone: ui.close, doneLabel }),
+    closeLabel: null,
+    fromTop: true,
+  }, () => { markIntroSeen(); resumeInput(); });
+}
+
 function openMenu() {
   if (ui.isOpen()) return;
   if (overviewOpen) toggleOverview(false);
@@ -1081,6 +1093,7 @@ function openMenu() {
           .then((data) => { loadData(data); ui.toast('Гру завантажено з файлу'); })
           .catch((e) => ui.toast(`Помилка: ${e.message}`));
       } },
+      { label: 'Як грати', note: 'мета гри, рух, військо, бій', onClick() { ui.replaceClose(); openIntro('Повернутися до гри'); } },
     ],
   }, resumeInput);
 }
@@ -1145,5 +1158,6 @@ if (autoData) {
   try { loadData(autoData); resumed = true; } catch (e) { console.warn('Автозбереження пошкоджене', e); }
 }
 if (!resumed) newGame();
-else ui.toast('Продовжуємо гру (автозбереження)');
+else if (!needsIntro(state.clock)) ui.toast('Продовжуємо гру (автозбереження)');
+if (needsIntro(state.clock)) openIntro();
 requestAnimationFrame(frame);
