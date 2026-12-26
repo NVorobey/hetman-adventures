@@ -8,8 +8,8 @@ const MAX_SIZE = 256;   // найбільша клітинка в пікселя
 const CACHE_LIMIT = 260; // клітинок у пам'яті (≈ 65 МБ за найбільшого розміру)
 const AHEAD = 3;        // на скільки клітинок за краєм вікна готуємо наперед
 const PER_WORKER = 2;   // завдань у потоку водночас: більше — нові (ближчі) чекали б за старими
-const FLAT = { g: '#658f38', d: '#d0ab6d', F: '#2c4a26', M: '#7d7066', h: '#9a6a3c', v: '#9a6a3c', H: '#9a6a3c', V: '#9a6a3c' };
-const FLAT_DARK = { g: '#5b5a66', d: '#8a7a78', F: '#33323f', M: '#7d7690', h: '#6d6070', v: '#6d6070', H: '#6d6070', V: '#6d6070' };
+const FLAT = { g: '#658f38', d: '#d0ab6d', F: '#2c4a26', M: '#7d7066', h: '#9a6a3c', v: '#9a6a3c', H: '#9a6a3c', V: '#9a6a3c', a: '#9a6a3c', b: '#9a6a3c', A: '#9a6a3c', B: '#9a6a3c' };
+const FLAT_DARK = { g: '#5b5a66', d: '#8a7a78', F: '#33323f', M: '#7d7690', h: '#6d6070', v: '#6d6070', H: '#6d6070', V: '#6d6070', a: '#6d6070', b: '#6d6070', A: '#6d6070', B: '#6d6070' };
 
 export function createGround() {
   const cache = new Map();  // ключ → зображення (порядок — від найдавніше вживаного)
@@ -107,7 +107,7 @@ export function createGround() {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'medium';
-    if (visible.some((j) => j.near.includes('W') || /[hv]/.test(j.near))) {
+    if (visible.some((j) => j.near.includes('W') || /[hvab]/.test(j.near))) {
       ctx.fillStyle = dark ? '#262a48' : '#235c86';
       ctx.fillRect(sx(x0), sy(y0), sx(x1 + 1) - sx(x0), sy(y1 + 1) - sy(y0));
       if (water) {

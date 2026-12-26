@@ -10,6 +10,11 @@ export const TERRAIN = {
   // Мости вздовж (вертикальні): будуються, коли герой стоїть над клітинкою або під нею.
   bridgeV:  { id: 'bridgeV',  name: 'Міст',    passable: true,  color: '#9a6a3c' },
   sandBridgeV: { id: 'sandBridgeV', name: 'Міст', passable: true, color: '#9a6a3c' },
+  // Мости навскіс: D — згори ліворуч донизу праворуч (\), U — знизу ліворуч догори праворуч (/).
+  bridgeD:  { id: 'bridgeD',  name: 'Міст',    passable: true,  color: '#9a6a3c' },
+  bridgeU:  { id: 'bridgeU',  name: 'Міст',    passable: true,  color: '#9a6a3c' },
+  sandBridgeD: { id: 'sandBridgeD', name: 'Міст', passable: true, color: '#9a6a3c' },
+  sandBridgeU: { id: 'sandBridgeU', name: 'Міст', passable: true, color: '#9a6a3c' },
   forest:   { id: 'forest',   name: 'Ліс',     passable: false, color: '#3f7a35' },
   mountain: { id: 'mountain', name: 'Гори',    passable: false, color: '#8a8378' },
   water:    { id: 'water',    name: 'Вода',    passable: false, color: '#2f5f9e' },
@@ -26,6 +31,10 @@ export const TERRAIN_BY_CHAR = {
   '#': TERRAIN.sandBridge,
   '|': TERRAIN.bridgeV,
   '!': TERRAIN.sandBridgeV,
+  '\\': TERRAIN.bridgeD,
+  '/': TERRAIN.bridgeU,
+  '%': TERRAIN.sandBridgeD,
+  '&': TERRAIN.sandBridgeU,
   'T': TERRAIN.forest,
   '^': TERRAIN.mountain,
   '~': TERRAIN.water,
@@ -36,7 +45,7 @@ export function stepHours(terrain) {
   return terrain.slow ? OPTIONS.desertStepHours : OPTIONS.stepHours;
 }
 
-// Мости: над водою (корабель пропливає під ними) і над піском; h — поперек (схід-захід), v — вздовж.
-export const WATER_BRIDGES = ['bridge', 'bridgeV'];
-export const BRIDGES = ['bridge', 'bridgeV', 'sandBridge', 'sandBridgeV'];
+// Мости: над водою (корабель пропливає під ними) і над піском; без літери — поперек (схід-захід), V — вздовж, D і U — навскіс.
+export const WATER_BRIDGES = ['bridge', 'bridgeV', 'bridgeD', 'bridgeU'];
+export const BRIDGES = [...WATER_BRIDGES, 'sandBridge', 'sandBridgeV', 'sandBridgeD', 'sandBridgeU'];
 export const isBridge = (id) => BRIDGES.includes(id);
