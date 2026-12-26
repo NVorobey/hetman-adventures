@@ -39,3 +39,21 @@ export function troopPortrait(id, size = 48, cls = 'troop-portrait') {
   whenTroopsReady(() => drawSprite(c.getContext('2d'), id, 0, 0, c.width));
   return c;
 }
+
+// Великий портрет: клітинка атласу замала й розмилася б, тож одразу показуємо її, а тоді малюємо військо наново
+// в потрібному розмірі. Малюнки вантажимо лише тут; якщо не вдалося (офлайн) — лишається атлас.
+export function bigTroopPortrait(id, size) {
+  const c = troopPortrait(id, size, 'troop-portrait-full');
+  c.style.width = c.style.height = ''; // розмір — у css, щоб уміщалось на телефоні
+  // Малювання триває до пів секунди, тож спершу даємо вікну з'явитися.
+  const shown = new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+  Promise.all([import('../tools/troops-art.js'), shown]).then(([{ paintTroop }]) => {
+    const sharp = paintTroop(id, c.width);
+    whenTroopsReady(() => {
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height);
+      g.drawImage(sharp, 0, 0);
+    });
+  }).catch(() => {});
+  return c;
+}

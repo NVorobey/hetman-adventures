@@ -30,6 +30,7 @@ import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
+import { buildTroopView } from './troop-view.js';
 import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView, buildGarrisonView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
 import {
@@ -474,18 +475,31 @@ function takeScroll(scroll) {
 // Після вікна, де минав час (найм), показуємо тижневі звіти, якщо тиждень скінчився.
 const afterAction = () => showWeekReports(() => input.setEnabled(!isTimeOver(state.clock)));
 
-function enterDwelling(d) {
+// Велике зображення й характеристики війська; після закриття — назад у пірамідку.
+function openTroopInfo(troopId, back) {
+  const t = TROOP_BY_ID[troopId];
+  ui.replaceClose();
+  ui.open({ heading: t.name, content: buildTroopView(t), closeLabel: 'Назад', fromTop: true }, back);
+}
+
+// start — кількість у полі найму.
+function enterDwelling(d, start = 1) {
   input.setEnabled(false);
   ui.open({
     heading: 'Пірамідка',
-    content: buildHireView(state, d, (n) => {
-      const cost = hire(state, d, n);
-      spendTime(OPTIONS.stepHours); // найм — дія, забирає годину
-      updateClock();
-      autosaveSoon();
-      ui.toast(`Найнято: ${troopName(d)} × ${formatMoney(n)} за ${formatMoney(cost)}`);
-      ui.replaceClose();
-      enterDwelling(d); // оновити вікно
+    fromTop: true,
+    content: buildHireView(state, d, {
+      start,
+      onDetails: (n) => openTroopInfo(d.troop, () => enterDwelling(d, n)),
+      onHire: (n) => {
+        const cost = hire(state, d, n);
+        spendTime(OPTIONS.stepHours); // найм — дія, забирає годину
+        updateClock();
+        autosaveSoon();
+        ui.toast(`Найнято: ${troopName(d)} × ${formatMoney(n)} за ${formatMoney(cost)}`);
+        ui.replaceClose();
+        enterDwelling(d); // оновити вікно
+      },
     }),
   }, afterAction);
 }

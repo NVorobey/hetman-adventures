@@ -2,20 +2,12 @@
      полотно зберегти як assets/troops.webp. -->
 <!DOCTYPE html><html><body style="margin:0;background:#1b1f2a"><canvas id="c"></canvas>
 <script type="module">
-import { TROOPS } from './troops-art.js';
+import { paintTroop } from './troops-art.js';
 import { TROOP_ATLAS, ATLAS_CELL, ATLAS_COLS } from '../js/sprites.js';
 const c = document.getElementById('c'), g = c.getContext('2d');
 c.width = ATLAS_COLS * ATLAS_CELL; c.height = Math.ceil(TROOP_ATLAS.length / ATLAS_COLS) * ATLAS_CELL;
-// Зброя, роги й крила виступають за клітинку 100×100, тож малюнок трохи зменшено.
-const FIT = 0.84;
-// Крилаті ширші за решту: свій масштаб і зсув праворуч (частка клітинки).
-const OWN = { eagles: [0.76, 0.12], griffins: [0.78, 0.13], dragons: [0.72, 0.07] };
 TROOP_ATLAS.forEach((id, i) => {
-  const cell = document.createElement('canvas'), q = cell.getContext('2d'), [fit, dx] = OWN[id] ?? [FIT, 0.08], k = ATLAS_CELL / 100 * fit;
-  cell.width = cell.height = ATLAS_CELL;
-  q.translate(ATLAS_CELL * dx, ATLAS_CELL * (0.98 - 0.96 * fit)); q.scale(k, k);
-  TROOPS[id](q, k);
-  g.drawImage(cell, (i % ATLAS_COLS) * ATLAS_CELL, Math.floor(i / ATLAS_COLS) * ATLAS_CELL);
+  g.drawImage(paintTroop(id, ATLAS_CELL), (i % ATLAS_COLS) * ATLAS_CELL, Math.floor(i / ATLAS_COLS) * ATLAS_CELL);
 });
 document.title = 'done';
 </script></body></html>

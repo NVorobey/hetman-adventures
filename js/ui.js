@@ -34,8 +34,9 @@ export function createUI() {
     isOpen: () => !modal.hidden,
     // buttons: [{ label, note?, onClick, disabled?, number?, current? }] — кнопки дій над кнопкою закриття.
     // number — цифра перед назвою, нею ж кнопку можна натиснути з клавіатури; current — «ви тут».
+    // fromTop — прокрутити вікно догори (інакше лишається прокрутка попереднього вікна).
     // content — довільний DOM-вузол (наприклад, вікно найму) між текстом і кнопками.
-    open({ heading, text = '', content: node = null, buttons = [], closeLabel = 'Вийти' }, closeCallback) {
+    open({ heading, text = '', content: node = null, buttons = [], closeLabel = 'Вийти', fromTop = false }, closeCallback) {
       title.textContent = heading;
       body.textContent = text;
       body.hidden = !text;
@@ -60,7 +61,8 @@ export function createUI() {
       closeBtn.textContent = closeLabel;
       onClose = closeCallback ?? null;
       modal.hidden = false;
-      (actions.querySelector('button:not(:disabled)') ?? content.querySelector('button:not(:disabled)') ?? closeBtn)
+      if (fromTop) modal.firstElementChild.scrollTop = 0;
+      (actions.querySelector('button:not(:disabled)') ?? content.querySelector('button:not(:disabled):not(.troop-zoom)') ?? closeBtn)
         .focus({ preventScroll: true });
     },
     close,
