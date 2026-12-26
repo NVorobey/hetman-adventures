@@ -5,7 +5,7 @@
 // Бойові характеристики (на одного солдата): hp — здоров'я, dmg — шкода врукопаш [мін, макс],
 // att / def — атака й захист, speed — клітинок за хід (для літаючих — дальність польоту),
 // fly — літають; regen — загін поповнюється, коли знищує ворожий загін або б'є без втрат (див. battle/engine.js);
-// shots / shot — кількість пострілів за бій і шкода пострілу [мін, макс].
+// magicImmune — шкода від чар не діє; shots / shot — кількість пострілів за бій і шкода пострілу [мін, макс].
 export const TROOPS = [
   { id: 'peasants',    name: 'Селяни',        tier: 1, price: 3 ,   hp: 1,   dmg: [1, 1],   att: 1,  def: 1,  speed: 1 },
   { id: 'slingers',    name: 'Пращники',      tier: 1, price: 4 ,   hp: 1,   dmg: [1, 1],   att: 1,  def: 1,  speed: 2, shots: 6, shot: [1, 2] },
@@ -33,7 +33,7 @@ export const TROOPS = [
   { id: 'cyclopes',    name: 'Циклопи',       tier: 5, price: 500 , hp: 100, dmg: [12, 20], att: 9,  def: 10, speed: 2 },
   { id: 'griffins',    name: 'Грифони',       tier: 5, price: 450,  hp: 85,  dmg: [10, 16], att: 9,  def: 7,  speed: 5, fly: true },
   { id: 'mary',        name: 'Мари',          tier: 5, price: 470,  hp: 70,  dmg: [10, 18], att: 9,  def: 6,  speed: 5, fly: true },
-  { id: 'dragons',     name: 'Змії-горинищі', tier: 6, price: 1000, hp: 200, dmg: [25, 50], att: 12, def: 9,  speed: 1, fly: true },
+  { id: 'dragons',     name: 'Змії-горинищі', tier: 6, price: 1000, hp: 200, dmg: [25, 50], att: 12, def: 9,  speed: 1, fly: true, magicImmune: true }, // шкідливі чари не діють (крига діє)
 ];
 
 // Володар Темного замку: один боєць, що вартий цілого війська. Не наймається й не трапляється на карті, тому не в TROOPS.

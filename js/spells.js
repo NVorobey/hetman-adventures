@@ -1,4 +1,4 @@
-// Чари героя. Два типи: на марші (по карті) і в бою (згодом). Чари купуються в містах і одноразові.
+// Чари героя. Два типи: на марші (по карті) і в бою (battle/spells.js). Чари купуються в містах і одноразові.
 // Сила чар може залежати від магічної сили героя (hero.magic).
 import { OPTIONS } from './config.js';
 
@@ -9,6 +9,19 @@ export const SPELLS = [
     text: 'зносить ворожі загони з сусідніх клітинок (замість них десь з\'являються нові)' },
   { id: 'attention', name: 'Струнко', type: 'march', price: 300,
     text: 'вороги в радіусі 2 завмирають і припиняють переслідування' },
+  // Бойові чари (див. battle/spells.js і docs/battle.md). target: enemy — ворожий загін, own — свій, cell — вільна клітинка.
+  { id: 'lightning', name: 'Блискавка', type: 'battle', price: 600, target: 'enemy',
+    text: 'б\'є один ворожий загін; шкода — магічна сила × 20' },
+  { id: 'fireball', name: 'Вогняна куля', type: 'battle', price: 900, target: 'enemy',
+    text: 'вибух по ворожому загону та сусідніх ворогах; шкода кожному — магічна сила × 12' },
+  { id: 'ice', name: 'Крижані кайдани', type: 'battle', price: 500, target: 'enemy',
+    text: 'ворожий загін пропускає свій наступний хід і не відповідає на удари' },
+  { id: 'stoneskin', name: 'Кам\'яна шкіра', type: 'battle', price: 700, target: 'own',
+    text: 'свій загін не отримує шкоди до свого наступного ходу' },
+  { id: 'livewater', name: 'Жива вода', type: 'battle', price: 800, target: 'own',
+    text: 'лікує свій загін і повертає загиблих (не більше, ніж було на початку бою); магічна сила × 25 здоров\'я' },
+  { id: 'leap', name: 'Перенесення', type: 'battle', price: 400, target: 'own',
+    text: 'переносить свій загін у будь-яку вільну клітинку; хід загону не забирає' },
 ];
 export const SPELL_BY_ID = Object.fromEntries(SPELLS.map((s) => [s.id, s]));
 export const emptySpells = () => Object.fromEntries(SPELLS.map((s) => [s.id, 0]));

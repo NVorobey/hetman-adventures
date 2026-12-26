@@ -636,9 +636,12 @@ function startBattle(enemy, mine, enemyAttacks, castle = null) {
   const side = enemyAttacks ? 'B' : 'A';
   const b = enemyAttacks ? createBattle(enemyStart, start, 'B') : createBattle(start, enemyStart, 'A');
   state.hero.refusals = 0; // бій перериває серію відмов
+  b.spells = Object.fromEntries(SPELLS.filter((sp) => sp.type === 'battle').map((sp) => [sp.id, state.spells[sp.id] ?? 0]));
+  b.magic = state.hero.magic;
   state.battle = b; // для налагодження з консолі (не зберігається)
   battleView.start(b, (result) => {
     state.battle = null;
+    for (const [id, n] of Object.entries(b.spellsUsed)) state.spells[id] = Math.max(0, (state.spells[id] ?? 0) - n); // витрачені бойові чари
     const rep = applyOutcome(state, enemy, result, {
       mine: start, left: survivors(b, side), enemyStart, enemyLeft: survivors(b, side === 'A' ? 'B' : 'A'),
     });

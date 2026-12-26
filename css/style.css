@@ -193,6 +193,13 @@ html, body {
 .battle-info { text-align: center; font-weight: 600; color: #f2c230; min-height: 1.3em; }
 .battle-log { white-space: pre-line; font-size: 13px; line-height: 1.35; min-height: 3.9em; opacity: 0.85; text-align: center; }
 .battle-actions { display: flex; gap: 6px; justify-content: center; }
+.battle-spells { position: absolute; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(420px, calc(100% - 16px)); max-height: 70%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+  padding: 10px; background: #232838; border: 2px solid #c9a84a; border-radius: 10px; z-index: 5; }
+.battle-spells[hidden] { display: none; }
+.battle-spells-head { text-align: center; font-weight: 600; color: #f2c230; }
+.battle-spells .btn { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 8px 10px; }
+.battle-spells .btn small { opacity: 0.8; font-size: 12px; }
 .battle-actions .btn { flex: 0 1 140px; min-width: 0; padding: 10px 2px; font-size: 14px; line-height: 1.15; }
 
 /* Кнопки праворуч угорі — сіткою по 3 в ряд, щоб не залазили на карту на телефоні. */

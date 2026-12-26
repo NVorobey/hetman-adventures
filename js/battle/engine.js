@@ -19,7 +19,8 @@ const ROWS = [2, 3, 1, 4, 0, 5];
 export function createBattle(squadsA, squadsB, playerSide, random = Math.random) {
   const b = {
     units: [], obstacles: new Set(), playerSide, random,
-    nextSide: 'A', current: null, log: [], over: null,
+    nextSide: 'A', current: null, log: [], over: null, round: 0,
+    spells: {}, spellsUsed: {}, magic: 0, castRound: -1, // бойові чари героя (див. battle/spells.js)
     events: [], // для анімації: { type: 'move' | 'hit' | 'regen', … } — екран бою забирає й програє їх
   };
   const place = (squads, side, x) => {
@@ -58,15 +59,19 @@ export const isWild = (u) => u.cap !== null && u.count > u.cap;
 export const canTarget = (att, target) => target !== att && (target.side !== att.side || isWild(att) || isWild(target));
 const enemySide = (s) => (s === 'A' ? 'B' : 'A');
 
+// Крижані кайдани: загін пропускає хід у раунді skipRound і до того не відповідає на удари.
+export const isIced = (b, u) => u.skipRound != null && u.skipRound >= b.round;
+
 function startTurn(u) {
   u.retaliated = false; // відповідь — раз між власними ходами
   u.defending = false;
+  u.stone = false; // кам'яна шкіра діє до наступного ходу загону
   u.movesLeft = troopOf(u).speed;
 }
 
 function nextTurn(b) {
-  const waiting = (side) => alive(b, side).filter((u) => !u.acted);
-  const newRound = () => { for (const u of b.units) u.acted = false; };
+  const waiting = (side) => alive(b, side).filter((u) => !u.acted && u.skipRound !== b.round);
+  const newRound = () => { for (const u of b.units) u.acted = false; b.round++; };
   let side = b.nextSide;
   if (b.opening) {
     side = 'A';
@@ -86,7 +91,7 @@ export function selectable(b) {
   const u = currentUnit(b);
   if (!u || b.over || u.side !== b.playerSide) return [];
   if (hasMoved(u)) return [];
-  return alive(b, u.side).filter((v) => !v.acted && !isWild(v));
+  return alive(b, u.side).filter((v) => !v.acted && !isWild(v) && v.skipRound !== b.round);
 }
 
 export function selectUnit(b, v) {
@@ -97,12 +102,17 @@ export function selectUnit(b, v) {
   return true;
 }
 
+// Чи скінчився бій (котрась сторона знищена). Повертає true, якщо так.
+export function checkOver(b) {
+  if (!alive(b, 'A').length) b.over = { winner: 'B' };
+  else if (!alive(b, 'B').length) b.over = { winner: 'A' };
+  return !!b.over;
+}
+
 function endTurn(b) {
   const u = currentUnit(b);
   if (u) u.acted = true;
-  if (!alive(b, 'A').length) b.over = { winner: 'B' };
-  else if (!alive(b, 'B').length) b.over = { winner: 'A' };
-  else nextTurn(b);
+  if (!checkOver(b)) nextTurn(b);
 }
 
 // Клітинки, куди загін може піти: Map("x,y" → відстань).
@@ -169,7 +179,7 @@ function damage(b, att, def, ranged) {
 }
 
 // Наносить шкоду; повертає кількість загиблих.
-function hurt(def, dmg) {
+export function hurt(def, dmg) {
   const hp = troopOf(def).hp;
   const total = (def.count - 1) * hp + def.hpTop - dmg;
   const before = def.count;
@@ -180,13 +190,18 @@ function hurt(def, dmg) {
 }
 
 // У журналі ворожі загони позначаємо, щоб не плутати однакові війська.
-const nameOf = (b, u) => `${troopOf(u).name}${u.side === b.playerSide ? '' : ' (ворог)'}`;
+export const nameOf = (b, u) => `${troopOf(u).name}${u.side === b.playerSide ? '' : ' (ворог)'}`;
 
 // Для володаря-одинака дієслова в однині, а замість «поранені» — скільки здоров'я лишилось.
-const verb = (u, many, one) => (troopOf(u).single ? one : many);
+export const verb = (u, many, one) => (troopOf(u).single ? one : many);
 export const hpPercent = (u) => Math.max(1, Math.round(((u.count - 1) * troopOf(u).hp + u.hpTop) / (u.startCount * troopOf(u).hp) * 100));
 
 function strike(b, att, def, ranged) {
+  if (def.stone) { // кам'яна шкіра: удар не шкодить
+    b.events.push({ type: 'hit', att: att.id, def: def.id, ranged, killed: 0, before: def.count, after: def.count, hp: hpPercent(def), stone: true });
+    b.log.push(`${nameOf(b, att)} ${ranged ? verb(att, 'стріляють у', 'стріляє у') : verb(att, 'б\u2019ють', 'б\u2019є')} ${nameOf(b, def)}: кам\u2019яна шкіра — без шкоди`);
+    return 0;
+  }
   const dmg = damage(b, att, def, ranged);
   const wasWild = isWild(def);
   const before = def.count;
@@ -266,7 +281,7 @@ export function actAttack(b, enemy) {
   const uBefore = u.count, eBefore = enemy.count;
   const killed = strike(b, u, enemy, false);
   let back = 0;
-  if (enemy.count > 0 && !enemy.retaliated) { enemy.retaliated = true; back = strike(b, enemy, u, false); }
+  if (enemy.count > 0 && !enemy.retaliated && !isIced(b, enemy)) { enemy.retaliated = true; back = strike(b, enemy, u, false); }
   regenerate(b, u, killed, enemy, enemy.count === 0, eBefore, uBefore - u.count);
   if (back) regenerate(b, enemy, back, u, u.count === 0, u.count + back, killed);
   endTurn(b);

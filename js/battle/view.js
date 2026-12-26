@@ -4,8 +4,9 @@ import { drawObject } from '../art/objects.js';
 import { createField } from './field.js';
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, canShootAt, canTarget, meleeFrom, isObstacle,
-  actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent,
+  actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent, isIced,
 } from './engine.js';
+import { BATTLE_SPELLS, canCast, castBattleSpell, spellTargets, freeCells, spellPower } from './spells.js';
 
 const AI_DELAY = 550; // мс між ходами комп'ютера (без анімації)
 
@@ -33,7 +34,12 @@ export function createBattleView() {
   // shown — видима кількість (до удару показуємо стару); flash — коли загін блимає; fade — згасання знищених;
   // shots — снаряди в польоті; floats — числа, що спливають.
   let busy = false;
-  const anim = { pos: new Map(), shown: new Map(), flash: new Map(), fade: new Map(), shots: [], floats: [] };
+  const anim = { pos: new Map(), shown: new Map(), flash: new Map(), fade: new Map(), shots: [], floats: [], fx: [] };
+  // Бойові чари: aim — чари, для яких гравець вибирає ціль ({ id, unit? } — для «Перенесення» спершу загін, потім клітинка).
+  let aim = null;
+  const spellPanel = document.createElement('div');
+  spellPanel.className = 'battle-spells'; spellPanel.hidden = true;
+  root.appendChild(spellPanel);
   const speedK = () => [0, 1, 0.5][getAnimSpeed()];
 
   // Плавна зміна від 0 до 1 за ms мілісекунд; fn(k) викликається щокадру.
@@ -62,9 +68,15 @@ export function createBattleView() {
       if (e.type === 'move' && !anim.pos.has(e.unit)) anim.pos.set(e.unit, { ...e.path[0] });
       if (e.type === 'hit' && !anim.shown.has(e.def)) anim.shown.set(e.def, e.before);
       if (e.type === 'regen' && !anim.shown.has(e.unit)) anim.shown.set(e.unit, e.before);
+      if (e.type === 'spell') {
+        for (const h of e.hits) if (!anim.shown.has(h.def)) anim.shown.set(h.def, h.before);
+        if (e.heal && !anim.shown.has(e.heal.unit)) anim.shown.set(e.heal.unit, e.heal.before);
+        if (e.move && !anim.pos.has(e.move.unit)) anim.pos.set(e.move.unit, { ...e.move.from });
+      }
     }
     for (const e of evs) {
-      if (e.type === 'move') await playMove(e, k);
+      if (e.type === 'spell') await playSpell(e, k);
+      else if (e.type === 'move') await playMove(e, k);
       else if (e.type === 'hit') await playHit(e, k);
       else if (e.type === 'regen') {
         anim.shown.set(e.unit, e.after);
@@ -75,6 +87,35 @@ export function createBattleView() {
     }
     anim.pos.clear(); anim.shown.clear();
     busy = false;
+  }
+
+  // Чари: спершу видимий ефект, потім удари / лікування / переліт.
+  async function playSpell(e, k) {
+    const fx = (kind, at, ms) => { anim.fx.push({ kind, x: at.x, y: at.y, t0: performance.now(), ms }); return sleepMs(ms); };
+    if (e.spell === 'leap') {
+      await fx('leap', e.move.from, 260 * k);
+      await playMove({ unit: e.move.unit, path: [e.move.from, e.move.to], fly: true }, k);
+      return void await fx('leap', e.move.to, 260 * k);
+    }
+    const kind = e.spell;
+    if (kind === 'fireball') { // куля летить згори до цілі
+      const shot = { x: e.at.x, y: -1, kind: 'fire' };
+      anim.shots.push(shot);
+      await tween(320 * k, (q) => { shot.px = shot.x; shot.py = shot.y; shot.y = -1 + (e.at.y + 1) * q; });
+      anim.shots.splice(anim.shots.indexOf(shot), 1);
+    }
+    const wait = fx(kind, e.at, ({ lightning: 380, fireball: 480, ice: 520, stoneskin: 520, livewater: 560 })[kind] * k);
+    await sleepMs(150 * k);
+    for (const h of e.hits) impact(h);
+    if (e.heal) {
+      anim.shown.set(e.heal.unit, e.heal.after);
+      const p = centerOf(e.heal.unit);
+      anim.floats.push({ x: p.x, y: p.y, text: e.heal.gain > 0 ? `+${e.heal.gain}` : '♥', color: '#7dff8a', t0: performance.now() });
+    }
+    await wait;
+    const gone = e.hits.find((h) => h.after === 0);
+    if (gone) for (const h of e.hits) if (h.after === 0) { const p = centerOf(h.def); anim.fade.set(h.def, { x: p.x, y: p.y, t0: performance.now(), ms: 450 * k }); }
+    await sleepMs((gone ? 300 : 120) * k);
   }
 
   async function playMove(e, k) {
@@ -128,7 +169,7 @@ export function createBattleView() {
     anim.shown.set(e.def, e.after);
     anim.flash.set(e.def, performance.now());
     const p = centerOf(e.def), single = troopOf(unitById(e.def)).single;
-    const text = single ? (e.after ? `${e.hp}%` : '✖') : e.killed ? `−${e.killed}` : '0';
+    const text = e.stone ? '🛡' : e.immune ? 'імунітет' : single ? (e.after ? `${e.hp}%` : '✖') : e.killed ? `−${e.killed}` : '0';
     anim.floats.push({ x: p.x, y: p.y, text, color: e.killed || single ? '#ff6b5e' : '#d8d8d8', t0: performance.now() });
   }
 
@@ -156,6 +197,11 @@ export function createBattleView() {
   // Що станеться, якщо гравець торкнеться клітинки.
   function actionAt(x, y) {
     if (!isPlayerTurn()) return null;
+    if (aim) { // вибір цілі для чар
+      const t = unitAt(b, x, y);
+      if (aim.id === 'leap' && aim.unit) return freeCells(b).some((c) => c.x === x && c.y === y) ? { kind: 'spell', x, y } : null;
+      return t && spellTargets(b, aim.id).includes(t) ? { kind: 'spell', target: t } : null;
+    }
     const u = currentUnit(b);
     const target = unitAt(b, x, y);
     if (target && !canTarget(u, target)) { // свій керований загін
@@ -175,7 +221,7 @@ export function createBattleView() {
     ctx.fillStyle = '#1b1f2a';
     ctx.fillRect(0, 0, w, h);
     const u = b && !b.over ? currentUnit(b) : null;
-    const reach = isPlayerTurn() && !busy ? reachable(b, u) : new Map();
+    const reach = isPlayerTurn() && !busy && !aim ? reachable(b, u) : new Map();
     field.draw(ctx, ox, oy, cell, dark);
     for (const key of reach.keys()) { // куди можна піти
       const [x, y] = key.split(',').map(Number), m = cell * 0.05;
@@ -186,8 +232,14 @@ export function createBattleView() {
       if (isObstacle(b, x, y)) drawObject(ctx, 'rock', ox + x * cell, oy + y * cell, cell, { scale: 0.94, flip: (x + y) % 2 === 1 });
     }
 
+    // Ціль чар — фіолетова рамка.
+    if (aim && !busy) {
+      ctx.strokeStyle = 'rgba(200,140,255,0.95)'; ctx.fillStyle = 'rgba(200,140,255,0.18)'; ctx.lineWidth = 2.5;
+      const cells = aim.id === 'leap' && aim.unit ? freeCells(b) : spellTargets(b, aim.id);
+      for (const c of cells) { ctx.fillRect(ox + c.x * cell + 2, oy + c.y * cell + 2, cell - 4, cell - 4); ctx.strokeRect(ox + c.x * cell + 2, oy + c.y * cell + 2, cell - 4, cell - 4); }
+    }
     // Свої загони, що ще не ходили в цьому раунді, — тонка жовта рамка (торкніться, щоб ходити ними).
-    if (isPlayerTurn() && !busy) {
+    if (isPlayerTurn() && !busy && !aim) {
       ctx.strokeStyle = 'rgba(242,194,48,0.85)'; ctx.lineWidth = 2;
       for (const v of selectable(b)) if (v !== u) ctx.strokeRect(ox + v.x * cell + 3, oy + v.y * cell + 3, cell - 6, cell - 6);
     }
@@ -205,6 +257,8 @@ export function createBattleView() {
       ctx.globalAlpha = 1;
     }
     for (const sh of anim.shots) drawShot(sh);
+    anim.fx = anim.fx.filter((f) => now - f.t0 < f.ms);
+    for (const f of anim.fx) drawFx(f, (now - f.t0) / f.ms);
     anim.floats = anim.floats.filter((f) => now - f.t0 < 1000);
     for (const f of anim.floats) { // числа втрат / поповнення спливають угору
       const k = (now - f.t0) / 1000;
@@ -221,13 +275,49 @@ export function createBattleView() {
     if (hover && !busy) {
       const a = actionAt(hover.x, hover.y);
       if (a && a.kind !== 'move') {
-        ctx.strokeStyle = a.kind === 'shoot' ? '#ffd23f' : a.kind === 'select' ? '#9cc0ff' : '#ff4d4d';
+        ctx.strokeStyle = a.kind === 'spell' ? '#e0b0ff' : a.kind === 'shoot' ? '#ffd23f' : a.kind === 'select' ? '#9cc0ff' : '#ff4d4d';
         ctx.lineWidth = 3;
         ctx.strokeRect(ox + hover.x * cell + 2, oy + hover.y * cell + 2, cell - 4, cell - 4);
       }
     }
     ctx.strokeStyle = '#c9a84a'; ctx.lineWidth = 2;
     ctx.strokeRect(ox - 1, oy - 1, W * cell + 2, H * cell + 2);
+  }
+
+  // Видимі ефекти чар (k — від 0 до 1).
+  function drawFx(f, k) {
+    const cx = ox + (f.x + 0.5) * cell, cy = oy + (f.y + 0.45) * cell;
+    ctx.save();
+    if (f.kind === 'lightning') { // зигзаг згори
+      ctx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+      const seed = Math.floor(performance.now() / 60);
+      for (const [c, w] of [['rgba(150,190,255,0.6)', cell * 0.16], ['#ffffff', cell * 0.05]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(cx, oy - cell * 0.2);
+        for (let i = 1; i <= 6; i++) ctx.lineTo(cx + (i < 6 ? Math.sin(seed * 7 + i * 13) * cell * 0.3 : 0), oy - cell * 0.2 + (cy - oy + cell * 0.2) * i / 6);
+        ctx.stroke();
+      }
+    } else if (f.kind === 'fireball') { // вибух на 3×3
+      const r = cell * (0.4 + 1.2 * k);
+      const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+      g.addColorStop(0, `rgba(255,240,180,${1 - k})`); g.addColorStop(0.5, `rgba(255,140,40,${0.8 * (1 - k)})`); g.addColorStop(1, 'rgba(200,40,20,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+    } else if (f.kind === 'ice' || f.kind === 'stoneskin' || f.kind === 'livewater') {
+      const col = { ice: '150,220,255', stoneskin: '190,180,165', livewater: '120,255,150' }[f.kind];
+      ctx.globalAlpha = Math.sin(Math.PI * k);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cell * 0.6);
+      g.addColorStop(0, `rgba(${col},0.75)`); g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, cell * 0.6, 0, 7); ctx.fill();
+      ctx.strokeStyle = `rgba(${col},1)`; ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) { // іскри
+        const a = i * Math.PI / 3 + k * 2, rr = cell * (0.2 + 0.3 * k);
+        ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr - (f.kind === 'livewater' ? k * cell * 0.3 : 0), cell * 0.04, 0, 7); ctx.stroke();
+      }
+    } else if (f.kind === 'leap') {
+      ctx.globalAlpha = Math.sin(Math.PI * k);
+      ctx.strokeStyle = '#e0b0ff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(cx, oy + (f.y + 0.8) * cell, cell * 0.45 * (0.5 + k), cell * 0.16 * (0.5 + k), 0, 0, 7); ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawShot(sh) {
@@ -242,6 +332,10 @@ export function createBattleView() {
       ctx.fillStyle = '#efe7d2'; ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1;
       for (const f of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-20, f * 6); ctx.lineTo(-29, f * 6); ctx.lineTo(-24, 0); ctx.fill(); ctx.stroke(); }
       ctx.fillStyle = '#d3dce6'; ctx.beginPath(); ctx.moveTo(29, 0); ctx.lineTo(16, -5); ctx.lineTo(16, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (sh.kind === 'fire') {
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
+      g.addColorStop(0, '#fff6c0'); g.addColorStop(0.4, '#ff9a2a'); g.addColorStop(1, 'rgba(220,50,20,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 26, 0, 7); ctx.fill();
     } else {
       const r = { rock: 14, stone: 6, bullet: 4, orb: 16 }[sh.kind];
       const [light, base, shade] = { rock: ['#c4beb6', '#8d8a86', '#4a4646'], stone: ['#d8d4cc', '#9b9a98', '#5a5858'], bullet: ['#8a8a92', '#3a3a42', '#15151a'], orb: ['#ffffff', '#b04dff', '#4a1080'] }[sh.kind];
@@ -281,6 +375,16 @@ export function createBattleView() {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(t.name.slice(0, 3), cx, cy);
     }
+    if (v.stone) { // кам'яна шкіра — сіре кільце
+      ctx.strokeStyle = 'rgba(200,190,175,0.95)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(cx, oy + (v.y + 0.45) * cell, cell * 0.38, cell * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (isIced(b, v)) { // скуті кригою
+      ctx.fillStyle = 'rgba(150,220,255,0.28)';
+      ctx.beginPath(); ctx.ellipse(cx, oy + (v.y + 0.45) * cell, cell * 0.38, cell * 0.44, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.font = `${Math.round(cell * 0.24)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#d8f2ff'; ctx.fillText('❄', ox + (v.x + 0.85) * cell, oy + (v.y + 0.15) * cell);
+    }
     if (flashAge < 260) { // удар — червоний спалах
       ctx.fillStyle = `rgba(255,60,40,${0.45 * (1 - flashAge / 260)})`;
       ctx.beginPath(); ctx.ellipse(cx, oy + (v.y + 0.45) * cell, cell * 0.4, cell * 0.45, 0, 0, Math.PI * 2); ctx.fill();
@@ -307,6 +411,13 @@ export function createBattleView() {
     logEl.textContent = b.log.slice(-3).join('\n');
     if (b.over) { info.textContent = 'Бій закінчено'; return; }
     const u = currentUnit(b), t = troopOf(u);
+    if (aim) {
+      const sp = BATTLE_SPELLS.find((s) => s.id === aim.id);
+      info.textContent = `Чари «${sp.name}»: ${aim.id === 'leap' ? (aim.unit ? 'виберіть вільну клітинку' : 'виберіть свій загін')
+        : sp.target === 'enemy' ? 'виберіть ворожий загін' : 'виберіть свій загін'} (фіолетова рамка)`;
+      updateButtons();
+      return;
+    }
     const who = isWild(u) ? `Некеровані (слухаються до ${u.cap})` : u.side === b.playerSide ? 'Ваш хід' : 'Хід ворога';
     const extra = (t.shots ? ` · стріл: ${u.shots}${canShoot(b, u) ? '' : ' (ворог поруч — лише врукопаш)'}` : '')
       + (hasMoved(u) ? ` · кроків лишилось: ${u.movesLeft} («Чекати» — завершити хід)` : '');
@@ -317,7 +428,36 @@ export function createBattleView() {
   }
 
   function updateButtons() {
-    for (const btn of root.querySelectorAll('[data-act]')) btn.disabled = busy || !isPlayerTurn();
+    for (const btn of root.querySelectorAll('[data-act]')) btn.disabled = busy || !isPlayerTurn() || (!!aim && btn.dataset.act !== 'spell');
+    const sb = root.querySelector('[data-act="spell"]');
+    if (sb) {
+      sb.textContent = aim ? 'Скасувати' : 'Чари';
+      if (!aim && !busy && isPlayerTurn() && !canCast(b)) sb.disabled = true;
+    }
+  }
+
+  // Список бойових чар (кількість у запасі, сила).
+  function openSpellPanel() {
+    spellPanel.replaceChildren();
+    const head = document.createElement('div');
+    head.className = 'battle-spells-head';
+    head.textContent = `Чари (магічна сила ${b.magic}; одні чари за раунд)`;
+    spellPanel.appendChild(head);
+    for (const sp of BATTLE_SPELLS) {
+      const n = b.spells[sp.id] ?? 0;
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      const pow = spellPower(b, sp.id);
+      btn.innerHTML = `<span><b>${sp.name}</b> × ${n}</span><small>${sp.text.replace(/магічна сила × \d+/, `${pow}`)}</small>`;
+      btn.disabled = !n || !spellTargets(b, sp.id).length;
+      btn.addEventListener('click', () => { spellPanel.hidden = true; aim = { id: sp.id }; updateInfo(); });
+      spellPanel.appendChild(btn);
+    }
+    const close = document.createElement('button');
+    close.className = 'btn'; close.textContent = 'Закрити';
+    close.addEventListener('click', () => { spellPanel.hidden = true; });
+    spellPanel.appendChild(close);
+    spellPanel.hidden = false;
   }
 
   // Після кожної дії: програємо анімацію, потім оновлюємо підказки й передаємо хід.
@@ -334,6 +474,7 @@ export function createBattleView() {
     clearTimeout(aiTimer);
     cancelAnimationFrame(raf);
     root.hidden = true;
+    aim = null; spellPanel.hidden = true;
     const cb = onEnd; onEnd = null;
     cb?.(result);
   }
@@ -351,6 +492,13 @@ export function createBattleView() {
     if (!c || busy) return;
     const a = actionAt(c.x, c.y);
     if (!a) return;
+    if (a.kind === 'spell') {
+      if (aim.id === 'leap' && !aim.unit) { aim.unit = a.target; updateInfo(); return; }
+      const ok = aim.id === 'leap' ? castBattleSpell(b, 'leap', aim.unit, { x: a.x, y: a.y }) : castBattleSpell(b, aim.id, a.target);
+      aim = null;
+      if (ok) step(); else updateInfo();
+      return;
+    }
     if (a.kind === 'select') { selectUnit(b, a.target); updateInfo(); return; }
     if (a.kind === 'move') actMove(b, a.x, a.y, true);
     else if (a.kind === 'attack') actAttack(b, a.target);
@@ -361,6 +509,10 @@ export function createBattleView() {
     btn.addEventListener('click', () => {
       if (!isPlayerTurn() || busy) return;
       const act = btn.dataset.act;
+      if (act === 'spell') {
+        if (aim) { aim = null; updateInfo(); } else if (canCast(b)) openSpellPanel();
+        return;
+      }
       if (act === 'wait') { actWait(b); step(); }
       else if (act === 'defend') { actDefend(b); step(); }
       else if (act === 'end') { actEndTurn(b); step(); }
@@ -377,8 +529,8 @@ export function createBattleView() {
     // Запускає бій; onFinish(result: 'win' | 'lose' | 'retreat'). onDark — поле Темного континенту.
     start(battle, onFinish, onDark = false) {
       dark = onDark;
-      b = battle; onEnd = onFinish; hover = null; busy = false;
-      anim.pos.clear(); anim.shown.clear(); anim.flash.clear(); anim.fade.clear(); anim.shots.length = 0; anim.floats.length = 0;
+      b = battle; onEnd = onFinish; hover = null; busy = false; aim = null; spellPanel.hidden = true;
+      anim.pos.clear(); anim.shown.clear(); anim.flash.clear(); anim.fade.clear(); anim.shots.length = 0; anim.floats.length = 0; anim.fx.length = 0;
       root.hidden = false;
       const rb = root.querySelector('[data-act="retreat"]');
       delete rb.dataset.armed; rb.textContent = 'Відступити';
