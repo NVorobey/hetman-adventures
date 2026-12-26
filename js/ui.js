@@ -71,6 +71,9 @@ export function createUI() {
         .focus({ preventScroll: true });
     },
     close,
+    // Прокрутка вікна: прочитати й відновити, коли повертаємося в попереднє вікно.
+    getScroll: () => modal.firstElementChild.scrollTop,
+    setScroll: (top) => { modal.firstElementChild.scrollTop = top; },
     // Закрити без виклику колбека (коли одразу відкриваємо інше вікно).
     replaceClose() { onClose = null; modal.hidden = true; },
     // Коротке повідомлення внизу екрана.
