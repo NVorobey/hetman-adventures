@@ -479,7 +479,7 @@ const afterAction = () => showWeekReports(() => input.setEnabled(!isTimeOver(sta
 function openTroopInfo(troopId, back) {
   const t = TROOP_BY_ID[troopId];
   ui.replaceClose();
-  ui.open({ heading: t.name, content: buildTroopView(t), closeLabel: 'Назад', fromTop: true }, back);
+  ui.open({ heading: t.name, content: buildTroopView(t), closeLabel: 'Назад', fromTop: true, closeOnClick: true }, back);
 }
 
 // start — кількість у полі найму.

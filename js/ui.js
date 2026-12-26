@@ -8,6 +8,7 @@ export function createUI() {
   const closeBtn = document.getElementById('modal-close');
   const toast = document.getElementById('toast');
   let onClose = null;
+  let anyClick = false; // closeOnClick відкритого вікна
   let toastTimer = 0;
   let hotkeys = new Map(); // цифра → кнопка відкритого вікна
 
@@ -18,6 +19,8 @@ export function createUI() {
     f?.();
   }
   closeBtn.addEventListener('click', close);
+  // Клік, що відкрив це вікно, теж спливає сюди, але його кнопки вже немає на сторінці — такий пропускаємо.
+  modal.addEventListener('click', (e) => { if (anyClick && e.target.isConnected) close(); });
 
   // Цифри (верхній ряд і цифрова клавіатура) натискають пронумеровані кнопки. Перехоплюємо раніше за рух
   // героя (js/input.js), інакше після закриття вікна герой пішов би в бік натиснутої цифри.
@@ -35,8 +38,9 @@ export function createUI() {
     // buttons: [{ label, note?, onClick, disabled?, number?, current? }] — кнопки дій над кнопкою закриття.
     // number — цифра перед назвою, нею ж кнопку можна натиснути з клавіатури; current — «ви тут».
     // fromTop — прокрутити вікно догори (інакше лишається прокрутка попереднього вікна).
+    // closeOnClick — вікно закриває клік або тап будь-де (прокрутка пальцем кліком не вважається).
     // content — довільний DOM-вузол (наприклад, вікно найму) між текстом і кнопками.
-    open({ heading, text = '', content: node = null, buttons = [], closeLabel = 'Вийти', fromTop = false }, closeCallback) {
+    open({ heading, text = '', content: node = null, buttons = [], closeLabel = 'Вийти', fromTop = false, closeOnClick = false }, closeCallback) {
       title.textContent = heading;
       body.textContent = text;
       body.hidden = !text;
@@ -61,6 +65,7 @@ export function createUI() {
       closeBtn.textContent = closeLabel;
       onClose = closeCallback ?? null;
       modal.hidden = false;
+      anyClick = closeOnClick;
       if (fromTop) modal.firstElementChild.scrollTop = 0;
       (actions.querySelector('button:not(:disabled)') ?? content.querySelector('button:not(:disabled):not(.troop-zoom)') ?? closeBtn)
         .focus({ preventScroll: true });
