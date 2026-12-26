@@ -77,8 +77,9 @@ export function buildHireView(state, dwelling, { onHire, onDetails, start = 1 })
   return root;
 }
 
-// Огляд армії. onDismiss(troopId) — розпустити загін; onToggle(troopId) — бій ⇄ запас.
-export function buildArmyView(state, onDismiss, onToggle) {
+// Огляд армії. onDismiss(troopId) — розпустити загін; onToggle(troopId) — бій ⇄ запас;
+// onDetails(troopId) — натиснули на зображення або назву війська.
+export function buildArmyView(state, onDismiss, onToggle, onDetails) {
   const root = el('div', 'hire');
   root.append(el('div', '', `Авторитет: ${formatMoney(state.hero.authority)} — це межа ваги для кожного загону окремо`));
   root.append(el('div', 'hire-note', 'Загін, більший за «Макс.», некерований: у бою ходить сам і може атакувати своїх.'));
@@ -99,8 +100,11 @@ export function buildArmyView(state, onDismiss, onToggle) {
     const tr = el('tr');
     const wild = l.count > authorityCap(state.hero, l.troop);
     const nameTd = el('td');
-    const cell = el('div', 'troop-cell');
+    const cell = el('button', 'troop-cell troop-zoom');
+    cell.title = 'Докладніше про військо';
+    cell.setAttribute('aria-label', `${l.name}: велике зображення й характеристики`);
     cell.append(troopPortrait(l.troop, 32), el('span', '', l.name));
+    cell.addEventListener('click', () => onDetails(l.troop));
     nameTd.append(cell);
     if (wild) { nameTd.append(el('div', 'wild', 'некеровані')); nameTd.title = 'Авторитету не вистачає — у бою діють самі'; }
     tr.append(nameTd, el('td', '', formatMoney(l.count)),
@@ -126,7 +130,7 @@ export function buildArmyView(state, onDismiss, onToggle) {
     tr.append(td);
     table.append(tr);
   }
-  root.append(table, el('div', 'hire-note', `«У бою» / «Запас» — змінити склад; ✕ — розпустити (двічі). Запас у бою викликати не можна.`),
+  root.append(table, el('div', 'hire-note', `Натисніть на військо, щоб побачити його характеристики. «У бою» / «Запас» — змінити склад; ✕ — розпустити (двічі). Запас у бою викликати не можна.`),
     el('div', 'hire-total', `Утримання армії: ${formatMoney(lines.reduce((a, l) => a + l.total, 0))} на тиждень`));
   return root;
 }

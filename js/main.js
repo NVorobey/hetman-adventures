@@ -475,11 +475,12 @@ function takeScroll(scroll) {
 // Після вікна, де минав час (найм), показуємо тижневі звіти, якщо тиждень скінчився.
 const afterAction = () => showWeekReports(() => input.setEnabled(!isTimeOver(state.clock)));
 
-// Велике зображення й характеристики війська; після закриття — назад у пірамідку.
+// Велике зображення й характеристики війська; після закриття back() відкриває попереднє вікно (пірамідку чи армію) на тому ж місці прокрутки.
 function openTroopInfo(troopId, back) {
-  const t = TROOP_BY_ID[troopId];
+  const t = TROOP_BY_ID[troopId], scroll = ui.getScroll();
   ui.replaceClose();
-  ui.open({ heading: t.name, content: buildTroopView(t), closeLabel: 'Назад', fromTop: true, closeOnClick: true }, back);
+  ui.open({ heading: t.name, content: buildTroopView(t), closeLabel: 'Назад', fromTop: true, closeOnClick: true },
+    () => { back(); ui.setScroll(scroll); });
 }
 
 // start — кількість у полі найму.
@@ -521,7 +522,7 @@ function openArmy() {
       autosaveSoon();
       ui.replaceClose();
       openArmy();
-    }),
+    }, (troopId) => openTroopInfo(troopId, openArmy)),
     closeLabel: 'Повернутися',
   }, () => input.setEnabled(!isTimeOver(state.clock)));
 }
