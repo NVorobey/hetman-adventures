@@ -53,6 +53,7 @@ assets/map-objects.webp — об'єкти карти: герой, ворог, м
                   (генератор — tools/map-objects-gen.html, малюнки — tools/map-objects.js, пензлі — tools/map-brush.js)
 js/battle/      — бій: engine.js (логіка), view.js (екран), field.js (трава поля), outcome.js (наслідки), odds.js (оцінка шансів)
 js/troop-view.js — вікно «про військо»: велике зображення й пояснені характеристики (з пірамідки й вікна армії)
+js/intro.js     — вступ для нових гравців (перший запуск і «Меню» → «Як грати»)
 js/screens.js   — вміст вікон найму та армії
 js/stats.js     — статистика: позначки часу в грі для Umami (відвідування рахує скрипт в index.html)
 js/save.js      — збереження/завантаження (localStorage, файл), формат з версією
