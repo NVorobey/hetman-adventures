@@ -42,7 +42,7 @@ function kit(g, k) {
   K.bow = (x, y, s = 1, c = WOOD, drawn = true) => { if (drawn) K.bowString(x, y, s); K.at(x, y, 0, s, () => { const d = 'M-8 -31C2 -24 7 -12 5 0C7 12 2 24 -8 31'; line(d, '#25160d', 4); line(d, c, 2.7); line('M-7 -30C2 -23 6 -12 4.4 0', css(tint(c, .5)), .8, .8); part(seg(3, -4, 4.6, 8), '#5b3520', { line: .5, b: 1 }); }); if (drawn) K.arrow(x, y, s); };
   K.bowString = (x, y, s = 1) => K.at(x, y, 0, s, () => line('M-8 -31L-17 0L-8 31', '#efe7d2', .7));
   K.arrow = (x, y, s = 1) => K.at(x, y, 0, s, () => { K.stick(-17, 0, 15, 0, 1.1, '#c9a26a'); part('M14 -2.6L22 0L14 2.6Z', '#d3dce6', { b: 1, line: .6 }); for (const f of [-1, 1]) part(`M-17 0l5 0l-3 ${f * 3}l-5 0Z`, '#efe7d2', { line: .4, b: .6 }); });
-  K.shield = (x, y, r, c, o = {}) => { ell(x, y, r * .86, r, c, { b: 6, off: 3 }); line(`M${x} ${y - r}a${r * .86} ${r} 0 1 0 .1 0`, '#2a2024', 2.8); line(`M${x} ${y - r}a${r * .86} ${r} 0 1 0 .1 0`, o.rim ?? STEEL, 1.7); if (o.fn) o.fn(); ell(x, y, r * .24, r * .27, o.boss ?? STEEL, { b: 2, off: 1 }); };
+  K.shield = (x, y, r, c, o = {}) => { ell(x, y, r * .86, r, c, { b: 6, off: 3 }); line(`M${x} ${y - r}a${r * .86} ${r} 0 1 0 .1 0`, '#2a2024', 2.8); line(`M${x} ${y - r}a${r * .86} ${r} 0 1 0 .1 0`, o.rim ?? STEEL, 1.7); if (o.fn) o.fn(); if (o.boss !== null) ell(x, y, r * .24, r * .27, o.boss ?? STEEL, { b: 2, off: 1 }); };
   K.quiver = (x, y, rot = 18) => K.at(x, y, rot, 1, () => { for (const d of [-2.6, 0, 2.6]) { line(`M${d} 0V-12`, '#c9a26a', 1); part(`M${d - 1.4} -9l1.4 -5l1.4 5v3h-2.8Z`, d ? '#efe7d2' : '#c93a30', { line: .4, b: .7 }); } part('M-5 -5h10l-1 26q-4 3 -8 0Z', '#7a4a26', { b: 3, off: 1.5 }); line('M-4.8 -1h9.6M-4 16h8', GOLD, 1); });
   // кольчуга й інші візерунки для тулуба
   K.mail = (c = STEEL) => (q) => { for (let y = 30, j = 0; y < 90; y += 2, j++) for (let x = 25 + (j % 2) * 1.2; x < 75; x += 2.4) { q.strokeStyle = css(tint(c, -.55), .8); q.lineWidth = .55; q.beginPath(); q.arc(x, y, 1.15, .2, 2.9); q.stroke(); q.strokeStyle = 'rgba(255,255,255,.35)'; q.beginPath(); q.arc(x, y - .5, 1.1, .5, 2.6); q.stroke(); } };
@@ -63,11 +63,15 @@ export const TROOPS = {
     part('M39 33L58 56L55 59L38 37Z', '#7a4a26', { b: 1.6, off: .8 }); part('M28 56q8 -4 15 0q3 12 -2 17q-7 3 -13 0q-4 -7 0 -17Z', '#8a5a30', { b: 4, off: 2 }); part('M27.6 56.6q8 -4 16 0l-1 7q-7 3 -14 0Z', '#a06c3c', { b: 2, off: 1 }); for (const [x, y] of [[31, 55], [35.4, 53.6], [39.6, 55]]) ell(x, y, 2.6, 2.3, '#9b9a98', { b: 1.2, off: .6, line: .5 });
     line('M67 21C74 8 84 4 91 9', '#2a1a10', 1.8); line('M67 21C78 18 86 14 92 11', '#2a1a10', 1.8); line('M67 21C74 8 84 4 91 9M67 21C78 18 86 14 92 11', '#a5753f', .9); part('M86 6q6 -2 9 3q-1 6 -7 6Z', '#6d4526', { b: 1.6, off: .8 }); ell(91.4, 9, 3.7, 3.4, '#a5a3a0', { b: 2, off: 1 });
     K.arm([57, 38, 67, 34, 66.4, 23], '#cfc09a'); K.head({ hair: '#6b4a2a' }); part('M42 23C40 12 46 10 51 10C57 10 60 14 59 18C54 16 50 17 47 18C46 21 45 24 44 27Z', '#7a5430', { b: 3, off: 1.4 }); part('M42 17Q50 13 59.6 16.4L59.8 19Q50 16 42 20Z', '#b8322a', { b: 1.2, off: .6, line: .6 }); part('M42.6 18l-7 3l2 1.4l-3 4l8 -5Z', '#b8322a', { b: 1.2, line: .5 }); },
-  militia(g, k) { const K = kit(g, k), { part, line } = K; K.ground(); K.legs('#574a36', '#3f2a1c');
+  militia(g, k) { const K = kit(g, k), { part, line } = K; K.ground();
+    // Стоїть до нас правим боком: щит на лівій (дальній) руці, тож він за тулубом і повернутий до нас внутрішнім боком;
+    // спис — у правій, ближній.
+    K.shield(74, 56, 15.5, '#7a4e29', { boss: null, fn: () => { for (const x of [-7, -2.4, 2.4, 7]) line(`M${74 + x} 43.6v24.8`, '#4a2c16', .7, .8); line('M64.4 51.4H83.6M64.4 61.6H83.6', '#4f321e', 2.6); } });
+    K.backArm([57, 40, 64, 53, 74, 56.4], '#6f7a3e', null); line('M77.6 51.6V61.4', '#25160d', 3); line('M77.6 51.6V61.4', '#a5753f', 1.8); K.ell(77, 56.6, 3.4, 3.5, '#b7886a', { b: 1.8, off: .9 });
+    K.legs('#574a36', '#3f2a1c');
     K.torso('#6f7a3e', { hem: 74, fn: (q) => { q.strokeStyle = 'rgba(30,34,10,.5)'; q.lineWidth = .7; for (let i = -8; i < 14; i++) { q.beginPath(); q.moveTo(20 + i * 6, 25); q.lineTo(60 + i * 6, 85); q.moveTo(70 - i * 6, 25); q.lineTo(30 - i * 6, 85); q.stroke(); } } }); K.belt('#4f321e', 58, 4.4);
-    K.spear(72, 50, 0, 40, 43); K.arm([57, 38, 63, 49, 70.6, 47], '#6f7a3e'); part('M55 33q8 -1 8 8l-9 3Z', '#7d5432', { b: 2, off: 1 });
-    K.head(); K.stache(HAIR, 4); part('M41.6 20C41 8 46 5 51 5C57 5 60.4 10 60 18.4Z', '#8b96a3', { b: 4, off: 2, hi: .7 }); part('M39.6 18.6Q51 14.6 62.6 17.4L62.8 20.4Q51 18 39.8 21.6Z', '#a9b4c0', { b: 1.4, off: .7 }); line('M51 5.4V16', '#dfe7ef', .9, .8);
-    K.shield(37, 55, 15, '#8a5a30', { fn: () => { for (const x of [-7, -2.4, 2.4, 7]) line(`M${37 + x} 43v24`, '#4a2c16', .7, .8); line('M27 47L47 63M27 63L47 47', '#c9b26a', 1.4, .9); } }); },
+    K.spear(66.5, 50, 0, 40, 43); K.arm([50, 39, 53, 51, 65, 47.6], '#6f7a3e'); part('M44.4 41C43.6 35 47 32.6 50.4 33C54.4 33.4 56.6 37 56 42.4Q50 44.6 44.4 41Z', '#7d5432', { b: 2, off: 1 });
+    K.head(); K.stache(HAIR, 4); part('M41.6 20C41 8 46 5 51 5C57 5 60.4 10 60 18.4Z', '#8b96a3', { b: 4, off: 2, hi: .7 }); part('M39.6 18.6Q51 14.6 62.6 17.4L62.8 20.4Q51 18 39.8 21.6Z', '#a9b4c0', { b: 1.4, off: .7 }); line('M51 5.4V16', '#dfe7ef', .9, .8); },
   archers(g, k) { const K = kit(g, k), { part, line } = K; K.ground(); K.quiver(37, 38, -18); K.legs('#6b5636', '#47301e');
     K.torso('#4f7a38', { hem: 74 }); line('M40 36L59 58', '#5b3a20', 2.2); K.belt('#4f321e', 57, 4); K.bow(77, 44, 1, WOOD, false); K.arm([57, 38, 66, 43, 78, 44], '#4f7a38'); part('M69 40.4l6 1.2v5.4l-6 -.4Z', '#6d4526', { b: 1.2, line: .6 });
     K.bowString(77, 44); K.arrow(77, 44); // поверх лівої руки, але під пальцями правої
