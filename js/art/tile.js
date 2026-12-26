@@ -10,8 +10,8 @@ export const CELL = {
   bridgeD: 'a', bridgeU: 'b', sandBridgeD: 'A', sandBridgeU: 'B',
 };
 const GROUND = { h: 'W', v: 'W', a: 'W', b: 'W', H: 'd', V: 'd', A: 'd', B: 'd' }; // що під мостом
-// Які сусіди впливають на вигляд клітинки: стовпчики x−2…x+2, рядки y−1…y+2 (гори й дерева знизу заходять угору).
-export const NEAR = { left: 2, top: 1, cols: 5, rows: 4 };
+// Які сусіди впливають на вигляд клітинки: стовпчики x−2…x+2, рядки y−2…y+2 (гори, дерева й мости заходять із сусідніх клітинок).
+export const NEAR = { left: 2, top: 2, cols: 5, rows: 5 };
 
 const GRASS1 = rgb('#47702c'), GRASS2 = rgb('#6f9a3c'), GRASS3 = rgb('#9db455'), DIRT = rgb('#8d7347'), FLOOR = rgb('#2c4a26');
 const SAND = rgb('#dcbc7e'), SAND2 = rgb('#bd935a'), WET = rgb('#9b8258'), SHALLOW = rgb('#4fa3a6'), FOAM = [238, 246, 240];
@@ -224,80 +224,140 @@ function paintDesert(g, tx, ty, T) {
   g.restore();
 }
 
-// Напрямок настилу: [dx, dy] до сусідньої клітинки вздовж мосту.
-const BRIDGE_DIR = { h: [1, 0], v: [0, 1], a: [1, 1], b: [1, -1] };
-const HALF_DIAGONAL = 50 * Math.SQRT2;
+// Мости. Настил іде через центри клітинок; у клітинці від центру розходяться «рукави» до сусідніх мостів і берега.
+// Осі настилу (одиниця кута — 45°): поперек, \, вздовж, /.
+const BRIDGE_AXES = [
+  { dx: 1, dy: 0, half: 50, planks: 13, posts: 33 },
+  { dx: 1, dy: 1, half: 50 * Math.SQRT2, planks: 18, posts: 47 },
+  { dx: 0, dy: 1, half: 50, planks: 13, posts: 33 },
+  { dx: -1, dy: 1, half: 50 * Math.SQRT2, planks: 18, posts: 47 },
+];
+const AXIS_OF = { h: 0, a: 1, v: 2, b: 3 };
+const RAIL = 25; // від осі настилу до поручня
 
-// Міст у клітинці (X, Y): напрямок і межі настилу a…b уздовж осі від центру клітинки (клітинка — 100 одиниць).
-function bridgeAt(X, Y, S) {
-  const c = S.raw(X, Y);
-  if (!(c in GROUND)) return null;
-  const kind = c.toLowerCase(), [dx, dy] = BRIDGE_DIR[kind], diagonal = dx !== 0 && dy !== 0;
-  const half = diagonal ? HALF_DIAGONAL : 50;
-  // Скільки настилу за межею клітинки з боку d (−1 — початок, 1 — кінець).
-  const beyond = (d) => {
-    const next = S.raw(X + dx * d, Y + dy * d), nextKind = next.toLowerCase();
-    if (next in GROUND) {
-      const turn = nextKind !== kind && (diagonal || nextKind === 'a' || nextKind === 'b');
-      return turn ? half : 0; // поворот — доходимо до середини сусіднього мосту
+const axisAt = (S, x, y) => AXIS_OF[S.raw(x, y).toLowerCase()] ?? -1; // −1 — не міст
+
+// Рукави мосту в клітинці: [{ dir: 0…7 (по 45°), len }].
+function bridgeArms(X, Y, own, S) {
+  const arms = [], stubs = [];
+  for (let dir = 0; dir < 8; dir++) {
+    const k = dir % 4, { dx, dy, half } = BRIDGE_AXES[k], d = dir < 4 ? 1 : -1;
+    const x = X + dx * d, y = Y + dy * d, next = axisAt(S, x, y);
+    if (next >= 0) {
+      if (own === k || next === k) arms.push({ dir, len: half }); // один із двох мостів веде до іншого
+    } else if (own === k) {
+      const land = S.raw(x, y) !== 'W';
+      if (k % 2 === 0) (land ? arms : stubs).push({ dir, len: half + 14 }); // кінці заходять на берег
+      else {
+        const cross = [axisAt(S, x, Y), axisAt(S, X, y)].includes(4 - k); // зустрічний діагональний міст сходиться в тому самому куті
+        (land ? arms : stubs).push({ dir, len: half + (land ? 34 : cross ? 27 : 6) }); // берег у куті клітинки далі, ніж на її стороні
+      }
     }
-    if (!diagonal) return 14; // кінці заходять на берег
-    const other = kind === 'a' ? 'b' : 'a'; // зустрічний діагональний міст сходиться в тому самому куті
-    if ([S.raw(X + dx * d, Y), S.raw(X, Y + dy * d)].some((o) => o.toLowerCase() === other)) return 27;
-    if (next !== 'W') return 34; // берег у куті клітинки далі, ніж на її стороні
-    // Далі йде прямий міст — діагональ завертає в нього посеред клітинки, без зайвого хвоста.
-    const straight = S.raw(X + dx * d, Y).toLowerCase() === 'h' || S.raw(X, Y + dy * d).toLowerCase() === 'v';
-    return straight ? 18 - half : 6;
+  }
+  return arms.length >= 2 ? arms : [...arms, ...stubs]; // міст завернув — кінець, що веде у воду, не потрібен
+}
+
+// Частини настилу однієї клітинки: { X, Y, axis, a, b, sector? } — відрізок a…b уздовж осі від центру клітинки.
+// Прямий міст — одна частина; відгалуження впирається в неї збоку; поворот — рукави, зрізані по бісектрисі.
+function bridgeParts(X, Y, S) {
+  const own = axisAt(S, X, Y);
+  if (own < 0) return { parts: [], corners: [] };
+  const arms = bridgeArms(X, Y, own, S).sort((p, q) => p.dir - q.dir), at = (dir) => arms.find((o) => o.dir === dir);
+  const through = [own, 0, 1, 2, 3].find((k) => at(k) && at(k + 4)) ?? -1;
+  const part = ({ dir, len }, back) => (dir < 4 ? { X, Y, axis: dir, a: -back, b: len } : { X, Y, axis: dir - 4, a: -len, b: back });
+  if (through >= 0) {
+    const side = arms.filter((o) => o.dir % 4 !== through).map((o) => part(o, 0));
+    return { parts: [...side, { X, Y, axis: through, a: -at(through + 4).len, b: at(through).len }], corners: [] };
+  }
+  const corners = [], gaps = arms.map((o, n) => {
+    const gap = ((arms[(n + 1) % arms.length].dir - o.dir + 8) % 8 || 8) * Math.PI / 4, angle = o.dir * Math.PI / 4 + gap / 2;
+    if (arms.length > 1) corners.push({ X, Y, angle, r: Math.min(40, RAIL / Math.sin(gap / 2)) });
+    return { gap, angle };
+  });
+  return {
+    corners,
+    parts: arms.map((o, n) => {
+      const before = gaps[(n + arms.length - 1) % arms.length], after = gaps[n], widest = Math.max(before.gap, after.gap);
+      const back = arms.length > 1 ? Math.min(30, Math.max(0, -RAIL / Math.tan(widest / 2)) + 3) : 0;
+      const mid = o.dir * Math.PI / 4;
+      return { ...part(o, back), sector: arms.length > 1 ? [mid - before.gap / 2, mid + after.gap / 2] : null };
+    }),
   };
-  return { X, Y, kind, diagonal, half, water: GROUND[c] === 'W', angle: Math.atan2(dy, dx), a: -half - beyond(-1), b: half + beyond(1) };
 }
 
 function paintBridge(g, tx, ty, T, S) {
-  const list = [];
+  const parts = [], corners = [];
   for (let Y = ty - 1; Y <= ty + 1; Y++) for (let X = tx - 1; X <= tx + 1; X++) {
-    const m = bridgeAt(X, Y, S);
-    if (m) list.push(m);
+    const cell = bridgeParts(X, Y, S);
+    parts.push(...cell.parts); corners.push(...cell.corners);
   }
-  // Система координат мосту: початок у центрі клітинки, x — уздовж настилу.
-  const place = (m) => { g.translate((m.X - tx + 0.5) * T, (m.Y - ty + 0.5) * T); g.scale(T / 100, T / 100); g.rotate(m.angle); };
-  const each = (fn) => { for (const m of list) { g.save(); fn(m); g.restore(); } };
+  // Початок координат — центр клітинки, 100 одиниць — її сторона.
+  const center = (m) => { g.translate((m.X - tx + 0.5) * T, (m.Y - ty + 0.5) * T); g.scale(T / 100, T / 100); };
+  const along = (m) => { center(m); g.rotate(m.axis * Math.PI / 4); };
+  const clipSector = (m) => {
+    if (!m.sector) return;
+    const before = g.getTransform();
+    center(m); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 200, m.sector[0], m.sector[1]); g.closePath();
+    g.setTransform(before); g.clip();
+  };
+  const sameCell = (m, o) => m.X === o.X && m.Y === o.Y;
+  // Чи лежить точка (кут і відстань від центру клітинки m) на настилі іншої частини.
+  const covered = (m, x, y) => parts.some((o) => {
+    if (o === m || (m.sector && sameCell(m, o)) || o.axis === m.axis) return false;
+    const t = o.axis * Math.PI / 4, px = x + (m.X - o.X) * 100, py = y + (m.Y - o.Y) * 100;
+    const u = px * Math.cos(t) + py * Math.sin(t), v = py * Math.cos(t) - px * Math.sin(t);
+    return u > o.a && u < o.b && Math.abs(v) < 29;
+  });
+  const post = () => { g.fillStyle = '#3a2212'; g.fillRect(-3, -5.5, 6.5, 11); g.fillStyle = '#c08c58'; g.fillRect(-2.2, -4.7, 3, 7.5); };
 
-  each((m) => { // тінь
-    place(m);
-    g.fillStyle = m.water ? 'rgba(6,20,40,.38)' : 'rgba(60,36,14,.35)'; g.fillRect(m.a + 2, -21, m.b - m.a, 50);
-  });
-  each((m) => { // дошки
-    place(m);
-    const n = m.diagonal ? 18 : 13, step = m.half * 2 / n, along = m.kind === 'v' ? m.Y : m.X;
-    const across = m.kind === 'v' ? m.X : m.kind === 'h' ? m.Y : m.kind === 'a' ? m.Y - m.X : m.Y + m.X;
-    for (let i = Math.floor((m.a + m.half) / step); i * step - m.half < m.b; i++) {
-      const tone = hash(along * n + i, across, 95), x = Math.max(m.a, i * step - m.half), w = Math.min(step - 0.7, m.b - x);
-      g.fillStyle = css(mix(rgb('#7d5431'), rgb('#bd8a55'), tone)); g.fillRect(x, -25 + tone * 2, w, 49);
-      g.fillStyle = 'rgba(255,232,190,.28)'; g.fillRect(x, -25 + tone * 2, 1.1, 49);
-      g.fillStyle = 'rgba(40,18,8,.35)'; g.fillRect(x + step * 0.55, -23, 0.5, 45);
+  for (const water of [true, false]) { // тінь — одним контуром, щоб на стиках не темнішала
+    g.beginPath();
+    for (const m of parts) {
+      if ((GROUND[S.raw(m.X, m.Y)] === 'W') !== water) continue;
+      g.save(); g.translate(T * 0.015, T * 0.04); along(m); g.rect(m.a, -RAIL, m.b - m.a, RAIL * 2 + 3); g.restore();
     }
-  });
-  each((m) => { // поручні — крім місць, де в настил вливається міст іншого напрямку
-    for (const o of list) {
-      if (o.kind === m.kind || !(o.diagonal || m.diagonal)) continue;
+    g.fillStyle = water ? 'rgba(6,20,40,.38)' : 'rgba(60,36,14,.35)'; g.fill();
+  }
+  for (const m of parts) { // дошки
+    const { half, planks, dx } = BRIDGE_AXES[m.axis], step = half * 2 / planks;
+    const line = dx ? m.X * dx : m.Y, across = [m.Y, m.Y - m.X, m.X, m.Y + m.X][m.axis];
+    g.save(); clipSector(m); along(m);
+    for (let i = Math.floor((m.a + half) / step); i * step - half < m.b; i++) {
+      const tone = hash(line * planks + i, across, 95), x = Math.max(m.a, i * step - half), w = Math.min((i + 1) * step - half - 0.7, m.b) - x;
+      if (w <= 0) continue;
+      g.fillStyle = css(mix(rgb('#7d5431'), rgb('#bd8a55'), tone)); g.fillRect(x, -25 + tone * 2, w, 49);
+      g.fillStyle = 'rgba(255,232,190,.28)'; g.fillRect(x, -25 + tone * 2, Math.min(w, 1.1), 49);
+      g.fillStyle = 'rgba(40,18,8,.35)'; g.fillRect(x + w * 0.6, -23, 0.5, 45);
+    }
+    g.restore();
+  }
+  for (const c of corners) { // шов на повороті
+    g.save(); center(c); g.rotate(c.angle); g.fillStyle = 'rgba(40,18,8,.6)'; g.fillRect(0, -0.6, c.r, 1.2); g.restore();
+  }
+  for (const m of parts) { // поручні — крім місць, де в настил вливається інший міст
+    const t = m.axis * Math.PI / 4;
+    g.save(); clipSector(m);
+    for (const o of parts) {
+      if (o.axis === m.axis || (m.sector && sameCell(m, o))) continue;
       const before = g.getTransform();
       g.beginPath(); g.rect(0, 0, T, T);
-      place(o); g.rect(o.a, -22, o.b - o.a, 45);
-      g.setTransform(before);
-      g.clip('evenodd');
+      along(o); g.rect(o.a, -22, o.b - o.a, 45);
+      g.setTransform(before); g.clip('evenodd');
     }
-    place(m);
-    const gap = m.diagonal ? m.half * 2 / 3 : 33;
+    along(m);
     for (const y of [-27, 23]) {
       g.fillStyle = '#3f2716'; g.fillRect(m.a, y, m.b - m.a, 5);
       g.fillStyle = '#a9764a'; g.fillRect(m.a, y + 0.6, m.b - m.a, 2);
-      for (let q = -2; q <= 2; q++) {
-        const x = q * gap;
-        if (x < m.a + 5 || x > m.b - 5) continue;
-        g.fillStyle = '#3a2212'; g.fillRect(x - 3, y - 4, 6.5, 11); g.fillStyle = '#c08c58'; g.fillRect(x - 2.2, y - 3.2, 3, 7.5);
-      }
     }
-  });
+    g.restore();
+    for (const y of [-24.5, 25.5]) for (let q = -2; q <= 2; q++) { // стовпчики
+      const x = q * BRIDGE_AXES[m.axis].posts;
+      if (x < m.a + 5 || x > m.b - 5 || (m.sector && !q)) continue;
+      if (covered(m, x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t))) continue;
+      g.save(); along(m); g.translate(x, y); post(); g.restore();
+    }
+  }
+  for (const c of corners) { g.save(); center(c); g.rotate(c.angle); g.translate(c.r, 0); g.rotate(Math.PI / 2); post(); g.restore(); }
 }
 
 function paintForest(g, tx, ty, T, S) {
