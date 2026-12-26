@@ -3,12 +3,13 @@
 import { hash, noise, fbm, smooth, clamp01, rgb, mix, css, rng, makeCanvas } from './noise.js';
 import { stampTree } from './trees.js';
 
-// Символи сусідів: g трава, d пісок, W вода, F ліс, M гори, h/v міст над водою, H/V міст над піском.
+// Символи сусідів: g трава, d пісок, W вода, F ліс, M гори, h/v міст над водою, H/V міст над піском; навскіс: a/b (\ і /) над водою, A/B над піском.
 export const CELL = {
   grass: 'g', desert: 'd', water: 'W', forest: 'F', mountain: 'M',
   bridge: 'h', bridgeV: 'v', sandBridge: 'H', sandBridgeV: 'V',
+  bridgeD: 'a', bridgeU: 'b', sandBridgeD: 'A', sandBridgeU: 'B',
 };
-const GROUND = { h: 'W', v: 'W', H: 'd', V: 'd' }; // що під мостом
+const GROUND = { h: 'W', v: 'W', a: 'W', b: 'W', H: 'd', V: 'd', A: 'd', B: 'd' }; // що під мостом
 // Які сусіди впливають на вигляд клітинки: стовпчики x−2…x+2, рядки y−1…y+2 (гори й дерева знизу заходять угору).
 export const NEAR = { left: 2, top: 1, cols: 5, rows: 4 };
 
@@ -223,30 +224,80 @@ function paintDesert(g, tx, ty, T) {
   g.restore();
 }
 
+// Напрямок настилу: [dx, dy] до сусідньої клітинки вздовж мосту.
+const BRIDGE_DIR = { h: [1, 0], v: [0, 1], a: [1, 1], b: [1, -1] };
+const HALF_DIAGONAL = 50 * Math.SQRT2;
+
+// Міст у клітинці (X, Y): напрямок і межі настилу a…b уздовж осі від центру клітинки (клітинка — 100 одиниць).
+function bridgeAt(X, Y, S) {
+  const c = S.raw(X, Y);
+  if (!(c in GROUND)) return null;
+  const kind = c.toLowerCase(), [dx, dy] = BRIDGE_DIR[kind], diagonal = dx !== 0 && dy !== 0;
+  const half = diagonal ? HALF_DIAGONAL : 50;
+  // Скільки настилу за межею клітинки з боку d (−1 — початок, 1 — кінець).
+  const beyond = (d) => {
+    const next = S.raw(X + dx * d, Y + dy * d), nextKind = next.toLowerCase();
+    if (next in GROUND) {
+      const turn = nextKind !== kind && (diagonal || nextKind === 'a' || nextKind === 'b');
+      return turn ? half : 0; // поворот — доходимо до середини сусіднього мосту
+    }
+    if (!diagonal) return 14; // кінці заходять на берег
+    const other = kind === 'a' ? 'b' : 'a'; // зустрічний діагональний міст сходиться в тому самому куті
+    if ([S.raw(X + dx * d, Y), S.raw(X, Y + dy * d)].some((o) => o.toLowerCase() === other)) return 27;
+    if (next !== 'W') return 34; // берег у куті клітинки далі, ніж на її стороні
+    // Далі йде прямий міст — діагональ завертає в нього посеред клітинки, без зайвого хвоста.
+    const straight = S.raw(X + dx * d, Y).toLowerCase() === 'h' || S.raw(X, Y + dy * d).toLowerCase() === 'v';
+    return straight ? 18 - half : 6;
+  };
+  return { X, Y, kind, diagonal, half, water: GROUND[c] === 'W', angle: Math.atan2(dy, dx), a: -half - beyond(-1), b: half + beyond(1) };
+}
+
 function paintBridge(g, tx, ty, T, S) {
+  const list = [];
   for (let Y = ty - 1; Y <= ty + 1; Y++) for (let X = tx - 1; X <= tx + 1; X++) {
-    const c = S.raw(X, Y);
-    if (!(c in GROUND)) continue;
-    const vert = c === 'v' || c === 'V', water = c === 'h' || c === 'v';
-    const isBridge = (d) => S.raw(X + (vert ? 0 : d), Y + (vert ? d : 0)) in GROUND;
-    const a = isBridge(-1) ? 0 : -14, b = isBridge(1) ? 100 : 114; // кінці заходять на берег
-    g.save(); g.translate((X - tx) * T, (Y - ty) * T); g.scale(T / 100, T / 100);
-    if (vert) { g.translate(100, 0); g.rotate(Math.PI / 2); }
-    g.fillStyle = water ? 'rgba(6,20,40,.38)' : 'rgba(60,36,14,.35)'; g.fillRect(a + 2, 29, b - a, 50);
-    const n = 13, step = 100 / n;
-    for (let i = Math.floor(a / step); i * step < b; i++) {
-      const wx = vert ? Y * n + i : X * n + i, tone = hash(wx, vert ? X : Y, 95), x = Math.max(a, i * step);
-      g.fillStyle = css(mix(rgb('#7d5431'), rgb('#bd8a55'), tone)); g.fillRect(x, 25 + tone * 2, step - 0.7, 49);
-      g.fillStyle = 'rgba(255,232,190,.28)'; g.fillRect(x, 25 + tone * 2, 1.1, 49);
-      g.fillStyle = 'rgba(40,18,8,.35)'; g.fillRect(x + step * 0.55, 27, 0.5, 45);
-    }
-    for (const y of [23, 73]) { // поручні
-      g.fillStyle = '#3f2716'; g.fillRect(a, y, b - a, 5);
-      g.fillStyle = '#a9764a'; g.fillRect(a, y + 0.6, b - a, 2);
-      for (const x of [17, 50, 83]) { g.fillStyle = '#3a2212'; g.fillRect(x - 3, y - 4, 6.5, 11); g.fillStyle = '#c08c58'; g.fillRect(x - 2.2, y - 3.2, 3, 7.5); }
-    }
-    g.restore();
+    const m = bridgeAt(X, Y, S);
+    if (m) list.push(m);
   }
+  // Система координат мосту: початок у центрі клітинки, x — уздовж настилу.
+  const place = (m) => { g.translate((m.X - tx + 0.5) * T, (m.Y - ty + 0.5) * T); g.scale(T / 100, T / 100); g.rotate(m.angle); };
+  const each = (fn) => { for (const m of list) { g.save(); fn(m); g.restore(); } };
+
+  each((m) => { // тінь
+    place(m);
+    g.fillStyle = m.water ? 'rgba(6,20,40,.38)' : 'rgba(60,36,14,.35)'; g.fillRect(m.a + 2, -21, m.b - m.a, 50);
+  });
+  each((m) => { // дошки
+    place(m);
+    const n = m.diagonal ? 18 : 13, step = m.half * 2 / n, along = m.kind === 'v' ? m.Y : m.X;
+    const across = m.kind === 'v' ? m.X : m.kind === 'h' ? m.Y : m.kind === 'a' ? m.Y - m.X : m.Y + m.X;
+    for (let i = Math.floor((m.a + m.half) / step); i * step - m.half < m.b; i++) {
+      const tone = hash(along * n + i, across, 95), x = Math.max(m.a, i * step - m.half), w = Math.min(step - 0.7, m.b - x);
+      g.fillStyle = css(mix(rgb('#7d5431'), rgb('#bd8a55'), tone)); g.fillRect(x, -25 + tone * 2, w, 49);
+      g.fillStyle = 'rgba(255,232,190,.28)'; g.fillRect(x, -25 + tone * 2, 1.1, 49);
+      g.fillStyle = 'rgba(40,18,8,.35)'; g.fillRect(x + step * 0.55, -23, 0.5, 45);
+    }
+  });
+  each((m) => { // поручні — крім місць, де в настил вливається міст іншого напрямку
+    for (const o of list) {
+      if (o.kind === m.kind || !(o.diagonal || m.diagonal)) continue;
+      const before = g.getTransform();
+      g.beginPath(); g.rect(0, 0, T, T);
+      place(o); g.rect(o.a, -22, o.b - o.a, 45);
+      g.setTransform(before);
+      g.clip('evenodd');
+    }
+    place(m);
+    const gap = m.diagonal ? m.half * 2 / 3 : 33;
+    for (const y of [-27, 23]) {
+      g.fillStyle = '#3f2716'; g.fillRect(m.a, y, m.b - m.a, 5);
+      g.fillStyle = '#a9764a'; g.fillRect(m.a, y + 0.6, m.b - m.a, 2);
+      for (let q = -2; q <= 2; q++) {
+        const x = q * gap;
+        if (x < m.a + 5 || x > m.b - 5) continue;
+        g.fillStyle = '#3a2212'; g.fillRect(x - 3, y - 4, 6.5, 11); g.fillStyle = '#c08c58'; g.fillRect(x - 2.2, y - 3.2, 3, 7.5);
+      }
+    }
+  });
 }
 
 function paintForest(g, tx, ty, T, S) {
@@ -294,7 +345,7 @@ export function paintTile({ x, y, size, near, dark }) {
     paintMountains(over, x, y, size, S);
     g.putImageData(over, 0, 0);
   }
-  if (/[hvHV]/.test(near)) paintBridge(g, x, y, size, S);
+  if (/[hvabHVAB]/.test(near)) paintBridge(g, x, y, size, S);
   if (near.includes('F')) paintForest(g, x, y, size, S);
   if (dark) darken(c);
   return c;
