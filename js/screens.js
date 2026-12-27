@@ -4,7 +4,8 @@ import { TROOP_BY_ID, troopWeight } from './troops.js';
 import { hireLimit, battleCount, authorityCap, canGarrison } from './army.js';
 import { upkeepLines, formatMoney } from './economy.js';
 import { WORKERS } from './workers.js';
-import { SPELLS, spellDescription, spellLimit, spellCount } from './spells.js';
+import { SPELLS, SPELL_BY_ID, spellDescription, spellLimit, spellCount } from './spells.js';
+import { spellIcon } from './art/spell-icons.js';
 import { GOODS, buyPrice, sellPrice } from './trade.js';
 import { troopPortrait } from './sprites.js';
 import { troopKind } from './troop-view.js';
@@ -136,14 +137,16 @@ export function buildArmyView(state, onDismiss, onToggle, onDetails) {
   return root;
 }
 
-// Крамниця чар у місті — як найм робітників: кошик (− / + / «Макс»), гроші списуються лише після «Купити».
+// Крамниця чар у місті — як найм робітників: кошик (− / +), гроші списуються лише після «Купити».
 // Загальна кількість чар у героя обмежена магічною силою (spellLimit). onBuy(cart) — cart: { spellId: кількість }.
-export function buildSpellShopView(state, onBuy) {
+// onDetails(id, cart) — натиснули на значок чар (відкривається вікно купівлі цих чар з описом); start — кошик, щоб не губити вибір.
+export function buildSpellShopView(state, onBuy, onDetails = null, start = null) {
   const root = el('div', 'hire');
   const gold = state.economy.gold, limit = spellLimit(state.hero), have = spellCount(state.spells);
   root.append(el('div', '', `Гроші: ${formatMoney(gold)} · Магічна сила: ${state.hero.magic}`));
-  const cart = Object.fromEntries(SPELLS.map((s) => [s.id, 0]));
+  const cart = Object.fromEntries(SPELLS.map((s) => [s.id, start?.[s.id] ?? 0]));
   const picked = () => SPELLS.reduce((a, s) => a + cart[s.id], 0);
+  if (picked() > limit - have) for (const s of SPELLS) cart[s.id] = 0; // кошик більше не вміщується (щойно купили окремо)
   const cost = () => SPELLS.reduce((a, s) => a + cart[s.id] * s.price, 0);
   const room = (s) => Math.min(limit - have - picked(), Math.floor((gold - cost()) / s.price));
   const limitEl = el('div', 'hire-note');
@@ -166,25 +169,70 @@ export function buildSpellShopView(state, onBuy) {
     const tr = el('tr');
     const cell = el('td');
     const count = el('span', 'cart-count', '0');
-    const minus = el('button', '', '−'), plus = el('button', '', '+'), all = el('button', '', 'Макс');
+    // «Макс» і точна кількість — у вікні цих чар (торкнутись значка); тут лише − / +, щоб таблиця вміщалась на телефоні.
+    const minus = el('button', '', '−'), plus = el('button', '', '+');
     minus.addEventListener('click', () => { cart[s.id] = Math.max(0, cart[s.id] - 1); update(); });
     plus.addEventListener('click', () => { if (room(s) > 0) cart[s.id]++; update(); });
-    all.addEventListener('click', () => { cart[s.id] += Math.max(0, room(s)); update(); });
-    refresh.push(() => { count.textContent = String(cart[s.id]); minus.disabled = !cart[s.id]; plus.disabled = all.disabled = room(s) < 1; });
-    cell.append(minus, ' ', count, ' ', plus, ' ', all);
-    const name = el('td', '', s.name);
-    name.append(el('div', 'spell-kind', s.type === 'battle' ? 'у бою' : 'на марші'));
+    refresh.push(() => { count.textContent = String(cart[s.id]); minus.disabled = !cart[s.id]; plus.disabled = room(s) < 1; });
+    cell.append(minus, ' ', count, ' ', plus);
+    const name = el('td', 'spell-name');
+    const zoom = el('button', 'troop-zoom spell-zoom');
+    zoom.title = 'Докладніше і купити';
+    zoom.setAttribute('aria-label', `${s.name}: опис і купівля`);
+    zoom.append(spellIcon(s.id, 38), el('span', 'troop-zoom-mark', 'i'));
+    zoom.addEventListener('click', () => onDetails?.(s.id, { ...cart }));
+    const label = el('div', '', s.name);
+    label.append(el('div', 'spell-kind', s.type === 'battle' ? 'у бою' : 'на марші'));
+    name.append(zoom, label);
     tr.append(name, el('td', '', formatMoney(s.price)), el('td', '', String(state.spells[s.id] ?? 0)), cell);
     table.append(tr);
-    const desc = el('tr', 'spell-desc');
-    const td = el('td', '', spellDescription(s.id, state.hero).replace(/^(На марші|У бою)\. /, ''));
-    td.colSpan = 4;
-    desc.append(td);
-    table.append(desc);
   }
   buy.addEventListener('click', () => { if (cost() <= gold && picked() <= limit - have) onBuy({ ...cart }); });
-  root.append(limitEl, table, total, buy);
+  root.append(limitEl, table, total, buy, el('div', 'hire-note', 'Торкніться значка чар, щоб прочитати опис і купити одразу кілька.'));
   update();
+  return root;
+}
+
+// Вікно купівлі одних чар — як найм війська: великий значок, опис, кількість (−10 −1 … +1 +10 «Макс») і «Купити».
+// onBuy(n); inCart — скільки цих чар уже обрано в кошику крамниці (займають місце в ліміті).
+export function buildSpellBuyView(state, id, { onBuy, inCart = 0, otherCart = 0 }) {
+  const s = SPELL_BY_ID[id];
+  const root = el('div', 'hire');
+  const top = el('div', 'troop-head');
+  top.append(spellIcon(id, 112, 'spell-icon spell-icon-big'));
+  const title = el('div', 'troop-title');
+  title.append(el('div', 'troop-name', s.name), el('div', 'hire-note', s.type === 'battle' ? 'бойові чари · застосовуються в бою' : 'чари на марші · застосовуються на карті'));
+  top.append(title);
+  root.append(top, el('div', 'spell-text', spellDescription(id, state.hero).replace(/^(На марші|У бою)\. /, '')));
+  const limit = spellLimit(state.hero), have = spellCount(state.spells);
+  const byLimit = Math.max(0, limit - have - otherCart), byGold = Math.floor(state.economy.gold / s.price);
+  const max = Math.min(byLimit, byGold);
+  root.append(
+    el('div', '', `Ціна: ${formatMoney(s.price)} · гроші: ${formatMoney(state.economy.gold)}`),
+    el('div', '', `Цих чар у вас: ${state.spells[id] ?? 0} · усіх чар: ${have} з ${limit} (ліміт = магічна сила ${state.hero.magic})`),
+  );
+  if (max <= 0) {
+    root.append(el('div', 'hire-note', byLimit <= 0 ? 'Купити не можна: більше чар не вміститься — збільште магічну силу.' : 'Купити не можна: не вистачає грошей.'));
+    return root;
+  }
+  let n = Math.max(1, Math.min(max, inCart || 1));
+  const input = el('input');
+  input.type = 'number'; input.min = '1'; input.max = String(max); input.inputMode = 'numeric';
+  const total = el('div', 'hire-total');
+  const btn = el('button', 'btn btn-wide');
+  const set = (v) => {
+    n = Math.max(1, Math.min(max, Math.floor(Number(v) || 1)));
+    input.value = String(n);
+    total.textContent = `Разом: ${formatMoney(n * s.price)} грошинок`;
+    btn.textContent = `Купити ${n} за ${formatMoney(n * s.price)}`;
+  };
+  const step = (label, f) => { const b = el('button', '', label); b.addEventListener('click', () => set(f(n))); return b; };
+  input.addEventListener('input', () => set(input.value));
+  const row = el('div', 'hire-row');
+  row.append(step('−10', (v) => v - 10), step('−1', (v) => v - 1), input, step('+1', (v) => v + 1), step('+10', (v) => v + 10), step('Макс', () => max));
+  btn.addEventListener('click', () => onBuy(n));
+  root.append(row, total, el('div', 'hire-note', `Максимум зараз: ${max} (${max === byLimit ? 'ліміт чар' : 'гроші'})`), btn);
+  set(n);
   return root;
 }
 

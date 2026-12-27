@@ -33,7 +33,7 @@ import { SPELLS, SPELL_BY_ID, spellDescription, spellLimit, spellCount, emptySpe
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildIntroView, needsIntro, markIntroSeen } from './intro.js';
 import { buildTroopView } from './troop-view.js';
-import { buildHireView, buildArmyView, buildCityView, buildSpellShopView, buildBuildView, buildMarketView, buildGarrisonView } from './screens.js';
+import { buildHireView, buildArmyView, buildCityView, buildSpellShopView, buildSpellBuyView, buildBuildView, buildMarketView, buildGarrisonView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
 import {
   WORKERS, WORKER_BY_ID, emptyWorkers, initCityWorkers, weeklyWorkers, hireWorkers, jobAt, doJob,
@@ -301,7 +301,7 @@ function reopen(fn) {
   box.scrollTop = top;
 }
 
-function openSpellShop(city) {
+function openSpellShop(city, cart = null) {
   input.setEnabled(false);
   ui.open({
     heading: `${city.name}: чари`,
@@ -315,9 +315,34 @@ function openSpellShop(city) {
         ui.toast('Куплено: ' + got.map(([id, n]) => `${SPELL_BY_ID[id].name} × ${n}`).join(', '));
       }
       reopen(() => openSpellShop(city));
-    }),
+    }, (id, kept) => openSpellBuy(city, id, kept), cart),
     closeLabel: 'Назад',
   }, () => enterCity(city));
+}
+
+// Вікно купівлі одних чар (з крамниці — торкнутись значка). Після купівлі чи «Назад» — знову крамниця з тим самим кошиком.
+function openSpellBuy(city, id, cart) {
+  const sp = SPELL_BY_ID[id];
+  const otherCart = Object.entries(cart).reduce((a, [k, n]) => a + (k === id ? 0 : n), 0);
+  ui.replaceClose();
+  ui.open({
+    heading: `${city.name}: ${sp.name}`,
+    fromTop: true,
+    content: buildSpellBuyView(state, id, {
+      inCart: cart[id], otherCart,
+      onBuy(n) {
+        const got = buySpell(state, id, n);
+        if (got) {
+          spendTime(OPTIONS.stepHours); // купівля — дія, забирає годину
+          autosaveSoon();
+          ui.toast(`Куплено: ${sp.name} × ${got}`);
+        }
+        ui.replaceClose();
+        openSpellShop(city, { ...cart, [id]: 0 });
+      },
+    }),
+    closeLabel: 'Назад',
+  }, () => openSpellShop(city, cart));
 }
 
 // --- Чари на марші (K або кнопка «Чари») ---
