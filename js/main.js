@@ -171,7 +171,7 @@ function contractText() {
     const v = VILLAIN_BY_ID[state.contract], where = castleOf(state.world, v.id);
     const seen = castleSeen(state.world.continents[where.continent], where.castle);
     lines.push(`Контракт: ${v.name} — нагорода ${formatMoney(villainReward(v))}.`,
-      `Замок: «${CONTINENTS[where.continent].name}» — ${seen ? 'позначено на карті' : 'ще в тумані, ви його не бачили'}.`);
+      `Замок: «${CONTINENTS[where.continent].name}»${seen ? `, клітинка (${where.castle.x}, ${where.castle.y}) — позначено на карті` : ' — ще в тумані, ви його не бачили'}.`);
   }
   lines.push(`Облогова зброя: ${state.siege ? 'є' : 'немає'}.`);
   return lines.join('\n');
