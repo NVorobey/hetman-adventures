@@ -28,14 +28,35 @@ const DRAW = {
     ctx.fillStyle = '#6b4a2a'; // підхоплені листя/камінці
     for (const [x, y] of [[0.22, 0.3], [0.8, 0.4], [0.26, 0.62]]) { ctx.beginPath(); ctx.arc(s * x, s * y, s * 0.025, 0, 7); ctx.fill(); }
   },
-  attention(ctx, s) { // сурма-ріжок і знак ❄ (вороги завмирають)
-    ctx.fillStyle = '#e9c46a'; ctx.strokeStyle = '#5a3a10'; ctx.lineWidth = s * 0.025;
-    ctx.beginPath();
-    ctx.moveTo(s * 0.2, s * 0.58); ctx.lineTo(s * 0.2, s * 0.66); ctx.lineTo(s * 0.5, s * 0.66);
-    ctx.lineTo(s * 0.78, s * 0.84); ctx.lineTo(s * 0.78, s * 0.4); ctx.lineTo(s * 0.5, s * 0.58); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e8f6ff'; ctx.font = `${Math.round(s * 0.32)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    glow(ctx, '#bfe6ff', s * 0.08); ctx.fillText('❄', s * 0.34, s * 0.3); ctx.shadowBlur = 0;
+  attention(ctx, s) { // солдатик стоїть струнко: п'ятки разом, руки по швах, погляд уперед
+    ctx.translate(s * 0.5, s * 0.5); ctx.scale(1.14, 1.08); ctx.translate(-s * 0.5, -s * 0.52); // фігурка на весь значок
+    const x = (v) => s * v;
+    const fillPath = (pts, color) => { ctx.fillStyle = color; ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(x(a), x(b)) : ctx.moveTo(x(a), x(b)))); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+    ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = s * 0.018; ctx.lineJoin = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x(0.5), x(0.885), x(0.17), x(0.035), 0, 0, 7); ctx.fill(); // тінь
+    // чоботи (п'ятки разом, носки трохи врізнобіч)
+    fillPath([[0.44, 0.8], [0.5, 0.8], [0.5, 0.875], [0.37, 0.88], [0.38, 0.855], [0.44, 0.84]], '#3a2414');
+    fillPath([[0.5, 0.8], [0.56, 0.8], [0.56, 0.84], [0.62, 0.855], [0.63, 0.88], [0.5, 0.875]], '#3a2414');
+    // шаровари
+    fillPath([[0.41, 0.6], [0.59, 0.6], [0.57, 0.81], [0.505, 0.81], [0.5, 0.66], [0.495, 0.81], [0.43, 0.81]], '#2f4f8f');
+    // жупан
+    fillPath([[0.4, 0.36], [0.6, 0.36], [0.62, 0.64], [0.38, 0.64]], '#b8322a');
+    ctx.strokeStyle = '#e9c46a'; ctx.lineWidth = s * 0.012; // ґудзики й пояс
+    ctx.beginPath(); ctx.moveTo(x(0.5), x(0.37)); ctx.lineTo(x(0.5), x(0.63)); ctx.stroke();
+    ctx.fillStyle = '#e9c46a'; ctx.fillRect(x(0.39), x(0.52), x(0.22), x(0.035));
+    ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = s * 0.018;
+    // руки по швах
+    fillPath([[0.34, 0.37], [0.4, 0.37], [0.4, 0.6], [0.35, 0.6]], '#9c2a24');
+    fillPath([[0.6, 0.37], [0.66, 0.37], [0.65, 0.6], [0.6, 0.6]], '#9c2a24');
+    for (const hx of [0.375, 0.625]) { ctx.fillStyle = '#e8b890'; ctx.beginPath(); ctx.arc(x(hx), x(0.625), x(0.028), 0, 7); ctx.fill(); ctx.stroke(); }
+    // голова, вуса, шапка
+    ctx.fillStyle = '#e8b890'; ctx.beginPath(); ctx.arc(x(0.5), x(0.28), x(0.075), 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2a1a0c';
+    for (const ex of [0.473, 0.527]) { ctx.beginPath(); ctx.arc(x(ex), x(0.275), x(0.009), 0, 7); ctx.fill(); }
+    ctx.lineWidth = s * 0.014; ctx.beginPath(); ctx.moveTo(x(0.455), x(0.315)); ctx.quadraticCurveTo(x(0.5), x(0.295), x(0.545), x(0.315)); ctx.stroke();
+    ctx.lineWidth = s * 0.018;
+    fillPath([[0.42, 0.23], [0.58, 0.23], [0.565, 0.12], [0.435, 0.12]], '#2a2a2a'); // смушева шапка
+    fillPath([[0.565, 0.12], [0.62, 0.16], [0.58, 0.2]], '#b8322a'); // червоний шлик
   },
   lightning(ctx, s) { // зигзаг блискавки
     glow(ctx, '#bcd4ff', s * 0.12);
