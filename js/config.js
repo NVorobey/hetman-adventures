@@ -4,6 +4,7 @@ export const CONFIG = {
   background: '#1b1f2a',
   stepDuration: 0.14,    // секунд на один крок героя (анімація)
   comboDelay: 0.04,      // секунд очікування другої клавіші для діагоналі
+  carefulDelay: 0.4,     // секунд після появи вікна бою, поки його кнопки не діють (захист від подвійного тапу)
   hoursPerDay: 24,
   daysPerWeek: 7,
 };
