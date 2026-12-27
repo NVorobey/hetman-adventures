@@ -91,7 +91,6 @@ export const OPTIONS = {
   wizardAuthorityLoss: 10,      // злий чарівник забирає 10% авторитету
   spellLightningPerMagic: 20,   // бойові чари: шкода «Блискавки» = магія × 20
   spellFireballPerMagic: 12,    // «Вогняна куля»: шкода кожному загону = магія × 12
-  spellClonePerMagic: 25,       // «Розмноження»: нових воїнів на магія × 25 здоров'я
   spellHealPerMagic: 25,        // «Жива вода»: здоров'я = магія × 25
   battleSpellsPerRound: 1,      // скільки бойових чар герой може застосувати за раунд
   attentionRadius: 2, // «Струнко»: радіус дії навколо героя
