@@ -6,7 +6,8 @@ import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, canShootAt, canTarget, meleeFrom, isObstacle,
   actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent, isIced,
 } from './engine.js';
-import { BATTLE_SPELLS, canCast, castBattleSpell, spellTargets, freeCells, spellPower } from './spells.js';
+import { BATTLE_SPELLS, canCast, castBattleSpell, spellTargets, freeCells } from './spells.js';
+import { spellDescription } from '../spells.js';
 
 const AI_DELAY = 550; // мс між ходами комп'ютера (без анімації)
 
@@ -447,8 +448,7 @@ export function createBattleView() {
       const n = b.spells[sp.id] ?? 0;
       const btn = document.createElement('button');
       btn.className = 'btn';
-      const pow = spellPower(b, sp.id);
-      btn.innerHTML = `<span><b>${sp.name}</b> × ${n}</span><small>${sp.text.replace(/магічна сила × \d+/, `${pow}`)}</small>`;
+      btn.innerHTML = `<span><b>${sp.name}</b> × ${n}</span><small>${spellDescription(sp.id, { magic: b.magic }).replace(/^У бою\. /, '')}</small>`;
       btn.disabled = !n || !spellTargets(b, sp.id).length;
       btn.addEventListener('click', () => { spellPanel.hidden = true; aim = { id: sp.id }; updateInfo(); });
       spellPanel.appendChild(btn);

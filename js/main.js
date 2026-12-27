@@ -29,7 +29,7 @@ import { oldMapComplete, unlockDark, recordVictory, buildVictoryView } from './f
 import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf, tickCastles, occupantArmy } from './villains.js';
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
-import { SPELLS, SPELL_BY_ID, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
+import { SPELLS, SPELL_BY_ID, spellDescription, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildIntroView, needsIntro, markIntroSeen } from './intro.js';
 import { buildTroopView } from './troop-view.js';
@@ -308,7 +308,7 @@ function openSpellShop(city) {
     text: `Гроші: ${formatMoney(state.economy.gold)}. Чари одноразові; їхня сила залежить від магічної сили (${state.hero.magic}).`,
     buttons: SPELLS.map((sp) => ({
       label: `${sp.name} — ${formatMoney(sp.price)} (у вас ${state.spells[sp.id]})`,
-      note: `${sp.type === 'march' ? 'на марші' : 'у бою'}: ${sp.text}`,
+      note: spellDescription(sp.id, state.hero),
       disabled: state.economy.gold < sp.price,
       onClick() {
         if (buySpell(state, sp.id)) { spendTime(OPTIONS.stepHours); autosaveSoon(); ui.toast(`Куплено: ${sp.name}`); }
@@ -323,17 +323,13 @@ function openSpellShop(city) {
 function openSpells() {
   if (!canAct()) return;
   input.setEnabled(false);
-  const notes = {
-    hurricane: 'зносить ворогів із сусідніх клітинок',
-    attention: `вороги в радіусі ${OPTIONS.attentionRadius} завмирають на ${attentionTurns(state.hero)} дій і припиняють переслідування`,
-  };
   ui.open({
     heading: 'Чари',
-    text: `Магічна сила: ${state.hero.magic}. Чари купуються в містах і трапляються у скринях.`,
-    buttons: SPELLS.filter((sp) => sp.type === 'march').map((sp) => ({
-      label: `${sp.name} (є ${state.spells[sp.id]})`,
-      note: notes[sp.id] ?? sp.text,
-      disabled: !state.spells[sp.id],
+    text: `Магічна сила: ${state.hero.magic}. Чари одноразові, купуються в містах; чари на марші трапляються й у скринях. Бойові чари застосовуються в бою кнопкою «Чари» (одні за раунд).`,
+    buttons: SPELLS.map((sp) => ({
+      label: `${sp.name} (є ${state.spells[sp.id]})${sp.type === 'battle' ? ' — у бою' : ''}`,
+      note: spellDescription(sp.id, state.hero),
+      disabled: sp.type === 'battle' || !state.spells[sp.id],
       onClick() { ui.replaceClose(); castMarchSpell(sp.id); },
     })),
     closeLabel: 'Закрити',
