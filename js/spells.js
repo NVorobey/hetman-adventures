@@ -80,10 +80,16 @@ export function randomMarchSpell(random = Math.random) {
   return list[Math.floor(random() * list.length)];
 }
 
-export function buySpell(state, id) {
+// Ліміт чар: усього (усіх видів разом) герой може мати магічна сила × spellLimitPerMagic.
+export const spellLimit = (hero) => Math.floor(hero.magic * OPTIONS.spellLimitPerMagic);
+export const spellCount = (spells) => Object.values(spells).reduce((a, n) => a + (n || 0), 0);
+export const spellRoom = (state) => Math.max(0, spellLimit(state.hero) - spellCount(state.spells));
+
+// Купівля кількох чар одного виду; повертає, скільки куплено (обмежують гроші й ліміт).
+export function buySpell(state, id, n = 1) {
   const s = SPELL_BY_ID[id];
-  if (state.economy.gold < s.price) return false;
-  state.economy.gold -= s.price;
-  state.spells[id]++;
-  return true;
+  const k = Math.max(0, Math.min(n, spellRoom(state), Math.floor(state.economy.gold / s.price)));
+  state.economy.gold -= k * s.price;
+  state.spells[id] = (state.spells[id] ?? 0) + k;
+  return k;
 }

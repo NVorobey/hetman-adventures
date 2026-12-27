@@ -3,7 +3,7 @@
 import { OPTIONS } from './config.js';
 import { isBridge } from './terrain.js';
 import { isPassable, cityAt, castleCovering, isTeleport } from './map.js';
-import { randomMarchSpell } from './spells.js';
+import { randomMarchSpell, spellLimit, spellCount } from './spells.js';
 import { continentOf } from './continents.js';
 import { authorityCap } from './army.js';
 import { upkeepLines } from './economy.js';
@@ -91,7 +91,8 @@ export function chestWeights(economy, hero, army = []) {
 export function openChest(map, chest, economy, hero, random = Math.random, spells = null, army = []) {
   map.chests = map.chests.filter((c) => c !== chest);
   const kind = pickWeighted(chestWeights(economy, hero, army), random);
-  if (kind === 'spell' && spells) {
+  // Чари, лише якщо є місце (ліміт від магічної сили); інакше в скрині гроші.
+  if (kind === 'spell' && spells && spellCount(spells) < spellLimit(hero)) {
     const sp = randomMarchSpell(random);
     spells[sp.id] = (spells[sp.id] ?? 0) + 1;
     return { kind, spell: sp, total: spells[sp.id] };

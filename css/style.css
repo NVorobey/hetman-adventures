@@ -237,6 +237,8 @@ html, body {
 .army-list button.troop-cell:hover { background: rgba(201, 168, 74, 0.18); }
 .army-list .troop-cell .troop-portrait { width: 32px; height: 32px; }
 @media (max-width: 480px) { .army-list .troop-cell { flex-direction: column; align-items: flex-start; gap: 1px; } }
+.spell-shop .spell-kind { font-size: 11px; opacity: 0.7; }
+.spell-shop .spell-desc td { white-space: normal; font-size: 12px; opacity: 0.8; padding-bottom: 8px; border-bottom: 1px solid rgba(201,168,74,0.25); }
 .cart-count { display: inline-block; min-width: 1.6em; text-align: center; font-weight: 700; color: #f2c230; }
 /* Тимчасово: номер коміту в лівому нижньому куті. */
 .build-tag { position: absolute; left: calc(6px + env(safe-area-inset-left)); bottom: calc(4px + env(safe-area-inset-bottom)); font: 11px monospace; color: #f2e6c4; opacity: 0.6; pointer-events: none; z-index: 5; }

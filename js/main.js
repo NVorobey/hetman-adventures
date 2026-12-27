@@ -29,11 +29,11 @@ import { oldMapComplete, unlockDark, recordVictory, buildVictoryView } from './f
 import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf, tickCastles, occupantArmy } from './villains.js';
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
-import { SPELLS, SPELL_BY_ID, spellDescription, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
+import { SPELLS, SPELL_BY_ID, spellDescription, spellLimit, spellCount, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildIntroView, needsIntro, markIntroSeen } from './intro.js';
 import { buildTroopView } from './troop-view.js';
-import { buildHireView, buildArmyView, buildCityView, buildBuildView, buildMarketView, buildGarrisonView } from './screens.js';
+import { buildHireView, buildArmyView, buildCityView, buildSpellShopView, buildBuildView, buildMarketView, buildGarrisonView } from './screens.js';
 import { GOOD_BY_ID, emptyCargo, initMarkets, tickMarkets, buy, sell } from './trade.js';
 import {
   WORKERS, WORKER_BY_ID, emptyWorkers, initCityWorkers, weeklyWorkers, hireWorkers, jobAt, doJob,
@@ -305,16 +305,17 @@ function openSpellShop(city) {
   input.setEnabled(false);
   ui.open({
     heading: `${city.name}: чари`,
-    text: `Гроші: ${formatMoney(state.economy.gold)}. Чари одноразові; їхня сила залежить від магічної сили (${state.hero.magic}).`,
-    buttons: SPELLS.map((sp) => ({
-      label: `${sp.name} — ${formatMoney(sp.price)} (у вас ${state.spells[sp.id]})`,
-      note: spellDescription(sp.id, state.hero),
-      disabled: state.economy.gold < sp.price,
-      onClick() {
-        if (buySpell(state, sp.id)) { spendTime(OPTIONS.stepHours); autosaveSoon(); ui.toast(`Куплено: ${sp.name}`); }
-        reopen(() => openSpellShop(city));
-      },
-    })),
+    text: 'Чари одноразові; їхня сила залежить від магічної сили.',
+    content: buildSpellShopView(state, (cart) => {
+      // Гроші списуються лише тут — після підтвердження всього вибору.
+      const got = Object.entries(cart).filter(([, n]) => n > 0).map(([id, n]) => [id, buySpell(state, id, n)]).filter(([, n]) => n > 0);
+      if (got.length) {
+        spendTime(OPTIONS.stepHours); // купівля — дія, забирає годину
+        autosaveSoon();
+        ui.toast('Куплено: ' + got.map(([id, n]) => `${SPELL_BY_ID[id].name} × ${n}`).join(', '));
+      }
+      reopen(() => openSpellShop(city));
+    }),
     closeLabel: 'Назад',
   }, () => enterCity(city));
 }
@@ -325,7 +326,7 @@ function openSpells() {
   input.setEnabled(false);
   ui.open({
     heading: 'Чари',
-    text: `Магічна сила: ${state.hero.magic}. Чари одноразові, купуються в містах; чари на марші трапляються й у скринях. Бойові чари застосовуються в бою кнопкою «Чари» (одні за раунд).`,
+    text: `Магічна сила: ${state.hero.magic}. Чар у вас: ${spellCount(state.spells)} з ${spellLimit(state.hero)} (ліміт залежить від магічної сили). Чари одноразові, купуються в містах; чари на марші трапляються й у скринях. Бойові чари застосовуються в бою кнопкою «Чари» (одні за раунд).`,
     buttons: SPELLS.map((sp) => ({
       label: `${sp.name} (є ${state.spells[sp.id]})${sp.type === 'battle' ? ' — у бою' : ''}`,
       note: spellDescription(sp.id, state.hero),
