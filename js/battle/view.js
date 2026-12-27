@@ -105,7 +105,7 @@ export function createBattleView() {
       await tween(320 * k, (q) => { shot.px = shot.x; shot.py = shot.y; shot.y = -1 + (e.at.y + 1) * q; });
       anim.shots.splice(anim.shots.indexOf(shot), 1);
     }
-    const wait = fx(kind, e.at, ({ lightning: 380, fireball: 480, ice: 520, stoneskin: 520, livewater: 560 })[kind] * k);
+    const wait = fx(kind, e.at, ({ lightning: 380, fireball: 480, ice: 520, stoneskin: 520, livewater: 560, clone: 560 })[kind] * k);
     await sleepMs(150 * k);
     for (const h of e.hits) impact(h);
     if (e.heal) {
@@ -302,8 +302,8 @@ export function createBattleView() {
       const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
       g.addColorStop(0, `rgba(255,240,180,${1 - k})`); g.addColorStop(0.5, `rgba(255,140,40,${0.8 * (1 - k)})`); g.addColorStop(1, 'rgba(200,40,20,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
-    } else if (f.kind === 'ice' || f.kind === 'stoneskin' || f.kind === 'livewater') {
-      const col = { ice: '150,220,255', stoneskin: '190,180,165', livewater: '120,255,150' }[f.kind];
+    } else if (f.kind === 'ice' || f.kind === 'stoneskin' || f.kind === 'livewater' || f.kind === 'clone') {
+      const col = { ice: '150,220,255', stoneskin: '190,180,165', livewater: '120,255,150', clone: '255,215,110' }[f.kind];
       ctx.globalAlpha = Math.sin(Math.PI * k);
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cell * 0.6);
       g.addColorStop(0, `rgba(${col},0.75)`); g.addColorStop(1, `rgba(${col},0)`);
@@ -311,7 +311,7 @@ export function createBattleView() {
       ctx.strokeStyle = `rgba(${col},1)`; ctx.lineWidth = 2;
       for (let i = 0; i < 6; i++) { // іскри
         const a = i * Math.PI / 3 + k * 2, rr = cell * (0.2 + 0.3 * k);
-        ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr - (f.kind === 'livewater' ? k * cell * 0.3 : 0), cell * 0.04, 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr - (f.kind === 'livewater' || f.kind === 'clone' ? k * cell * 0.3 : 0), cell * 0.04, 0, 7); ctx.stroke();
       }
     } else if (f.kind === 'leap') {
       ctx.globalAlpha = Math.sin(Math.PI * k);

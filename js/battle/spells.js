@@ -19,7 +19,7 @@ export const castsLeft = (b) => (b.castRound === b.round ? Math.max(0, OPTIONS.b
 
 // Сила чар від магічної сили героя.
 export const spellPower = (b, id) => b.magic * ({
-  lightning: OPTIONS.spellLightningPerMagic, fireball: OPTIONS.spellFireballPerMagic, livewater: OPTIONS.spellHealPerMagic,
+  lightning: OPTIONS.spellLightningPerMagic, clone: OPTIONS.spellClonePerMagic, fireball: OPTIONS.spellFireballPerMagic, livewater: OPTIONS.spellHealPerMagic,
 }[id] ?? 0);
 
 // На кого можна навести чари: ворожі загони або свої.
@@ -29,6 +29,7 @@ export function spellTargets(b, id) {
   if (sp.target === 'enemy') return alive(b, foeSide(b));
   const own = alive(b, b.playerSide);
   if (id === 'livewater') return own.filter((u) => u.count < u.startCount || u.hpTop < troopOf(u).hp);
+  if (id === 'clone') return own.filter((u) => !troopOf(u).single && Math.floor(spellPower(b, id) / troopOf(u).hp) > 0);
   return own;
 }
 
@@ -87,6 +88,11 @@ export function castBattleSpell(b, id, target, cell = null) {
     } else if (id === 'stoneskin') {
       target.stone = true;
       b.log.push(`${nameOf(b, target)}: кам\u2019яна шкіра до свого наступного ходу`);
+    } else if (id === 'clone') {
+      const gain = Math.floor(spellPower(b, id) / troopOf(target).hp);
+      ev.heal = { unit: target.id, before: target.count, after: target.count + gain, gain };
+      target.count += gain;
+      b.log.push(`${nameOf(b, target)}: +${gain} нових воїнів${isWild(target) ? ' — загін вийшов з-під контролю!' : ''}`);
     } else if (id === 'livewater') {
       const hp = troopOf(target).hp;
       const total = Math.min(target.startCount * hp, (target.count - 1) * hp + target.hpTop + spellPower(b, id));
