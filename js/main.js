@@ -744,6 +744,7 @@ function showVictory() {
     content: buildVictoryView(state),
     buttons: [{ label: 'Нова гра', onClick: confirmNewGame }],
     closeLabel: 'Грати далі',
+    fromTop: true,
   }, afterAction);
 }
 
