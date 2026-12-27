@@ -22,9 +22,9 @@ export const spellPower = (b, id) => b.magic * ({
   lightning: OPTIONS.spellLightningPerMagic, fireball: OPTIONS.spellFireballPerMagic, livewater: OPTIONS.spellHealPerMagic,
 }[id] ?? 0);
 
-// «Розмноження»: загін зростає на магія ÷ 255 (при магії 255 — подвоюється), округлення вниз.
-export const clonePercent = (magic) => Math.min(100, Math.floor(magic / OPTIONS.maxMagic * 100));
-const clonePercentGain = (b, u) => Math.floor(u.count * Math.min(b.magic, OPTIONS.maxMagic) / OPTIONS.maxMagic);
+// «Розмноження»: загін зростає на магія ÷ 255, але щонайменше на spellCloneMinPercent (10%); подвоюється лише при магії 255. Округлення вниз.
+const cloneShare = (magic) => Math.max(OPTIONS.spellCloneMinPercent / 100, Math.min(magic, OPTIONS.maxMagic) / OPTIONS.maxMagic);
+const clonePercentGain = (b, u) => Math.floor(u.count * cloneShare(b.magic));
 
 // На кого можна навести чари: ворожі загони або свої.
 export function spellTargets(b, id) {
