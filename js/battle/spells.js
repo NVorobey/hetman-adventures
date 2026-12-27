@@ -89,7 +89,7 @@ export function castBattleSpell(b, id, target, cell = null) {
       target.stone = true;
       b.log.push(`${nameOf(b, target)}: кам\u2019яна шкіра до свого наступного ходу`);
     } else if (id === 'clone') {
-      const gain = Math.floor(spellPower(b, id) / troopOf(target).hp);
+      const gain = Math.min(target.count, Math.floor(spellPower(b, id) / troopOf(target).hp)); // не більше, ніж було до чар
       ev.heal = { unit: target.id, before: target.count, after: target.count + gain, gain };
       target.count += gain;
       b.log.push(`${nameOf(b, target)}: +${gain} нових воїнів${isWild(target) ? ' — загін вийшов з-під контролю!' : ''}`);
