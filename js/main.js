@@ -211,6 +211,7 @@ function meetCastle(castle) {
     else { can = true; lines.push(`Ваші сили в бою: ${squadList(mine)}.`, oddsLine(castle, mine, false)); }
     ui.open({
       heading: 'Замок зайняли розбійники',
+      careful: can,
       text: lines.join('\n'),
       buttons: can ? [{ label: 'Відбити замок', onClick() { ui.replaceClose(); startBattle(castle, mine, false, castle); } }] : [],
       closeLabel: 'Відійти',
@@ -226,6 +227,7 @@ function meetCastle(castle) {
   else { can = true; lines.push(`Ваші сили в бою: ${squadList(mine)}.`, oddsLine(castle, mine, false)); }
   ui.open({
     heading: v.final ? 'Темний замок' : 'Замок',
+    careful: can,
     text: lines.join('\n'),
     buttons: can ? [{ label: 'Штурмувати', onClick() { ui.replaceClose(); startBattle(castle, mine, false, castle); } }] : [],
     closeLabel: 'Відійти',
@@ -624,6 +626,7 @@ function enemyAmbush(enemy) {
     heading: 'Напад!',
     text: `Вас наздогнали: ${describeArmy(enemy.army)}.\n${oddsLine(enemy, mine, true)}\nБою не уникнути.`,
     closeLabel: 'До бою',
+    careful: true,
   }, () => startBattle(enemy, mine, true));
 }
 
@@ -638,6 +641,7 @@ function meetEnemy(enemy) {
   input.setEnabled(false);
   ui.open({
     heading: 'Ворожий загін',
+    careful: true,
     text: `Попереду: ${describeArmy(enemy.army)}.\nВаші сили в бою: ${squadList(mine)}.\n${oddsLine(enemy, mine, false)}`,
     closeLabel: 'Відійти',
     buttons: [{ label: 'Атакувати', onClick() { ui.replaceClose(); startBattle(enemy, mine, false); } }],
