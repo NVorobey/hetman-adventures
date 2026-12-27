@@ -84,6 +84,11 @@ export function castleOf(world, villainId) {
   return null;
 }
 
+// Чи бачив герой хоч одну з 3 клітинок замку (вона вже не в тумані).
+export function castleSeen(map, castle) {
+  return [-1, 0, 1].some((d) => map.explored[castle.y * map.width + castle.x + d]);
+}
+
 // Контракти, які пропонує місто: ще не переможені лиходії цього континенту.
 export function offeredContracts(state) {
   return (state.map.castles ?? []).filter((c) => !c.captured).map((c) => VILLAIN_BY_ID[c.villain]).filter((v) => !v.final);

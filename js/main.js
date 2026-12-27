@@ -26,7 +26,7 @@ import { hire, dismiss, toggleBattle, fillBattle, authorityCap, leaveInCastle, t
 import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './ship.js';
 import { CONTINENTS, DARK_INDEX, continentOf } from './continents.js';
 import { oldMapComplete, unlockDark, recordVictory, buildVictoryView } from './finale.js';
-import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf, tickCastles, occupantArmy } from './villains.js';
+import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, castleSeen, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf, tickCastles, occupantArmy } from './villains.js';
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, spellDescription, spellLimit, spellCount, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
@@ -169,8 +169,9 @@ function contractText() {
   if (state.contract === null) lines.push('Контракту немає.');
   else {
     const v = VILLAIN_BY_ID[state.contract], where = castleOf(state.world, v.id);
+    const seen = castleSeen(state.world.continents[where.continent], where.castle);
     lines.push(`Контракт: ${v.name} — нагорода ${formatMoney(villainReward(v))}.`,
-      `Замок: «${CONTINENTS[where.continent].name}», клітинка (${where.castle.x}, ${where.castle.y}) — позначено на карті.`);
+      `Замок: «${CONTINENTS[where.continent].name}», клітинка (${where.castle.x}, ${where.castle.y}) — ${seen ? 'позначено на карті' : 'ще в тумані, ви його не бачили'}.`);
   }
   lines.push(`Облогова зброя: ${state.siege ? 'є' : 'немає'}.`);
   return lines.join('\n');

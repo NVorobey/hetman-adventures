@@ -5,7 +5,7 @@ import { TERRAIN } from './terrain.js';
 import { heroDrawPos } from './hero.js';
 import { TROOP_BY_ID } from './troops.js';
 import { leaderOf, sizeWord } from './enemies.js';
-import { VILLAIN_BY_ID } from './villains.js';
+import { VILLAIN_BY_ID, castleSeen } from './villains.js';
 import { continentOf } from './continents.js';
 import { PAIR_COLORS } from './teleports.js';
 import { createGround } from './art/ground.js';
@@ -312,14 +312,15 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#e6b93a';
       ctx.fillRect(ox + c.x * cell + m, oy + c.y * cell + m, cell - 2 * m, cell - 2 * m);
     }
-    // Замки — темні квадратики на відкритих клітинках; замок за контрактом і Темний замок (його показує стара карта) видно завжди — червона рамка.
+    // Замки — темні квадратики на відкритих клітинках; замок за контрактом має червону рамку,
+    // але теж лише після того, як його побачили. Темний замок видно завжди: його показує стара карта.
     for (const c of map.castles ?? []) {
-      const contract = state.contract === c.villain || (VILLAIN_BY_ID[c.villain].final && !c.captured);
-      const seen = [-1, 0, 1].some((d) => map.explored[c.y * map.width + c.x + d]);
-      if (!contract && !seen) continue;
+      const final = VILLAIN_BY_ID[c.villain].final && !c.captured;
+      const marked = final || state.contract === c.villain;
+      if (!final && !castleSeen(map, c)) continue;
       const m = Math.max(0, Math.floor(cell * 0.1)), x = ox + (c.x - 1) * cell + m, y = oy + c.y * cell + m;
       const w = cell * 3 - 2 * m, h = cell - 2 * m;
-      ctx.fillStyle = contract ? '#ff3b30' : '#1b1f2a';
+      ctx.fillStyle = marked ? '#ff3b30' : '#1b1f2a';
       ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
       ctx.fillStyle = c.captured && !(c.occupied) ? '#f2c230' : '#5a5560';
       ctx.fillRect(x, y, w, h);
