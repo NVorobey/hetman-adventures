@@ -251,6 +251,7 @@ html, body {
 .build-tag { position: absolute; left: calc(6px + env(safe-area-inset-left)); bottom: calc(4px + env(safe-area-inset-bottom)); font: 11px monospace; color: #f2e6c4; opacity: 0.6; pointer-events: none; z-index: 5; }
 
 /* --- Перемога --- */
+.modal-box:has(.victory) { width: min(700px, calc(100% - 24px)); } /* на ПК картина ходи більша й чіткіша */
 .victory { margin-bottom: 12px; }
 .victory canvas { display: block; width: 100%; border: 2px solid #c9a84a; border-radius: 8px; }
 .victory-rank { margin: 10px 0 6px; font-size: 22px; font-weight: 700; color: #f2c230; }
