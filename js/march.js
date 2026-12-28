@@ -1,5 +1,5 @@
 // Переможна хода на екрані перемоги: герой виїздить до Темного замку й зупиняється, а повз нього проходять усі загони.
-// Кожен проходить один раз; найсильніші йдуть останніми й стають поруч із героєм — це фінальна картина.
+// Кожен проходить один раз, найсильніші — останніми; наприкінці перед замком лишається тільки герой.
 // Малюнки військ — по одному кадру, тож кроки робимо самі: ноги сходяться й розходяться, тіло підскакує.
 import { drawObject, whenObjectsReady } from './art/objects.js';
 import { drawSprite, whenTroopsReady } from './sprites.js';
@@ -12,7 +12,6 @@ const STRIDE = 21;         // одиниць на один крок
 const HERO = 128, TROOP = 92, ROW = 74; // розміри героя й воїна, відстань між загонами
 const FIRST = HERO * 0.5 + 62;          // від героя до першого загону
 const HERO_START = W * 0.1, HERO_STOP = W * 0.66;
-const STAY = 4;            // стільки загонів лишається поруч із героєм наприкінці
 const HIP = 0.66;          // вище цієї частки малюнка — тіло, нижче — ноги
 const STRIP = 2;           // ноги малюємо смужками такої висоти (пікселів): вищі дають зубчасті краї
 const FOUR_LEGS = new Set(['centaurs', 'griffins', 'dragons', 'horsearchers', 'hero']);
@@ -59,8 +58,8 @@ function paintMarcher(id, size) {
   return { c, pad, size };
 }
 
-// Один учасник (усе в пікселях): x — середина, foot — низ клітинки, steps — кроки відносно місця
-// зупинки (0 — стоїть, ноги розставлені), t — час для літунів.
+// Один учасник (усе в пікселях): x — середина, foot — низ клітинки, steps — скільки кроків пройдено
+// (ціле число — ноги розставлені), t — час для літунів.
 function drawMarcher(g, { c, pad, size }, id, x, foot, steps, t) {
   const full = c.width, left = Math.round(x - full / 2);
   if (left + full < 0 || left > g.canvas.width) return;
@@ -97,40 +96,38 @@ function drawConfetti(g, t) {
 }
 
 // Сцена ходи. army — [{ troop, count }] від найсильнішого; density — пікселів полотна на одиницю сцени.
-// Повертає draw(t), t — секунди від початку; draw.end — коли всі пройшли й стали.
+// Повертає draw(t), t — секунди від початку; draw.end — коли пройшов останній загін,
+// draw.still — мить для нерухомої картини: герой уже біля замку, а військо саме йде.
 export function createMarch(canvas, army, density = 2) {
   const w = canvas.width = Math.round(W * density), h = canvas.height = Math.round(H * density);
   const g = canvas.getContext('2d');
   const px = (units) => Math.round(units * density);
   const backdrop = paintBackdrop(w, h);
   const hero = paintMarcher('hero', px(HERO));
-  // Порядок у колоні: слабші попереду, найсильніші наприкінці — вони й лишаються з героєм.
+  // Порядок у колоні: слабші попереду, найсильніші наприкінці.
   const squads = [...army].reverse().map((u, i) => ({
-    id: u.troop, start: HERO_START - FIRST - i * ROW, stays: i >= army.length - STAY,
+    id: u.troop, start: HERO_START - FIRST - i * ROW,
     near: paintMarcher(u.troop, px(TROOP)), far: u.count > 1 ? paintMarcher(u.troop, px(TROOP * 0.88)) : null,
   }));
-  const passing = Math.max(0, squads.length - STAY); // стільки загонів проходить далі, за край сцени
-  const heroPath = HERO_STOP - HERO_START, path = heroPath + passing * ROW;
+  const heroPath = HERO_STOP - HERO_START;
   function draw(t) {
-    const rode = Math.min(heroPath, t * SPEED);
+    const gone = t * SPEED, rode = Math.min(heroPath, gone), steps = gone / STRIDE;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(backdrop, 0, 0);
-    // Ті, хто лишається, стають біля героя, решта йде далі за край сцени.
-    const gone = (u) => (u.stays ? Math.min(path, t * SPEED) : t * SPEED);
-    const steps = (u) => (path - gone(u)) / STRIDE;
     // Спершу дальній ряд (дрібніший), потім ближній, герой — найближче до глядача.
-    for (const u of squads) if (u.far) drawMarcher(g, u.far, u.id, (u.start + gone(u) + 24) * density, (GROUND + 12) * density, steps(u) && steps(u) + 0.12, t + 0.4);
-    for (const u of squads) drawMarcher(g, u.near, u.id, (u.start + gone(u)) * density, (GROUND + 26) * density, steps(u), t);
+    for (const u of squads) if (u.far) drawMarcher(g, u.far, u.id, (u.start + gone + 24) * density, (GROUND + 12) * density, steps + 0.12, t + 0.4);
+    for (const u of squads) drawMarcher(g, u.near, u.id, (u.start + gone) * density, (GROUND + 26) * density, steps, t);
     drawMarcher(g, hero, 'hero', (HERO_START + rode) * density, (GROUND + 42) * density, (heroPath - rode) / STRIDE, t);
     g.setTransform(density, 0, 0, density, 0, 0);
     drawConfetti(g, t);
   }
-  draw.end = (path + (passing ? W - HERO_STOP + FIRST : 0)) / SPEED;
+  draw.end = army.length ? (W + TROOP - squads.at(-1).start) / SPEED : heroPath / SPEED;
+  draw.still = heroPath / SPEED;
   return draw;
 }
 
 // Полотно з ходою для вікна. Анімація зупиняється сама, щойно вікно закрито;
-// якщо в системі вимкнено анімації — одразу фінальна картина.
+// якщо в системі вимкнено анімації — нерухома картина.
 export function buildMarch(army) {
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H; // пропорції, поки не відомий розмір на екрані
@@ -144,7 +141,7 @@ export function buildMarch(army) {
       if (width !== shownWidth) { // полотно рівно в пікселях екрана — чітко; телефон повернули — перемальовуємо
         shownWidth = width;
         draw = createMarch(canvas, army, Math.min(MAX_DENSITY, width / W));
-        if (still) draw(draw.end);
+        if (still) draw(draw.still);
       }
       if (!still) draw((now - start) / 1000);
       requestAnimationFrame(tick);
