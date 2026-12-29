@@ -1,4 +1,4 @@
-// Кімнати за порталом (пасхалка, portal.js): приймальня з черговим і кабінет Рудого Артилериста, у кожній — поле для відповіді.
+// Кімнати за порталом (пасхалка, portal.js): приймальня з черговою і кабінет Рудого Артилериста, у кожній — поле для відповіді.
 // Функції build… повертають { root, input } — вузол для ui.open({ content }) і саме поле.
 import { parseNumber, parseName } from './portal.js';
 import { drawObject, whenObjectsReady } from './art/objects.js';
@@ -58,6 +58,54 @@ function walls({ g, box, vert }, top, bottom) {
   for (let i = -6; i <= 6; i++) { g.beginPath(); g.moveTo(250 + i * 46, 170); g.lineTo(250 + i * 78, 230); g.stroke(); }
 }
 
+// Чергова за столом: берет із кокардою, русява коса через плече, кітель з погонами й шевроном.
+function drawDutyOfficer({ g, box, oval, vert }) {
+  const shape = (fill, d) => { g.fillStyle = fill; g.fill(new Path2D(d)); };
+  const line = (color, width, d) => { g.strokeStyle = color; g.lineWidth = width; g.stroke(new Path2D(d)); };
+  g.save();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const hair = vert(66, 118, '#9a5f2c', '#6f3f1a');
+  // Волосся за головою й шия
+  shape(hair, 'M302 88 C300 70 344 70 342 88 C344 102 341 112 335 116 L309 116 C303 112 300 102 302 88 Z');
+  shape('#d9a07c', 'M317 104 L327 104 L327.5 117 L322 123 L316.5 117 Z');
+  // Кітель: плечі, талія, рукави
+  shape(vert(114, 160, '#657a4b', '#43532f'), 'M315 114 C306 118 293 118 289 127 C285 137 284 150 283 162 L361 162 C360 150 359 137 355 127 C351 118 338 118 329 114 L322 124 Z');
+  line('rgba(30,40,18,0.5)', 1.3, 'M297 134 C299 144 298 152 297 160 M347 134 C345 144 346 152 347 160');
+  // Сорочка, краватка, вилоги
+  shape('#f1ead6', 'M315.5 114 L322 122 L328.5 114 L331 119 L322 138 L313 119 Z');
+  shape('#2f3a22', 'M320 121 L324 121 L325 134 L322 139 L319 134 Z');
+  shape('#74895a', 'M314.5 113.5 L308 121 L313 125 L310 128 L322 144 L319.5 132 Z');
+  shape('#74895a', 'M329.5 113.5 L336 121 L331 125 L334 128 L322 144 L324.5 132 Z');
+  // Погони, шеврон, ґудзики
+  for (const s of [-1, 1]) { g.save(); g.translate(322 + s * 24.5, 121.5); g.rotate(s * 0.22); box(-7, -2.3, 14, 4.6, '#d9b35a', 1.6); box(-3.4, -0.8, 1.8, 1.8, '#5a4316', 0.9); box(1.6, -0.8, 1.8, 1.8, '#5a4316', 0.9); g.restore(); }
+  box(349.5, 134, 7, 4, '#3f7fd0', 1); box(349.5, 137.5, 7, 4, '#f2c230', 1);
+  oval(322, 147.5, 1.3, 1.3, '#e9c65d');
+  // Обличчя
+  shape('#efc09c', 'M306 88 C306 74 338 74 338 88 C338.5 99 331 111.5 322 111.5 C313 111.5 305.5 99 306 88 Z');
+  oval(311.5, 99.5, 3.4, 2.1, 'rgba(226,110,95,0.33)'); oval(332.5, 99.5, 3.4, 2.1, 'rgba(226,110,95,0.33)');
+  for (const s of [-1, 1]) {
+    const x = 322 + s * 7;
+    oval(x, 93.2, 3.2, 2.7, '#fffaf2'); oval(x, 93.3, 2.1, 2.5, '#3f7a55'); oval(x, 93.4, 1.1, 1.4, '#1d1712'); oval(x + 0.7, 92.4, 0.6, 0.6, '#ffffff');
+    line('#2b1a10', 1.3, `M${x - s * 3.3} 92.4 Q${x} 89 ${x + s * 3.6} 91.8 L${x + s * 5} 90.4`);
+    line('#7a4a22', 1.2, `M${x - s * 3.4} 87.2 Q${x + s * 0.6} 85 ${x + s * 4.4} 87`);
+  }
+  line('#d2916d', 1, 'M322 95.5 Q323.4 98.6 321.2 99');
+  shape('#c9444a', 'M316.8 102.2 Q320 101.6 322 102.6 Q324 101.6 327.2 102.2 Q322 108.4 316.8 102.2 Z');
+  line('#8f2a32', 0.7, 'M316.6 102 Q322 105.4 327.4 102');
+  // Пасма обабіч обличчя, сережки
+  shape(hair, 'M325 76 C314 77 309 84 307.6 97 C303 93 302 82 306 76 Z');
+  shape(hair, 'M325 76 C332 78 336 85 336.6 97 C341 93 342 82 338 76 Z');
+  oval(306.6, 100, 1.1, 1.1, '#f2d98a'); oval(337.4, 100, 1.1, 1.1, '#f2d98a');
+  // Коса через плече
+  for (let i = 0; i < 6; i++) { const x = 339 - i * 0.7 + (i % 2 ? 1.2 : -1.2), y = 107 + i * 6; oval(x, y, 4.8 - i * 0.3, 4.4, i % 2 ? '#8a5226' : '#9a5f2c'); line('rgba(70,35,10,0.55)', 0.8, `M${x - 3} ${y - 1.5} Q${x} ${y + 1} ${x + 3} ${y - 2}`); }
+  box(333, 139.4, 6, 2.8, '#c9444a', 1.2); shape('#8a5226', 'M333.6 142 L338.4 142 L336 149 Z');
+  // Берет із кокардою, набакир
+  shape(vert(60, 82, '#5f7444', '#3f4e2b'), 'M303 80 C299 66 312 60 326 61 C343 62 351 70 347 76 C345 79 341 78 340 79 C330 74 314 75 303 80 Z');
+  line('#2b3520', 2.6, 'M303.6 80 C314 75 330 74 340.4 79.2');
+  oval(314, 71.8, 3.6, 3.6, '#e9c65d'); oval(314, 71.8, 2, 2, '#3f7fd0');
+  g.restore();
+}
+
 function drawReception(c) {
   const t = tools(c), { g, box, oval, vert, label } = t;
   walls(t, '#cdbf98', '#b3a47c');
@@ -89,19 +137,7 @@ function drawReception(c) {
   g.beginPath(); g.moveTo(376, 44); g.lineTo(369, 39); g.stroke();
   g.lineWidth = 1.6; g.beginPath(); g.moveTo(376, 44); g.lineTo(376, 33); g.stroke();
 
-  // Черговий: кашкет, кітель, вуса
-  g.fillStyle = vert(100, 160, '#5d7046', '#43532f');
-  g.beginPath(); g.moveTo(281, 162); g.quadraticCurveTo(282, 119, 312, 116); g.lineTo(332, 116); g.quadraticCurveTo(362, 119, 363, 162); g.fill();
-  box(286, 122, 15, 5, '#d9b35a', 2); box(343, 122, 15, 5, '#d9b35a', 2);
-  g.fillStyle = '#efe7d0'; g.beginPath(); g.moveTo(313, 115); g.lineTo(331, 115); g.lineTo(322, 130); g.fill();
-  box(316, 104, 12, 13, '#d59f77', 3);
-  oval(303, 93, 3.5, 5, '#d59f77'); oval(341, 93, 3.5, 5, '#d59f77');
-  oval(322, 92, 18.5, 20, '#e6b48c');
-  oval(315, 92, 2, 2.4, '#2b2118'); oval(329, 92, 2, 2.4, '#2b2118');
-  g.strokeStyle = '#4a3018'; g.lineWidth = 2; g.beginPath(); g.moveTo(311, 86.5); g.lineTo(318, 87.5); g.moveTo(326, 87.5); g.lineTo(333, 86.5); g.stroke();
-  g.fillStyle = '#4a3018'; g.beginPath(); g.moveTo(322, 100); g.quadraticCurveTo(312, 98, 306, 106); g.quadraticCurveTo(316, 107, 322, 103); g.quadraticCurveTo(328, 107, 338, 106); g.quadraticCurveTo(332, 98, 322, 100); g.fill();
-  g.fillStyle = '#4b5c36'; g.beginPath(); g.moveTo(297, 78); g.quadraticCurveTo(296, 62, 322, 61); g.quadraticCurveTo(348, 62, 347, 78); g.fill();
-  box(302, 76, 40, 6, '#2f3a22', 2); oval(322, 83, 19, 3.6, '#1f2616'); oval(322, 71, 4, 4, '#e9c65d');
+  drawDutyOfficer(t);
 
   // Стіл: лампа, телефон, папери, дзвінок
   box(252, 152, 142, 9, '#a87040', 3);
@@ -195,8 +231,8 @@ function riddle({ picture, speech, name, field, parse, onAnswer }) {
 }
 
 export const buildReceptionView = (onAnswer) => riddle({
-  picture: room(drawReception, 'Приймальня: за столом сидить черговий, на дошці — «Бригада № ??»'),
-  speech: 'Черговий підводить очі від паперів: «Добридень! Далі пускаю лише своїх. Який номер нашої бригади?»',
+  picture: room(drawReception, 'Приймальня: за столом сидить чергова у формі, на дошці — «Бригада № ??»'),
+  speech: 'Чергова підводить очі від паперів: «Добридень! Далі пускаю лише своїх. Який номер нашої бригади?»',
   name: 'Номер бригади', field: { inputMode: 'numeric', maxLength: 6 }, parse: parseNumber, onAnswer,
 });
 
