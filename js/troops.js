@@ -41,7 +41,13 @@ export const TROOPS = [
 export const OVERLORD = { id: 'overlord', name: 'Темний Гетьман', tier: 6, price: 400000, weight: 12000, single: true,
   hp: 60000, dmg: [5000, 8000], att: 12, def: 10, speed: 3, shots: 6, shot: [3500, 6000], thrower: true };
 
-export const TROOP_BY_ID = Object.fromEntries([...TROOPS, OVERLORD].map((t) => [t.id, t]));
+// Суперюніт із пасхалки (portal.js): приєднується сам, у пірамідках і серед ворогів не трапляється, тому не в TROOPS.
+// invulnerable — ні удари, ні постріли, ні чари (ворожі й свої) на нього не діють; у бою його здоров'я не витрачається.
+// mortar — стріляє з міномета: міна летить високою дугою й вибухає.
+export const ARTILLERIST = { id: 'artillerist', name: 'Рудий Артилерист', tier: 6, price: 2800, weight: 840, single: true,
+  invulnerable: true, mortar: true, hp: 1, dmg: [60, 100], att: 12, def: 10, speed: 2, shots: 10, shot: [200, 300] };
+
+export const TROOP_BY_ID = Object.fromEntries([...TROOPS, OVERLORD, ARTILLERIST].map((t) => [t.id, t]));
 
 // Максимальний запас солдатів у пірамідці за рівнем війська (попередньо; згодом змінимо для цікавості).
 export const DWELLING_MAX_BY_TIER = { 1: 10000, 2: 4000, 3: 1600, 4: 630, 5: 250, 6: 100 };

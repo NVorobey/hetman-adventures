@@ -142,16 +142,17 @@ export function createBattleView() {
     const att = unitById(e.att);
     if (e.ranged) { // снаряд: стріла / камінь / куля
       const t = troopOf(att);
-      const kind = t.thrower ? 'rock' : t.id === 'blacksea' ? 'bullet' : t.id === 'slingers' ? 'stone' : t.id === 'overlord' ? 'orb' : 'arrow';
+      const kind = t.mortar ? 'mine' : t.thrower ? 'rock' : t.id === 'blacksea' ? 'bullet' : t.id === 'slingers' ? 'stone' : t.id === 'overlord' ? 'orb' : 'arrow';
       const shot = { x: a.x, y: a.y, fx: a.x, fy: a.y, kind };
       anim.shots.push(shot);
       const dist = Math.hypot(d.x - a.x, d.y - a.y);
-      const lob = kind === 'rock' || kind === 'stone' ? Math.min(1.5, 0.4 + dist * 0.15) : Math.min(0.5, dist * 0.06);
+      const lob = kind === 'mine' ? 1.1 + dist * 0.12 : kind === 'rock' || kind === 'stone' ? Math.min(1.5, 0.4 + dist * 0.15) : Math.min(0.5, dist * 0.06);
       await tween((180 + dist * 45) * k, (q) => {
         shot.px = shot.x; shot.py = shot.y;
         shot.x = a.x + (d.x - a.x) * q; shot.y = a.y + (d.y - a.y) * q - Math.sin(Math.PI * q) * lob;
       });
       anim.shots.splice(anim.shots.indexOf(shot), 1);
+      if (kind === 'mine') anim.fx.push({ kind: 'blast', x: d.x, y: d.y, t0: performance.now(), ms: 420 * k }); // вибух міни
     } else { // випад до цілі й назад
       const base = anim.pos.get(e.att) ?? { x: att.x, y: att.y };
       const dx = (d.x - base.x) * 0.38, dy = (d.y - base.y) * 0.38;
@@ -297,8 +298,8 @@ export function createBattleView() {
         for (let i = 1; i <= 6; i++) ctx.lineTo(cx + (i < 6 ? Math.sin(seed * 7 + i * 13) * cell * 0.3 : 0), oy - cell * 0.2 + (cy - oy + cell * 0.2) * i / 6);
         ctx.stroke();
       }
-    } else if (f.kind === 'fireball') { // вибух на 3×3
-      const r = cell * (0.4 + 1.2 * k);
+    } else if (f.kind === 'fireball' || f.kind === 'blast') { // вибух: куля — на 3×3, міна — на одну клітинку
+      const r = cell * (f.kind === 'blast' ? 0.25 + 0.5 * k : 0.4 + 1.2 * k);
       const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
       g.addColorStop(0, `rgba(255,240,180,${1 - k})`); g.addColorStop(0.5, `rgba(255,140,40,${0.8 * (1 - k)})`); g.addColorStop(1, 'rgba(200,40,20,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
@@ -333,6 +334,12 @@ export function createBattleView() {
       ctx.fillStyle = '#efe7d2'; ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1;
       for (const f of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-20, f * 6); ctx.lineTo(-29, f * 6); ctx.lineTo(-24, 0); ctx.fill(); ctx.stroke(); }
       ctx.fillStyle = '#d3dce6'; ctx.beginPath(); ctx.moveTo(29, 0); ctx.lineTo(16, -5); ctx.lineTo(16, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (sh.kind === 'mine') { // міна: крапля зі стабілізатором
+      ctx.rotate(ang);
+      ctx.fillStyle = '#4c5638'; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(18, 0); ctx.quadraticCurveTo(10, -9, -2, -7); ctx.lineTo(-13, -2); ctx.lineTo(-13, 2); ctx.lineTo(-2, 7); ctx.quadraticCurveTo(10, 9, 18, 0); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(-22, -7); ctx.lineTo(-19, 0); ctx.lineTo(-22, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d9a83a'; ctx.fillRect(2, -7.4, 3, 14.8);
     } else if (sh.kind === 'fire') {
       const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
       g.addColorStop(0, '#fff6c0'); g.addColorStop(0.4, '#ff9a2a'); g.addColorStop(1, 'rgba(220,50,20,0)');
@@ -398,7 +405,7 @@ export function createBattleView() {
     if (v.count <= 0) return;
     const cx = ox + (v.x + 0.5) * cell;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const label = t.single ? `♥ ${hpPercent(v)}%` : String(v.count);
+    const label = t.invulnerable ? '🛡' : t.single ? `♥ ${hpPercent(v)}%` : String(v.count);
     ctx.font = `600 ${Math.round(cell * 0.19)}px system-ui, sans-serif`;
     const lw = ctx.measureText(label).width + 8, lh = cell * 0.24;
     ctx.fillStyle = 'rgba(16,14,22,0.85)';
@@ -420,7 +427,7 @@ export function createBattleView() {
       return;
     }
     const who = isWild(u) ? `Некеровані (слухаються до ${u.cap})` : u.side === b.playerSide ? 'Ваш хід' : 'Хід ворога';
-    const extra = (t.shots ? ` · стріл: ${u.shots}${canShoot(b, u) ? '' : ' (ворог поруч — лише врукопаш)'}` : '')
+    const extra = (t.shots ? ` · ${t.mortar ? 'мін' : 'стріл'}: ${u.shots}${canShoot(b, u) ? '' : ' (ворог поруч — лише врукопаш)'}` : '')
       + (hasMoved(u) ? ` · кроків лишилось: ${u.movesLeft} («Чекати» — завершити хід)` : '');
     const others = isPlayerTurn() ? selectable(b).length - 1 : 0;
     info.textContent = `${who}: ${t.name}${t.single ? '' : ` × ${u.count}`}${t.fly ? ' · літають' : ''}${extra}`

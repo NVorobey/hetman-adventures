@@ -295,3 +295,12 @@ body.overview .top-buttons { grid-template-columns: repeat(2, auto); }
 .intro-count { font-size: 13px; opacity: 0.75; white-space: nowrap; }
 .intro-skip { display: block; margin: 8px auto 0; padding: 8px 16px; border: 0; background: none; color: #e8e4d8; opacity: 0.8;
   font-size: 14px; text-decoration: underline; cursor: pointer; }
+
+/* --- Приймальня за порталом (пасхалка) --- */
+.reception { margin-bottom: 12px; text-align: left; }
+.reception-room { display: block; width: 100%; border: 2px solid #c9a84a; border-radius: 10px; }
+.reception p { margin: 12px 0; }
+.reception-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.reception-form input { width: 84px; padding: 9px; border-radius: 8px; border: 1px solid #c9a84a; background: #1b1f2a; color: #fff;
+  font-size: 18px; text-align: center; user-select: text; -webkit-user-select: text; }
+.reception-form input.wide { width: 170px; }

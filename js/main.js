@@ -27,6 +27,8 @@ import { shipOption, rentOrCallShip, returnShip, localShip, pierOf } from './shi
 import { CONTINENTS, DARK_INDEX, continentOf } from './continents.js';
 import { oldMapComplete, unlockDark, recordVictory, buildVictoryView } from './finale.js';
 import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, castleSeen, placeCastles, fixCastleFootprint, offeredContracts, villainReward, garrisonOf, tickCastles, occupantArmy } from './villains.js';
+import { portalOpensAt, isBrigade, isName, joinArtillerist } from './portal.js';
+import { buildReceptionView, buildOfficeView } from './reception.js';
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, spellDescription, spellLimit, spellCount, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
@@ -55,7 +57,7 @@ startStats();
 
 // Увесь стан гри в одному об'єкті — його й зберігаємо (див. save.js).
 // economy — гроші й зарплата; army — найняті загони [{ troop, count }].
-const state = { world: null, map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null, cargo: emptyCargo(), spells: emptySpells(), contract: null, siege: false, victory: null };
+const state = { world: null, map: null, hero: null, camera: createCamera(), clock: null, economy: null, army: [], workers: emptyWorkers(), ship: null, cargo: emptyCargo(), spells: emptySpells(), contract: null, siege: false, victory: null, portal: null };
 
 // Для налагодження з консолі браузера: game.hero, game.map …
 window.game = state;
@@ -570,6 +572,72 @@ function useTeleport(tp) {
   afterAction();
 }
 
+// --- Пасхалка: портал у приймальню (portal.js) ---
+// state.portal — відкритий біля героя портал { x, y, at, then }: спершу він розкривається на карті (малює render.js),
+// тоді з'являється вікно. then — що ще є на цій клітинці (у старих збереженнях там може бути місто чи скриня). Не зберігається.
+function openPortal(then) {
+  state.portal = { x: state.hero.x, y: state.hero.y, at: performance.now() / 1000, then };
+  input.setEnabled(false);
+}
+
+function meetPortal() {
+  const { then } = state.portal;
+  state.portal.then = null;
+  input.setEnabled(false);
+  const leave = () => { resumeInput(); then(); };
+  ui.open({
+    heading: 'Портал',
+    text: 'Повітря затремтіло, і перед вами розкрився портал. З того боку цокає годинник і шелестять папери.',
+    buttons: [{ label: 'Увійти', onClick() { ui.replaceClose(); openReception(leave); } }],
+    closeLabel: 'Відійти',
+  }, leave);
+}
+
+// Перша загадка — номер бригади (питає черговий), друга — ім'я Рудого Артилериста (питає він сам).
+// Помилка в будь-якій — портал виносить героя назад на карту; спробувати можна знову.
+function openReception(leave) {
+  askRiddle('Приймальня', buildReceptionView, leave, (n) => {
+    if (isBrigade(n)) { openOffice(leave); return; }
+    ui.open({
+      heading: 'Не та бригада',
+      text: `«${n}? Ні, це не до нас», — хитає головою черговий, і портал виносить вас назад.\n\nНаостанок чуєте: «Погляньте, де ви стоїте, — там і відповідь». Щоб спробувати ще раз, зайдіть на цю клітинку знову — так само з півдня.`,
+      closeLabel: 'Далі',
+    }, leave);
+  });
+}
+
+function openOffice(leave) {
+  askRiddle('На прийомі', buildOfficeView, leave, (name) => {
+    if (isName(name)) { welcomeArtillerist(leave); return; }
+    ui.open({
+      heading: 'Не вгадали',
+      text: `«${name}? — сміється в руду бороду Артилерист. — Ні, мене звати інакше. Підкажу: починається на „Ти“, хоч ми з вами й на „ви“».\n\nПортал виносить вас назад. Щоб спробувати ще раз, зайдіть на цю клітинку знову — так само з півдня.`,
+      closeLabel: 'Далі',
+    }, leave);
+  });
+}
+
+function askRiddle(heading, build, leave, onAnswer) {
+  const { root, input: field } = build((answer) => { ui.replaceClose(); onAnswer(answer); });
+  ui.open({ heading, content: root, closeLabel: 'Вийти', fromTop: true }, leave);
+  if (!window.matchMedia('(pointer: coarse)').matches) field.focus(); // на телефоні клавіатура закрила б кімнату
+}
+
+function welcomeArtillerist(leave) {
+  const squad = joinArtillerist(state);
+  state.portal = null;
+  updateHud();
+  autosaveNow();
+  ui.open({
+    heading: 'Рудий Артилерист із вами!',
+    content: buildTroopView(TROOP_BY_ID[squad.troop]),
+    text: `«Так, я ${OPTIONS.portalName}! — він тисне вам руку й закидає на плече міномет. — Ходімо, гетьмане».`
+      + (squad.inBattle ? '' : '\n\nВін — у запасі: у бою вже повний склад. Змінити склад можна у вікні «Армія».'),
+    closeLabel: 'Далі',
+    fromTop: true,
+  }, leave);
+}
+
 function takeScroll(scroll) {
   const text = readScroll(state, scroll);
   updateClock();
@@ -636,6 +704,7 @@ document.getElementById('army-btn').addEventListener('click', openArmy);
 
 function update(dt) {
   const { hero } = state;
+  const step = hero.anim && { dx: hero.x - hero.anim.fromX, dy: hero.y - hero.anim.fromY }; // звідки герой зайшов на клітинку
   if (updateHero(hero, dt)) {
     revealAroundHero();
     updateHud();
@@ -646,18 +715,26 @@ function update(dt) {
     const scroll = scrollAt(state.map, hero.x, hero.y);
     const wizard = wizardAt(state.map, hero.x, hero.y);
     const tp = teleportAt(state.map, hero.x, hero.y);
-    const arrive = () => {
-      if (isTimeOver(state.clock)) gameOverByTime();
-      else if (wizard) meetWizard(wizard);
+    const visit = () => {
+      if (wizard) meetWizard(wizard);
       else if (chest) takeChest(chest);
       else if (scroll) takeScroll(scroll);
       else if (city) enterCity(city);
       else if (dwelling) enterDwelling(dwelling);
       else if (tp) useTeleport(tp);
     };
+    const arrive = () => {
+      if (isTimeOver(state.clock)) gameOverByTime();
+      else if (portalOpensAt(state, hero.x, hero.y, step)) openPortal(visit);
+      else visit();
+    };
     showWeekReports(arrive);
   }
   if (!isMoving(hero) && !ui.isOpen() && !overviewOpen && !battleView.isActive() && !isTimeOver(state.clock)) {
+    if (state.portal?.then) { // портал розкривається; потім — вікно
+      if (performance.now() / 1000 - state.portal.at >= OPTIONS.portalOpenDelay) meetPortal();
+      return;
+    }
     const dir = input.takeDirection(CONFIG.comboDelay * 1000);
     if (wizardMet) { const w = wizardMet; wizardMet = null; meetWizard(w); return; }
     if (ambush) { enemyAmbush(ambush); return; }
@@ -669,7 +746,7 @@ function update(dt) {
       const r = tryMove(hero, state.map, dir.dx, dir.dy, localShip(state));
       if (r.boarded) ui.toast('Ви на кораблі — пливіть водою');
       if (r.landed) ui.toast('Висадка на берег. Корабель чекає тут');
-      if (r.moved) spendTime(r.hours);
+      if (r.moved) { state.portal = null; spendTime(r.hours); }
       else if (r.blocked) ui.toast(`Тут не пройти: ${r.blocked.name.toLowerCase()}`);
     }
   }
@@ -1124,6 +1201,7 @@ function loadData(data) {
 }
 
 function afterStateChange() {
+  state.portal = null;
   if (overviewOpen) toggleOverview(false);
   input.setEnabled(!isTimeOver(state.clock));
   revealAroundHero();

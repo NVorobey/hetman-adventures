@@ -6,7 +6,7 @@ export const ATLAS_CELL = 256, ATLAS_COLS = 5;
 export const TROOP_ATLAS = ['peasants', 'militia', 'archers', 'cossacks', 'dwarves', 'elves', 'mavkas', 'wolfmen',
   'knights', 'chuhaisters', 'centaurs', 'trolls', 'giants', 'cyclopes', 'dragons',
   'slingers', 'druzhyna', 'lisovyky', 'drowners', 'haidamaky', 'horsearchers', 'opryshky', 'eagles', 'blacksea', 'upyri', 'griffins', 'mary',
-  'overlord'];
+  'overlord', 'artillerist'];
 
 const atlas = typeof Image !== 'undefined' ? new Image() : null;
 if (atlas) atlas.src = 'assets/troops.webp';

@@ -1,5 +1,6 @@
 // Наслідки бою для героя: авторитет, гроші, втрати армії. Без графіки — легко тестувати.
 import { OPTIONS } from '../config.js';
+import { TROOP_BY_ID } from '../troops.js';
 import { armyLoadOf, armyValue } from '../enemies.js';
 
 // Зміна авторитету. M — потрібний авторитет моїх військ у бою, E — ворожих (на початку бою), r = E / M.
@@ -46,7 +47,7 @@ export function applyOutcome(state, enemy, result, { mine, left, enemyStart, ene
     if (map.enemies.includes(enemy)) map.enemies.splice(map.enemies.indexOf(enemy), 1);
   } else {
     if (result === 'lose') {
-      battleSquads.forEach((u) => lose(u, u.count)); // армія, що була в бою, гине
+      battleSquads.forEach((u) => { if (!TROOP_BY_ID[u.troop].invulnerable) lose(u, u.count); }); // армія, що була в бою, гине
     } else {
       // Відступ: половина живих на полі й половина запасу.
       const share = OPTIONS.retreatLossShare;

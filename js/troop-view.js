@@ -2,7 +2,7 @@
 // Числа беремо з js/troops.js, js/config.js і правил бою (js/battle/engine.js) — окремо їх тут не дублюємо.
 import { OPTIONS } from './config.js';
 import { CONTINENTS } from './continents.js';
-import { troopWeight, dwellingMax } from './troops.js';
+import { ARTILLERIST, troopWeight, dwellingMax } from './troops.js';
 import { formatMoney } from './economy.js';
 import { bigTroopPortrait } from './sprites.js';
 
@@ -16,16 +16,21 @@ const plural = (n, one, few, many) => {
 };
 
 export function troopKind(t) {
-  return [`рівень ${t.tier}`, t.shots && (t.thrower ? 'кидає каміння' : 'стріляє'), t.fly && 'літає', t.regen && 'поповнюється в бою']
+  return [`рівень ${t.tier}`, t.shots && (t.mortar ? 'стріляє з міномета' : t.thrower ? 'кидає каміння' : 'стріляє'), t.fly && 'літає', t.regen && 'поповнюється в бою', t.invulnerable && 'невразливий']
     .filter(Boolean).join(' · ');
 }
 
 // Характеристики одного воїна по розділах: [{ title, rows: [[назва, значення, пояснення]] }].
 export function troopFacts(t) {
+  const attack = ['Атака', String(t.att), 'кожне очко понад захист ворога додає 10% шкоди'];
   const fight = [
-    ['Здоров\u2019я', formatMoney(t.hp), 'скільки шкоди витримує один воїн'],
-    ['Атака', String(t.att), 'кожне очко понад захист ворога додає 10% шкоди'],
-    ['Захист', String(t.def), 'кожне очко понад атаку ворога зменшує його шкоду на 10%'],
+    ...(t.invulnerable ? [
+      ['Невразливий', '', 'ні удари, ні постріли, ні чари на нього не діють; якщо решта війська полягла, б\u2019ється сам, доки має міни '
+        + `(не довше ${OPTIONS.invulnerableAloneRounds} раундів), а тоді відходить неушкодженим, і бій програно`], attack,
+    ] : [
+      ['Здоров\u2019я', formatMoney(t.hp), 'скільки шкоди витримує один воїн'], attack,
+      ['Захист', String(t.def), 'кожне очко понад атаку ворога зменшує його шкоду на 10%'],
+    ]),
     ['Шкода врукопаш', range(t.dmg), t.shots && !t.thrower ? 'стрільці б\u2019ють зблизька лише на половину цієї шкоди' : 'за один удар одного воїна'],
   ];
   if (t.shots) {
@@ -40,6 +45,14 @@ export function troopFacts(t) {
     fight.push(['Регенерація', percent(OPTIONS.regenShare), 'від здоров\u2019я вбитих стає новими воїнами, якщо загін врукопаш знищив ворожий загін або без втрат убив '
       + `щонайменше ${percent(OPTIONS.regenSignificant)} його воїнів; разом не більше ніж ×${OPTIONS.regenCap} від початкової кількості`]);
   }
+  if (t.id === ARTILLERIST.id) return [
+    { title: 'У бою', rows: fight },
+    { title: 'Служба', rows: [
+      ['Утримання', decimal(t.price * OPTIONS.upkeepPercent / 100), 'на тиждень'],
+      ['Авторитет', '', 'слухається героя за будь-якого авторитету'],
+      ['Де трапляється', '', 'він такий один'],
+    ] },
+  ];
   return [
     { title: 'У бою', rows: fight },
     { title: 'Найм і утримання', rows: [

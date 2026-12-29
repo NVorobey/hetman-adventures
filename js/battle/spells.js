@@ -3,7 +3,7 @@
 // Кількість чар у бою — b.spells (копія запасу героя), витрачене — b.spellsUsed; сила — b.magic (магічна сила героя).
 import { OPTIONS } from '../config.js';
 import { SPELLS } from '../spells.js';
-import { W, H, alive, unitAt, isObstacle, currentUnit, isWild, troopOf, hurt, hpPercent, nameOf, checkOver } from './engine.js';
+import { W, H, alive, unitAt, isObstacle, currentUnit, isWild, troopOf, hurt, hpPercent, nameOf, checkOver, isInvulnerable } from './engine.js';
 
 export const BATTLE_SPELLS = SPELLS.filter((s) => s.type === 'battle');
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -30,8 +30,8 @@ const clonePercentGain = (b, u) => Math.floor(u.count * cloneShare(b.magic));
 export function spellTargets(b, id) {
   const sp = BATTLE_SPELLS.find((s) => s.id === id);
   if (!sp) return [];
-  if (sp.target === 'enemy') return alive(b, foeSide(b));
-  const own = alive(b, b.playerSide);
+  if (sp.target === 'enemy') return alive(b, foeSide(b)).filter((u) => !isInvulnerable(u));
+  const own = alive(b, b.playerSide).filter((u) => !isInvulnerable(u)); // на невразливого чари не діють
   if (id === 'livewater') return own.filter((u) => u.count < u.startCount || u.hpTop < troopOf(u).hp);
   if (id === 'clone') return own.filter((u) => !troopOf(u).single && clonePercentGain(b, u) > 0);
   return own;

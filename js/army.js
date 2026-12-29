@@ -10,7 +10,8 @@ export function armyLoad(army) {
 
 // Скільки солдатів цього виду може бути в загоні за поточного авторитету.
 export function authorityCap(hero, troopId) {
-  return Math.floor(hero.authority / troopWeight(troopId));
+  const cap = Math.floor(hero.authority / troopWeight(troopId));
+  return TROOP_BY_ID[troopId]?.single ? Math.max(1, cap) : cap; // воїн-одинак слухається героя за будь-якого авторитету
 }
 
 // Скільки солдатів цього типу можна найняти зараз і що саме обмежує.
