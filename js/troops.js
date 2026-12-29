@@ -43,9 +43,11 @@ export const OVERLORD = { id: 'overlord', name: 'Темний Гетьман', t
 
 // Суперюніт із пасхалки (portal.js): приєднується сам, у пірамідках і серед ворогів не трапляється, тому не в TROOPS.
 // invulnerable — ні удари, ні постріли, ні чари (ворожі й свої) на нього не діють; у бою його здоров'я не витрачається.
-// mortar — стріляє з міномета: міна летить високою дугою й вибухає.
+// mortar — стріляє з міномета: міна летить високою дугою й вибухає, а впритул б'є гранатометом, як булавою.
+// exact — шкода точна: атака й захист її не змінюють, і врукопаш вона не ділиться навпіл. shots: Infinity — мін без обмежень.
+// free — утримання не потребує.
 export const ARTILLERIST = { id: 'artillerist', name: 'Рудий Артилерист', tier: 6, price: 2800, weight: 840, single: true,
-  invulnerable: true, mortar: true, hp: 1, dmg: [60, 100], att: 12, def: 10, speed: 2, shots: 10, shot: [200, 300] };
+  invulnerable: true, mortar: true, exact: true, free: true, hp: 1, dmg: [1500, 1500], att: 12, def: 10, speed: 2, shots: Infinity, shot: [3000, 3000] };
 
 export const TROOP_BY_ID = Object.fromEntries([...TROOPS, OVERLORD, ARTILLERIST].map((t) => [t.id, t]));
 

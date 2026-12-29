@@ -12,7 +12,7 @@ export function hasArtillerist({ army, world }) {
   return here(army) || world.continents.some((m) => m.castles.some((c) => here(c.army)));
 }
 
-// Він один, тож портал відкривається, лише доки його немає (розпустили чи не заплатили — можна покликати знову).
+// Він один, тож портал відкривається, лише доки його немає (якщо розпустили — можна покликати знову).
 // step — останній крок героя { dx, dy }: рахується лише крок рівно з півдня на північ.
 export const portalOpensAt = (state, x, y, step) => isPortalTile(x, y) && step?.dx === 0 && step.dy === -1 && !hasArtillerist(state);
 

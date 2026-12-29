@@ -21,7 +21,7 @@ export function createBattle(squadsA, squadsB, playerSide, random = Math.random)
     units: [], obstacles: new Set(), playerSide, random,
     nextSide: 'A', current: null, log: [], over: null, round: 0,
     spells: {}, spellsUsed: {}, magic: 0, castRound: -1, // бойові чари героя (див. battle/spells.js)
-    aloneSince: { A: null, B: null }, // з якого раунду на полі лише невразливі (див. canFightOn)
+    aloneSince: { A: null, B: null }, // з якого раунду невразливі, лишившись самі, не завдають шкоди (див. canFightOn)
     events: [], // для анімації: { type: 'move' | 'hit' | 'regen', … } — екран бою забирає й програє їх
   };
   const place = (squads, side, x) => {
@@ -105,14 +105,15 @@ export function selectUnit(b, v) {
 
 export const isInvulnerable = (u) => !!troopOf(u).invulnerable;
 
-// Чи може сторона битися далі. Невразливого воїна не здолати, тож, лишившись на полі сам, він воює, доки має
-// постріли, і не довше OPTIONS.invulnerableAloneRounds раундів, а тоді відходить неушкодженим — інакше бій міг би не скінчитися.
+// Чи може сторона битися далі. Невразливого воїна не здолати, тож, лишившись на полі сам, він воює, доки завдає шкоди;
+// якщо OPTIONS.invulnerableIdleRounds раундів поспіль лише чекає (або скінчилися постріли) — відходить неушкодженим.
+// Шкода скінченна, тож бій завжди завершується.
 function canFightOn(b, side) {
   const own = alive(b, side);
   if (!own.length) return false;
   if (!own.every(isInvulnerable)) { b.aloneSince[side] = null; return true; }
   b.aloneSince[side] ??= b.round;
-  return own.some((u) => u.shots > 0) && b.round - b.aloneSince[side] < OPTIONS.invulnerableAloneRounds;
+  return own.some((u) => u.shots > 0) && b.round - b.aloneSince[side] < OPTIONS.invulnerableIdleRounds;
 }
 
 // Чи скінчився бій (котрась сторона знищена або відійшла). Повертає true, якщо так.
@@ -190,6 +191,7 @@ function damage(b, att, def, ranged) {
   const ta = troopOf(att), td = troopOf(def);
   const [mn, mx] = ranged ? ta.shot : ta.dmg;
   let per = mn + b.random() * (mx - mn);
+  if (ta.exact) return Math.max(1, Math.round(att.count * per));
   if (!ranged && ta.shots && !ta.thrower) per /= 2; // стрільці врукопаш слабші (метальники каміння — ні)
   const defense = td.def * (def.defending ? 1.5 : 1);
   const mod = Math.min(3, Math.max(0.3, 1 + 0.1 * (ta.att - defense)));
@@ -226,6 +228,7 @@ function strike(b, att, def, ranged) {
     return 0;
   }
   const dmg = damage(b, att, def, ranged);
+  b.aloneSince[att.side] = null;
   const wasWild = isWild(def);
   const before = def.count;
   const killed = hurt(def, dmg);

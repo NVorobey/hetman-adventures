@@ -1,5 +1,6 @@
 // Екран бою: малювання поля, вибір дій гравцем, ходи комп'ютера.
 import { drawSprite } from '../sprites.js';
+import { playMortar, playClub, drawGunner, drawMine, drawGround, drawGunnerFx } from './gunner.js';
 import { drawObject } from '../art/objects.js';
 import { createField } from './field.js';
 import {
@@ -35,7 +36,7 @@ export function createBattleView() {
   // shown — видима кількість (до удару показуємо стару); flash — коли загін блимає; fade — згасання знищених;
   // shots — снаряди в польоті; floats — числа, що спливають.
   let busy = false;
-  const anim = { pos: new Map(), shown: new Map(), flash: new Map(), fade: new Map(), shots: [], floats: [], fx: [] };
+  const anim = { pos: new Map(), shown: new Map(), flash: new Map(), fade: new Map(), shots: [], floats: [], fx: [], pose: new Map(), quake: null };
   // Бойові чари: aim — чари, для яких гравець вибирає ціль ({ id, unit? } — для «Перенесення» спершу загін, потім клітинка).
   let aim = null;
   const spellPanel = document.createElement('div');
@@ -140,19 +141,24 @@ export function createBattleView() {
   async function playHit(e, k) {
     const a = centerOf(e.att), d = centerOf(e.def);
     const att = unitById(e.att);
+    if (troopOf(att).mortar) { // Рудий Артилерист — свої анімації
+      const stage = { anim, tween, k, id: e.att, from: a, to: d, flip: att.side === 'B' };
+      await (e.ranged ? playMortar : playClub)(stage, () => impact(e));
+      await afterImpact(e, k);
+      return;
+    }
     if (e.ranged) { // снаряд: стріла / камінь / куля
       const t = troopOf(att);
-      const kind = t.mortar ? 'mine' : t.thrower ? 'rock' : t.id === 'blacksea' ? 'bullet' : t.id === 'slingers' ? 'stone' : t.id === 'overlord' ? 'orb' : 'arrow';
+      const kind = t.thrower ? 'rock' : t.id === 'blacksea' ? 'bullet' : t.id === 'slingers' ? 'stone' : t.id === 'overlord' ? 'orb' : 'arrow';
       const shot = { x: a.x, y: a.y, fx: a.x, fy: a.y, kind };
       anim.shots.push(shot);
       const dist = Math.hypot(d.x - a.x, d.y - a.y);
-      const lob = kind === 'mine' ? 1.1 + dist * 0.12 : kind === 'rock' || kind === 'stone' ? Math.min(1.5, 0.4 + dist * 0.15) : Math.min(0.5, dist * 0.06);
+      const lob = kind === 'rock' || kind === 'stone' ? Math.min(1.5, 0.4 + dist * 0.15) : Math.min(0.5, dist * 0.06);
       await tween((180 + dist * 45) * k, (q) => {
         shot.px = shot.x; shot.py = shot.y;
         shot.x = a.x + (d.x - a.x) * q; shot.y = a.y + (d.y - a.y) * q - Math.sin(Math.PI * q) * lob;
       });
       anim.shots.splice(anim.shots.indexOf(shot), 1);
-      if (kind === 'mine') anim.fx.push({ kind: 'blast', x: d.x, y: d.y, t0: performance.now(), ms: 420 * k }); // вибух міни
     } else { // випад до цілі й назад
       const base = anim.pos.get(e.att) ?? { x: att.x, y: att.y };
       const dx = (d.x - base.x) * 0.38, dy = (d.y - base.y) * 0.38;
@@ -222,6 +228,12 @@ export function createBattleView() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     ctx.fillStyle = '#1b1f2a';
     ctx.fillRect(0, 0, w, h);
+    const now = performance.now();
+    ctx.save();
+    if (anim.quake) { // вибух струшує поле
+      const q = (now - anim.quake.t0) / anim.quake.ms, p = cell * anim.quake.power * (1 - q);
+      if (q >= 1) anim.quake = null; else ctx.translate(Math.sin(now / 13) * p, Math.cos(now / 11) * p);
+    }
     const u = b && !b.over ? currentUnit(b) : null;
     const reach = isPlayerTurn() && !busy && !aim ? reachable(b, u) : new Map();
     field.draw(ctx, ox, oy, cell, dark);
@@ -247,10 +259,10 @@ export function createBattleView() {
     }
     // Дальні ряди першими; кількість — поверх усіх, щоб сусід знизу її не затулив.
     const yOf = (v) => (anim.pos.get(v.id) ?? v).y;
+    for (const f of anim.fx) drawGround(ctx, f, Math.max(0, now - f.t0) / f.ms, { cell, ox, oy }); // під загонами: приціл, вирва
     const seen = b.units.filter((v) => v.count > 0 || anim.pos.has(v.id) || anim.shown.get(v.id) > 0).sort((a, z) => yOf(a) - yOf(z));
     for (const v of seen) drawUnit(v, v === u && !busy, time);
     for (const v of seen) drawCount(v);
-    const now = performance.now();
     for (const [id, f] of anim.fade) { // знищені загони згасають
       const k = (now - f.t0) / f.ms;
       if (k >= 1 || anim.shown.get(id) > 0) { anim.fade.delete(id); continue; }
@@ -258,9 +270,9 @@ export function createBattleView() {
       drawUnit(unitById(id), false, time, { x: f.x, y: f.y + k * 0.15 });
       ctx.globalAlpha = 1;
     }
-    for (const sh of anim.shots) drawShot(sh);
+    for (const sh of anim.shots) if (sh.kind === 'mine') drawMine(ctx, sh, { cell, ox, oy }); else drawShot(sh);
     anim.fx = anim.fx.filter((f) => now - f.t0 < f.ms);
-    for (const f of anim.fx) drawFx(f, (now - f.t0) / f.ms);
+    for (const f of anim.fx) if (!drawGunnerFx(ctx, f, Math.max(0, now - f.t0) / f.ms, { cell, ox, oy })) drawFx(f, (now - f.t0) / f.ms);
     anim.floats = anim.floats.filter((f) => now - f.t0 < 1000);
     for (const f of anim.floats) { // числа втрат / поповнення спливають угору
       const k = (now - f.t0) / 1000;
@@ -284,6 +296,7 @@ export function createBattleView() {
     }
     ctx.strokeStyle = '#c9a84a'; ctx.lineWidth = 2;
     ctx.strokeRect(ox - 1, oy - 1, W * cell + 2, H * cell + 2);
+    ctx.restore();
   }
 
   // Видимі ефекти чар (k — від 0 до 1).
@@ -298,8 +311,8 @@ export function createBattleView() {
         for (let i = 1; i <= 6; i++) ctx.lineTo(cx + (i < 6 ? Math.sin(seed * 7 + i * 13) * cell * 0.3 : 0), oy - cell * 0.2 + (cy - oy + cell * 0.2) * i / 6);
         ctx.stroke();
       }
-    } else if (f.kind === 'fireball' || f.kind === 'blast') { // вибух: куля — на 3×3, міна — на одну клітинку
-      const r = cell * (f.kind === 'blast' ? 0.25 + 0.5 * k : 0.4 + 1.2 * k);
+    } else if (f.kind === 'fireball') { // вибух на 3×3
+      const r = cell * (0.4 + 1.2 * k);
       const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
       g.addColorStop(0, `rgba(255,240,180,${1 - k})`); g.addColorStop(0.5, `rgba(255,140,40,${0.8 * (1 - k)})`); g.addColorStop(1, 'rgba(200,40,20,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
@@ -334,12 +347,6 @@ export function createBattleView() {
       ctx.fillStyle = '#efe7d2'; ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 1;
       for (const f of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-20, f * 6); ctx.lineTo(-29, f * 6); ctx.lineTo(-24, 0); ctx.fill(); ctx.stroke(); }
       ctx.fillStyle = '#d3dce6'; ctx.beginPath(); ctx.moveTo(29, 0); ctx.lineTo(16, -5); ctx.lineTo(16, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
-    } else if (sh.kind === 'mine') { // міна: крапля зі стабілізатором
-      ctx.rotate(ang);
-      ctx.fillStyle = '#4c5638'; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(18, 0); ctx.quadraticCurveTo(10, -9, -2, -7); ctx.lineTo(-13, -2); ctx.lineTo(-13, 2); ctx.lineTo(-2, 7); ctx.quadraticCurveTo(10, 9, 18, 0); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(-22, -7); ctx.lineTo(-19, 0); ctx.lineTo(-22, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#d9a83a'; ctx.fillRect(2, -7.4, 3, 14.8);
     } else if (sh.kind === 'fire') {
       const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 26);
       g.addColorStop(0, '#fff6c0'); g.addColorStop(0.4, '#ff9a2a'); g.addColorStop(1, 'rgba(220,50,20,0)');
@@ -377,7 +384,9 @@ export function createBattleView() {
     ctx.setLineDash([]);
     const size = cell; // ноги малюнка — на 0,955 його висоти, ставимо їх на підставку
     const bob = Math.round(Math.sin(time * 3 + v.x + v.y) * cell * 0.015);
-    if (!drawSprite(ctx, t.id, cx - size / 2, oy + (v.y - 0.125) * cell + bob, size, v.side === 'B')) {
+    const pose = anim.pose.get(v.id);
+    if (pose) drawGunner(ctx, pose, cx - size / 2, oy + (v.y - 0.125) * cell, size);
+    else if (!drawSprite(ctx, t.id, cx - size / 2, oy + (v.y - 0.125) * cell + bob, size, v.side === 'B')) {
       ctx.fillStyle = '#fff';
       ctx.font = `700 ${Math.round(cell * 0.2)}px system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -427,7 +436,7 @@ export function createBattleView() {
       return;
     }
     const who = isWild(u) ? `Некеровані (слухаються до ${u.cap})` : u.side === b.playerSide ? 'Ваш хід' : 'Хід ворога';
-    const extra = (t.shots ? ` · ${t.mortar ? 'мін' : 'стріл'}: ${u.shots}${canShoot(b, u) ? '' : ' (ворог поруч — лише врукопаш)'}` : '')
+    const extra = (t.shots ? ` · ${t.mortar ? 'мін' : 'стріл'}: ${u.shots === Infinity ? '∞' : u.shots}${canShoot(b, u) ? '' : t.mortar ? ' (ворог поруч — б\u2019є гранатометом)' : ' (ворог поруч — лише врукопаш)'}` : '')
       + (hasMoved(u) ? ` · кроків лишилось: ${u.movesLeft} («Чекати» — завершити хід)` : '');
     const others = isPlayerTurn() ? selectable(b).length - 1 : 0;
     info.textContent = `${who}: ${t.name}${t.single ? '' : ` × ${u.count}`}${t.fly ? ' · літають' : ''}${extra}`
@@ -537,7 +546,7 @@ export function createBattleView() {
     start(battle, onFinish, onDark = false) {
       dark = onDark;
       b = battle; onEnd = onFinish; hover = null; busy = false; aim = null; spellPanel.hidden = true;
-      anim.pos.clear(); anim.shown.clear(); anim.flash.clear(); anim.fade.clear(); anim.shots.length = 0; anim.floats.length = 0; anim.fx.length = 0;
+      anim.pos.clear(); anim.shown.clear(); anim.flash.clear(); anim.fade.clear(); anim.shots.length = 0; anim.floats.length = 0; anim.fx.length = 0; anim.pose.clear(); anim.quake = null;
       root.hidden = false;
       const rb = root.querySelector('[data-act="retreat"]');
       delete rb.dataset.armed; rb.textContent = 'Відступити';

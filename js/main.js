@@ -1062,8 +1062,8 @@ function showWeekReports(then) {
   input.setEnabled(false);
   const lines = [
     `Зарплата: +${formatMoney(r.income)}`,
-    r.lines.length ? `Утримання військ: −${formatMoney(r.paid)}` : 'Утримання військ: 0 (армії немає)',
-    ...r.lines.map((l) => l.paid
+    r.paid ? `Утримання військ: −${formatMoney(r.paid)}` : r.lines.length ? 'Утримання військ: 0' : 'Утримання військ: 0 (армії немає)',
+    ...r.lines.filter((l) => l.total > 0).map((l) => l.paid
       ? `  • ${l.name}: ${l.count} × ${l.price} × ${OPTIONS.upkeepPercent}% = ${formatMoney(l.total)}`
       : `  • ${l.name}: не вистачило ${formatMoney(l.total)} — загін пішов з армії`),
     `Разом за тиждень: ${r.income - r.paid >= 0 ? '+' : '−'}${formatMoney(Math.abs(r.income - r.paid))}`,

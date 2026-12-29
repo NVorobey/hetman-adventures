@@ -2,11 +2,12 @@
 import { scaledCopy, pixelScale } from './art/scaled.js';
 
 export const ATLAS_CELL = 256, ATLAS_COLS = 5;
-// Порядок клітинок атласу.
+// Порядок клітинок атласу; нові додаємо в кінець.
 export const TROOP_ATLAS = ['peasants', 'militia', 'archers', 'cossacks', 'dwarves', 'elves', 'mavkas', 'wolfmen',
   'knights', 'chuhaisters', 'centaurs', 'trolls', 'giants', 'cyclopes', 'dragons',
   'slingers', 'druzhyna', 'lisovyky', 'drowners', 'haidamaky', 'horsearchers', 'opryshky', 'eagles', 'blacksea', 'upyri', 'griffins', 'mary',
-  'overlord', 'artillerist'];
+  'overlord', 'artillerist',
+  'artillerist-body', 'artillerist-club']; // для удару в бою: тіло без міномета й рука з гранатометом (js/battle/gunner.js)
 
 const atlas = typeof Image !== 'undefined' ? new Image() : null;
 if (atlas) atlas.src = 'assets/troops.webp';

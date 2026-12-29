@@ -17,7 +17,7 @@ export function upkeepLines(army) {
       const value = price * u.count;
       return {
         troop: u.troop, name: t?.name ?? u.troop, count: u.count, price, value,
-        total: Math.ceil(value * OPTIONS.upkeepPercent / 100),
+        total: t?.free ? 0 : Math.ceil(value * OPTIONS.upkeepPercent / 100),
       };
     });
 }
