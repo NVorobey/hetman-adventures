@@ -5,13 +5,17 @@ import { armyLoadOf, armyValue } from '../enemies.js';
 // Зміна авторитету. M — потрібний авторитет моїх військ у бою, E — ворожих (на початку бою), r = E / M.
 // authority — авторитет героя перед боєм.
 // Перемога: + коеф × M × r (r не більше ×3) — чим сильніший ворог, тим більше.
+//   Але не більше battleAuthorityMaxWin (500) за одну перемогу.
 // Поразка: − authority × battleLossPercent % ÷ r — чим сильніший ворог, тим менше втрачаєте
 //   (рівний ворог — 5%, удвічі сильніший — 2,5%, учетверо — 1,25%); відступ — удвічі більше.
 //   Але не більше battleAuthorityMaxLossPercent % (10%) авторитету за бій. Мінімум ±1.
 export function authorityDelta(result, M, E, authority) {
   const mult = OPTIONS.battleAuthorityMaxMult;
   const r = M > 0 ? E / M : mult;
-  if (result === 'win') return Math.max(1, Math.round(OPTIONS.battleAuthorityCoef * M * Math.min(r, mult)));
+  if (result === 'win') {
+    const gain = Math.round(OPTIONS.battleAuthorityCoef * M * Math.min(r, mult));
+    return Math.max(1, Math.min(gain, OPTIONS.battleAuthorityMaxWin));
+  }
   const pct = (OPTIONS.battleLossPercent / Math.max(r, 1e-9)) * (result === 'retreat' ? 2 : 1);
   const loss = authority * Math.min(pct, OPTIONS.battleAuthorityMaxLossPercent) / 100;
   return -Math.max(1, Math.round(loss));
