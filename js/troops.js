@@ -46,9 +46,10 @@ export const OVERLORD = { id: 'overlord', name: 'Темний Гетьман', t
 // mortar — стріляє з міномета: міна летить високою дугою й вибухає, а впритул б'є гранатометом, як булавою.
 // exact — шкода точна: атака й захист її не змінюють, і врукопаш вона не ділиться навпіл. shots: Infinity — мін без обмежень.
 // splash — стільки шкоди дістає кожен загін (і свій) на сусідніх із ціллю клітинках.
+// riposte — б'є у відповідь на кожен удар, а не раз між ходами.
 // free — утримання не потребує.
 export const ARTILLERIST = { id: 'artillerist', name: 'Рудий Артилерист', tier: 6, price: 2800, weight: 840, single: true,
-  invulnerable: true, mortar: true, exact: true, free: true, hp: 1, dmg: [3000, 3000], att: 12, def: 10, speed: 2, shots: Infinity, shot: [6000, 6000], splash: 2000 };
+  invulnerable: true, mortar: true, exact: true, riposte: true, free: true, hp: 1, dmg: [3000, 3000], att: 12, def: 10, speed: 2, shots: Infinity, shot: [6000, 6000], splash: 2000 };
 
 export const TROOP_BY_ID = Object.fromEntries([...TROOPS, OVERLORD, ARTILLERIST].map((t) => [t.id, t]));
 

@@ -329,7 +329,8 @@ export function actAttack(b, enemy) {
   const uBefore = u.count, eBefore = enemy.count;
   const killed = strike(b, u, enemy, false);
   let back = 0;
-  if (enemy.count > 0 && !enemy.retaliated && !isIced(b, enemy)) { enemy.retaliated = true; back = strike(b, enemy, u, false); }
+  // Відповідь на удар — раз між власними ходами, а riposte відповідає щоразу.
+  if (enemy.count > 0 && (!enemy.retaliated || troopOf(enemy).riposte) && !isIced(b, enemy)) { enemy.retaliated = true; back = strike(b, enemy, u, false); }
   regenerate(b, u, killed, enemy, enemy.count === 0, eBefore, uBefore - u.count);
   if (back) regenerate(b, enemy, back, u, u.count === 0, u.count + back, killed);
   endTurn(b);
@@ -389,16 +390,18 @@ function wildAct(b, u) {
 export function aiAct(b) {
   const u = currentUnit(b);
   if (isWild(u)) return wildAct(b, u);
+  // Спершу б'ють тих, кого можна поранити. Невразливого — лише коли до інших за цей хід не дістати (він дає здачі);
+  // постріли на нього не витрачають: стрільці теж підступають, щоб не дати йому стріляти.
   const all = alive(b, enemySide(u.side)), soft = all.filter((v) => !isInvulnerable(v));
-  // Невразливого не б'ють: шкоди не буде, а відповідь болюча. Якщо лишився тільки він — обступають, щоб не стріляв.
-  if (!soft.length && all.length) return approach(b, u, all);
-  const foes = soft;
-  if (canShoot(b, u)) {
+  const foes = soft.length ? soft : all;
+  if (soft.length && canShoot(b, u)) {
     return actShoot(b, foes.reduce((a, e) => (value(e) > value(a) ? e : a)));
   }
   const reach = reachable(b, u);
   const targets = foes.filter((e) => meleeFrom(b, u, e, reach));
   if (targets.length) return actAttack(b, targets.reduce((a, e) => (value(e) > value(a) ? e : a)));
+  const tough = all.find((e) => isInvulnerable(e) && meleeFrom(b, u, e, reach));
+  if (tough) return actAttack(b, tough);
   return approach(b, u, foes, reach);
 }
 
