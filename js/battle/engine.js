@@ -347,6 +347,22 @@ export function actShoot(b, enemy) {
   return true;
 }
 
+// Чи може загін покласти міну в порожню клітинку (x, y): лише той, чий постріл вибухає (splash), і не впритул.
+export const canBombard = (b, u, x, y) => !!troopOf(u).splash && canShoot(b, u) && inField(x, y) && cheb(u, { x, y }) > 1 && !unitAt(b, x, y);
+
+// Постріл у порожню клітинку: сусіднім загонам дістається від вибуху, як і при влучанні в ціль.
+export function actBombard(b, x, y) {
+  const u = currentUnit(b);
+  if (!canBombard(b, u, x, y)) return false;
+  u.shots--;
+  const event = { type: 'blast', att: u.id, at: { x, y } };
+  b.events.push(event);
+  b.log.push(`${nameOf(b, u)} стріляє в порожню клітинку`);
+  splash(b, u, event.at, event);
+  endTurn(b);
+  return true;
+}
+
 export function actWait(b) { b.log.push(`${nameOf(b, currentUnit(b))} ${verb(currentUnit(b), 'чекають', 'чекає')}`); endTurn(b); }
 // Завершити хід достроково: усі свої загони, що ще не ходили в цьому раунді, пропускають хід.
 export function actEndTurn(b) {

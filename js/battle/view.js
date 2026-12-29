@@ -5,7 +5,7 @@ import { drawObject } from '../art/objects.js';
 import { createField } from './field.js';
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, canShootAt, canTarget, meleeFrom, isObstacle,
-  actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent, isIced, inBlast,
+  actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent, isIced, inBlast, canBombard, actBombard,
 } from './engine.js';
 import { BATTLE_SPELLS, canCast, castBattleSpell, spellTargets, freeCells } from './spells.js';
 import { spellDescription } from '../spells.js';
@@ -39,6 +39,10 @@ export function createBattleView() {
   const anim = { pos: new Map(), shown: new Map(), flash: new Map(), fade: new Map(), shots: [], floats: [], fx: [], pose: new Map(), quake: null };
   // Бойові чари: aim — чари, для яких гравець вибирає ціль ({ id, unit? } — для «Перенесення» спершу загін, потім клітинка).
   let aim = null;
+  // Режим міномета: увімкнено кнопкою, доки він діє, дотик до клітинки — це постріл, а не хід.
+  // mark — клітинка, на яку вже наведено дотиком (вистрілить другий дотик; мишею зону видно під курсором, тож досить кліку).
+  let mortar = null;
+  const mortarBtn = root.querySelector('[data-act="mortar"]');
   const spellPanel = document.createElement('div');
   spellPanel.className = 'battle-spells'; spellPanel.hidden = true;
   root.appendChild(spellPanel);
@@ -60,6 +64,9 @@ export function createBattleView() {
   const unitById = (id) => b.units[id];
   const centerOf = (id) => { const p = anim.pos.get(id) ?? unitById(id); return { x: p.x, y: p.y }; };
 
+  // Усі, кого зачепила подія: ціль (якщо стріляли не в порожню клітинку) й сусіди, яким дісталося від вибуху.
+  const hitsOf = (e) => [...(e.type === 'hit' ? [e] : []), ...(e.splash ?? [])];
+
   // Програє накопичені події рушія. Позиції й кількості, які ще не «настали», показуємо старими.
   async function playEvents() {
     const evs = b.events.splice(0);
@@ -68,7 +75,7 @@ export function createBattleView() {
     busy = true; updateButtons();
     for (const e of evs) {
       if (e.type === 'move' && !anim.pos.has(e.unit)) anim.pos.set(e.unit, { ...e.path[0] });
-      if (e.type === 'hit') for (const h of [e, ...(e.splash ?? [])]) if (!anim.shown.has(h.def)) anim.shown.set(h.def, h.before);
+      if (e.type === 'hit' || e.type === 'blast') for (const h of hitsOf(e)) if (!anim.shown.has(h.def)) anim.shown.set(h.def, h.before);
       if (e.type === 'regen' && !anim.shown.has(e.unit)) anim.shown.set(e.unit, e.before);
       if (e.type === 'spell') {
         for (const h of e.hits) if (!anim.shown.has(h.def)) anim.shown.set(h.def, h.before);
@@ -79,7 +86,7 @@ export function createBattleView() {
     for (const e of evs) {
       if (e.type === 'spell') await playSpell(e, k);
       else if (e.type === 'move') await playMove(e, k);
-      else if (e.type === 'hit') await playHit(e, k);
+      else if (e.type === 'hit' || e.type === 'blast') await playHit(e, k);
       else if (e.type === 'regen') {
         anim.shown.set(e.unit, e.after);
         const p = centerOf(e.unit);
@@ -139,12 +146,12 @@ export function createBattleView() {
   }
 
   async function playHit(e, k) {
-    const a = centerOf(e.att), d = centerOf(e.def);
+    const a = centerOf(e.att), d = e.at ?? centerOf(e.def);
     const att = unitById(e.att);
     if (troopOf(att).mortar) { // Рудий Артилерист — свої анімації
       const stage = { anim, tween, k, id: e.att, from: a, to: d, flip: att.side === 'B' };
-      await (e.ranged ? playMortar : playClub)(stage, () => [e, ...(e.splash ?? [])].forEach(impact));
-      await Promise.all([e, ...(e.splash ?? [])].map((h) => afterImpact(h, k)));
+      await (e.ranged || e.type === 'blast' ? playMortar : playClub)(stage, () => hitsOf(e).forEach(impact));
+      await Promise.all(hitsOf(e).map((h) => afterImpact(h, k)));
       return;
     }
     if (e.ranged) { // снаряд: стріла / камінь / куля
@@ -212,6 +219,10 @@ export function createBattleView() {
     }
     const u = currentUnit(b);
     const target = unitAt(b, x, y);
+    if (mortar) { // лише постріл: у ворога або в порожню клітинку
+      if (target) return canShootAt(b, u, target) ? { kind: 'shoot', target, x, y } : null;
+      return canBombard(b, u, x, y) ? { kind: 'bombard', x, y } : null;
+    }
     if (target && !canTarget(u, target)) { // свій керований загін
       return target !== u && selectable(b).includes(target) ? { kind: 'select', target } : null;
     }
@@ -235,7 +246,7 @@ export function createBattleView() {
       if (q >= 1) anim.quake = null; else ctx.translate(Math.sin(now / 13) * p, Math.cos(now / 11) * p);
     }
     const u = b && !b.over ? currentUnit(b) : null;
-    const reach = isPlayerTurn() && !busy && !aim ? reachable(b, u) : new Map();
+    const reach = isPlayerTurn() && !busy && !aim && !mortar ? reachable(b, u) : new Map();
     field.draw(ctx, ox, oy, cell, dark);
     for (const key of reach.keys()) { // куди можна піти
       const [x, y] = key.split(',').map(Number), m = cell * 0.05;
@@ -246,6 +257,16 @@ export function createBattleView() {
       if (isObstacle(b, x, y)) drawObject(ctx, 'rock', ox + x * cell, oy + y * cell, cell, { scale: 0.94, flip: (x + y) % 2 === 1 });
     }
 
+    if (mortar && !busy) { // куди долетить міна — помаранчеві клітинки з прицілом (жовті — це хід)
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!actionAt(x, y)) continue;
+        const px = ox + x * cell, py = oy + y * cell, m = cell * 0.05, cx = px + cell / 2, cy = py + cell / 2, r = cell * 0.1;
+        ctx.fillStyle = 'rgba(255,110,40,0.2)'; ctx.strokeStyle = 'rgba(255,150,80,0.6)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(px + m, py + m, cell - 2 * m, cell - 2 * m, cell * 0.1); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
+      }
+    }
+
     // Ціль чар — фіолетова рамка.
     if (aim && !busy) {
       ctx.strokeStyle = 'rgba(200,140,255,0.95)'; ctx.fillStyle = 'rgba(200,140,255,0.18)'; ctx.lineWidth = 2.5;
@@ -253,7 +274,7 @@ export function createBattleView() {
       for (const c of cells) { ctx.fillRect(ox + c.x * cell + 2, oy + c.y * cell + 2, cell - 4, cell - 4); ctx.strokeRect(ox + c.x * cell + 2, oy + c.y * cell + 2, cell - 4, cell - 4); }
     }
     // Свої загони, що ще не ходили в цьому раунді, — тонка жовта рамка (торкніться, щоб ходити ними).
-    if (isPlayerTurn() && !busy && !aim) {
+    if (isPlayerTurn() && !busy && !aim && !mortar) {
       ctx.strokeStyle = 'rgba(242,194,48,0.85)'; ctx.lineWidth = 2;
       for (const v of selectable(b)) if (v !== u) ctx.strokeRect(ox + v.x * cell + 3, oy + v.y * cell + 3, cell - 6, cell - 6);
     }
@@ -285,26 +306,37 @@ export function createBattleView() {
       ctx.globalAlpha = 1;
     }
 
-    // Підказка під курсором (ПК).
-    if (hover && !busy) {
-      const a = actionAt(hover.x, hover.y);
+    // Підказка під курсором (ПК) або на клітинці, куди навели міномет дотиком.
+    const spot = mortar?.mark ?? hover;
+    if (spot && !busy) {
+      const a = actionAt(spot.x, spot.y);
       if (a && a.kind !== 'move') {
-        ctx.strokeStyle = a.kind === 'spell' ? '#e0b0ff' : a.kind === 'shoot' ? '#ffd23f' : a.kind === 'select' ? '#9cc0ff' : '#ff4d4d';
+        const blast = (a.kind === 'shoot' && troopOf(u).splash) || a.kind === 'bombard';
+        const frame = (x, y) => ctx.strokeRect(ox + x * cell + 2, oy + y * cell + 2, cell - 4, cell - 4);
+        if (blast) drawBlastZone(spot, u);
+        ctx.strokeStyle = a.kind === 'spell' ? '#e0b0ff' : a.kind === 'bombard' ? '#ff8a3c' : a.kind === 'shoot' ? '#ffd23f' : a.kind === 'select' ? '#9cc0ff' : '#ff4d4d';
         ctx.lineWidth = 3;
-        ctx.strokeRect(ox + hover.x * cell + 2, oy + hover.y * cell + 2, cell - 4, cell - 4);
-        if (a.kind === 'shoot' && troopOf(u).splash) { // кого ще зачепить вибух: ворогів — жовтим, своїх — червоним
-          for (const v of b.units) {
-            if (v.count <= 0 || v === u || !inBlast(a.target, v)) continue;
-            const own = v.side === b.playerSide;
-            ctx.strokeStyle = own ? '#ff4d4d' : 'rgba(255,210,63,0.8)'; ctx.fillStyle = own ? 'rgba(255,60,40,0.28)' : 'rgba(255,210,63,0.16)';
-            ctx.fillRect(ox + v.x * cell + 2, oy + v.y * cell + 2, cell - 4, cell - 4); ctx.strokeRect(ox + v.x * cell + 2, oy + v.y * cell + 2, cell - 4, cell - 4);
-          }
-        }
+        frame(spot.x, spot.y);
       }
     }
     ctx.strokeStyle = '#c9a84a'; ctx.lineWidth = 2;
     ctx.strokeRect(ox - 1, oy - 1, W * cell + 2, H * cell + 2);
     ctx.restore();
+  }
+
+  // Кого зачепить вибух: у режимі міномета — уся зона 3×3, а загони в ній — ворожі жовтим, свої червоним.
+  function drawBlastZone(at, shooter) {
+    const paint = (x, y, fill, line) => {
+      ctx.fillStyle = fill; ctx.strokeStyle = line; ctx.lineWidth = 3;
+      ctx.fillRect(ox + x * cell + 2, oy + y * cell + 2, cell - 4, cell - 4);
+      ctx.strokeRect(ox + x * cell + 2, oy + y * cell + 2, cell - 4, cell - 4);
+    };
+    for (let y = Math.max(0, at.y - 1); y <= Math.min(H - 1, at.y + 1); y++) for (let x = Math.max(0, at.x - 1); x <= Math.min(W - 1, at.x + 1); x++) {
+      const v = unitAt(b, x, y);
+      if (!inBlast(at, { x, y })) { if (mortar) paint(x, y, 'rgba(255,110,40,0.35)', '#ff8a3c'); continue; }
+      if (v && v !== shooter) paint(x, y, v.side === b.playerSide ? 'rgba(255,60,40,0.28)' : 'rgba(255,210,63,0.16)', v.side === b.playerSide ? '#ff4d4d' : 'rgba(255,210,63,0.8)');
+      else if (mortar) paint(x, y, 'rgba(255,110,40,0.22)', 'rgba(255,138,60,0.35)');
+    }
   }
 
   // Видимі ефекти чар (k — від 0 до 1).
@@ -443,6 +475,13 @@ export function createBattleView() {
       updateButtons();
       return;
     }
+    if (mortar) {
+      const own = mortar.mark ? b.units.filter((v) => v.count > 0 && v !== u && v.side === b.playerSide && inBlast(mortar.mark, v)) : [];
+      info.textContent = mortar.mark ? `Наведено! Торкніться ще раз, щоб вистрілити${own.length ? `. Зачепить своїх: ${own.map((v) => troopOf(v).name).join(', ')}` : ''}`
+        : 'Міномет: виберіть, куди стріляти (помаранчеві клітинки)';
+      updateButtons();
+      return;
+    }
     const who = isWild(u) ? `Некеровані (слухаються до ${u.cap})` : u.side === b.playerSide ? 'Ваш хід' : 'Хід ворога';
     const extra = (t.shots ? ` · ${t.mortar ? 'мін' : 'стріл'}: ${u.shots === Infinity ? '∞' : u.shots}${canShoot(b, u) ? (t.splash ? ', вибух зачіпає всіх поруч із ціллю, і своїх' : '') : t.mortar ? ' (ворог поруч — б\u2019є гранатометом)' : ' (ворог поруч — лише врукопаш)'}` : '')
       + (hasMoved(u) ? ` · кроків лишилось: ${u.movesLeft} («Чекати» — завершити хід)` : '');
@@ -453,7 +492,15 @@ export function createBattleView() {
   }
 
   function updateButtons() {
-    for (const btn of root.querySelectorAll('[data-act]')) btn.disabled = busy || !isPlayerTurn() || (!!aim && btn.dataset.act !== 'spell');
+    for (const btn of root.querySelectorAll('[data-act]')) btn.disabled = busy || !isPlayerTurn() || (!!aim && btn.dataset.act !== 'spell') || (!!mortar && btn.dataset.act !== 'mortar');
+    // Кнопка міномета є, лише коли в бою є свій мінометник, і видно її в його хід (місце лишається, щоб поле не стрибало).
+    mortarBtn.hidden = !b.units.some((v) => v.side === b.playerSide && troopOf(v).splash);
+    const gunner = isPlayerTurn() && !!troopOf(currentUnit(b)).splash;
+    mortarBtn.style.visibility = gunner ? '' : 'hidden';
+    if (gunner && !canShoot(b, currentUnit(b))) mortarBtn.disabled = true;
+    mortarBtn.classList.toggle('on', !!mortar);
+    mortarBtn.setAttribute('aria-pressed', String(!!mortar));
+    mortarBtn.textContent = mortar ? 'Скасувати постріл і ходити' : 'Стріляти по клітинці';
     const sb = root.querySelector('[data-act="spell"]');
     if (sb) {
       sb.textContent = aim ? 'Скасувати' : 'Чари';
@@ -498,7 +545,7 @@ export function createBattleView() {
     clearTimeout(aiTimer);
     cancelAnimationFrame(raf);
     root.hidden = true;
-    aim = null; spellPanel.hidden = true;
+    aim = null; mortar = null; spellPanel.hidden = true;
     const cb = onEnd; onEnd = null;
     cb?.(result);
   }
@@ -516,6 +563,14 @@ export function createBattleView() {
     if (!c || busy) return;
     const a = actionAt(c.x, c.y);
     if (!a) return;
+    if (mortar) {
+      const aimed = e.pointerType === 'mouse' || (mortar.mark?.x === c.x && mortar.mark.y === c.y);
+      if (!aimed) { mortar.mark = c; updateInfo(); return; }
+      mortar = null;
+      if (a.kind === 'bombard') actBombard(b, a.x, a.y); else actShoot(b, a.target);
+      step();
+      return;
+    }
     if (a.kind === 'spell') {
       if (aim.id === 'leap' && !aim.unit) { aim.unit = a.target; updateInfo(); return; }
       const ok = aim.id === 'leap' ? castBattleSpell(b, 'leap', aim.unit, { x: a.x, y: a.y }) : castBattleSpell(b, aim.id, a.target);
@@ -537,6 +592,7 @@ export function createBattleView() {
         if (aim) { aim = null; updateInfo(); } else if (canCast(b)) openSpellPanel();
         return;
       }
+      if (act === 'mortar') { mortar = mortar ? null : { mark: null }; hover = null; updateInfo(); return; }
       if (act === 'wait') { actWait(b); step(); }
       else if (act === 'defend') { actDefend(b); step(); }
       else if (act === 'end') { actEndTurn(b); step(); }
@@ -546,14 +602,15 @@ export function createBattleView() {
       }
     });
   }
-  window.addEventListener('resize', () => { if (!root.hidden) resize(); });
+  // Поле змінює розмір і тоді, коли підказка над ним займає ще один рядок.
+  new ResizeObserver(() => { if (!root.hidden && b) { resize(); draw(performance.now() / 1000); } }).observe(canvas);
 
   return {
     isActive: () => !root.hidden,
     // Запускає бій; onFinish(result: 'win' | 'lose' | 'retreat'). onDark — поле Темного континенту.
     start(battle, onFinish, onDark = false) {
       dark = onDark;
-      b = battle; onEnd = onFinish; hover = null; busy = false; aim = null; spellPanel.hidden = true;
+      b = battle; onEnd = onFinish; hover = null; busy = false; aim = null; mortar = null; spellPanel.hidden = true;
       anim.pos.clear(); anim.shown.clear(); anim.flash.clear(); anim.fade.clear(); anim.shots.length = 0; anim.floats.length = 0; anim.fx.length = 0; anim.pose.clear(); anim.quake = null;
       root.hidden = false;
       const rb = root.querySelector('[data-act="retreat"]');
