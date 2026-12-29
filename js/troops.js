@@ -48,7 +48,7 @@ export const OVERLORD = { id: 'overlord', name: 'Темний Гетьман', t
 // splash — стільки шкоди дістає кожен загін (і свій) на сусідніх із ціллю клітинках.
 // free — утримання не потребує.
 export const ARTILLERIST = { id: 'artillerist', name: 'Рудий Артилерист', tier: 6, price: 2800, weight: 840, single: true,
-  invulnerable: true, mortar: true, exact: true, free: true, hp: 1, dmg: [1500, 1500], att: 12, def: 10, speed: 2, shots: Infinity, shot: [3000, 3000], splash: 1000 };
+  invulnerable: true, mortar: true, exact: true, free: true, hp: 1, dmg: [3000, 3000], att: 12, def: 10, speed: 2, shots: Infinity, shot: [6000, 6000], splash: 2000 };
 
 export const TROOP_BY_ID = Object.fromEntries([...TROOPS, OVERLORD, ARTILLERIST].map((t) => [t.id, t]));
 
