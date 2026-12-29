@@ -34,6 +34,7 @@ export function troopFacts(t) {
   ];
   if (t.shots) {
     fight.push(['Шкода пострілу', range(t.shot), 'на будь-якій відстані; якщо ворог стоїть поруч, стріляти не можна'],
+      ...(t.splash ? [['Вибух поруч', String(t.splash), 'кожному загонові на сусідніх із ціллю клітинках, і своїм теж']] : []),
       ['Постріли', t.shots === Infinity ? '∞' : String(t.shots), t.shots === Infinity ? 'без обмежень' : 'запас на один бій']);
   }
   fight.push(t.fly

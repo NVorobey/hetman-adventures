@@ -5,7 +5,7 @@ import { drawObject } from '../art/objects.js';
 import { createField } from './field.js';
 import {
   W, H, troopOf, unitAt, currentUnit, reachable, canShoot, canShootAt, canTarget, meleeFrom, isObstacle,
-  actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent, isIced,
+  actMove, actAttack, actShoot, actWait, actDefend, actEndTurn, aiAct, isWild, selectable, selectUnit, hasMoved, hpPercent, isIced, inBlast,
 } from './engine.js';
 import { BATTLE_SPELLS, canCast, castBattleSpell, spellTargets, freeCells } from './spells.js';
 import { spellDescription } from '../spells.js';
@@ -68,7 +68,7 @@ export function createBattleView() {
     busy = true; updateButtons();
     for (const e of evs) {
       if (e.type === 'move' && !anim.pos.has(e.unit)) anim.pos.set(e.unit, { ...e.path[0] });
-      if (e.type === 'hit' && !anim.shown.has(e.def)) anim.shown.set(e.def, e.before);
+      if (e.type === 'hit') for (const h of [e, ...(e.splash ?? [])]) if (!anim.shown.has(h.def)) anim.shown.set(h.def, h.before);
       if (e.type === 'regen' && !anim.shown.has(e.unit)) anim.shown.set(e.unit, e.before);
       if (e.type === 'spell') {
         for (const h of e.hits) if (!anim.shown.has(h.def)) anim.shown.set(h.def, h.before);
@@ -143,8 +143,8 @@ export function createBattleView() {
     const att = unitById(e.att);
     if (troopOf(att).mortar) { // Рудий Артилерист — свої анімації
       const stage = { anim, tween, k, id: e.att, from: a, to: d, flip: att.side === 'B' };
-      await (e.ranged ? playMortar : playClub)(stage, () => impact(e));
-      await afterImpact(e, k);
+      await (e.ranged ? playMortar : playClub)(stage, () => [e, ...(e.splash ?? [])].forEach(impact));
+      await Promise.all([e, ...(e.splash ?? [])].map((h) => afterImpact(h, k)));
       return;
     }
     if (e.ranged) { // снаряд: стріла / камінь / куля
@@ -292,6 +292,14 @@ export function createBattleView() {
         ctx.strokeStyle = a.kind === 'spell' ? '#e0b0ff' : a.kind === 'shoot' ? '#ffd23f' : a.kind === 'select' ? '#9cc0ff' : '#ff4d4d';
         ctx.lineWidth = 3;
         ctx.strokeRect(ox + hover.x * cell + 2, oy + hover.y * cell + 2, cell - 4, cell - 4);
+        if (a.kind === 'shoot' && troopOf(u).splash) { // кого ще зачепить вибух: ворогів — жовтим, своїх — червоним
+          for (const v of b.units) {
+            if (v.count <= 0 || v === u || !inBlast(a.target, v)) continue;
+            const own = v.side === b.playerSide;
+            ctx.strokeStyle = own ? '#ff4d4d' : 'rgba(255,210,63,0.8)'; ctx.fillStyle = own ? 'rgba(255,60,40,0.28)' : 'rgba(255,210,63,0.16)';
+            ctx.fillRect(ox + v.x * cell + 2, oy + v.y * cell + 2, cell - 4, cell - 4); ctx.strokeRect(ox + v.x * cell + 2, oy + v.y * cell + 2, cell - 4, cell - 4);
+          }
+        }
       }
     }
     ctx.strokeStyle = '#c9a84a'; ctx.lineWidth = 2;
@@ -436,7 +444,7 @@ export function createBattleView() {
       return;
     }
     const who = isWild(u) ? `Некеровані (слухаються до ${u.cap})` : u.side === b.playerSide ? 'Ваш хід' : 'Хід ворога';
-    const extra = (t.shots ? ` · ${t.mortar ? 'мін' : 'стріл'}: ${u.shots === Infinity ? '∞' : u.shots}${canShoot(b, u) ? '' : t.mortar ? ' (ворог поруч — б\u2019є гранатометом)' : ' (ворог поруч — лише врукопаш)'}` : '')
+    const extra = (t.shots ? ` · ${t.mortar ? 'мін' : 'стріл'}: ${u.shots === Infinity ? '∞' : u.shots}${canShoot(b, u) ? (t.splash ? ', вибух зачіпає всіх поруч із ціллю, і своїх' : '') : t.mortar ? ' (ворог поруч — б\u2019є гранатометом)' : ' (ворог поруч — лише врукопаш)'}` : '')
       + (hasMoved(u) ? ` · кроків лишилось: ${u.movesLeft} («Чекати» — завершити хід)` : '');
     const others = isPlayerTurn() ? selectable(b).length - 1 : 0;
     info.textContent = `${who}: ${t.name}${t.single ? '' : ` × ${u.count}`}${t.fly ? ' · літають' : ''}${extra}`

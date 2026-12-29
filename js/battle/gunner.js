@@ -46,6 +46,7 @@ export async function playMortar({ anim, tween, k, id, from, to, flip }, hit) {
   anim.fx = anim.fx.filter((f) => f.kind !== 'target');
   addFx(anim, 'crater', to, 2600 * k);
   addFx(anim, 'blast', to, 820 * k);
+  addFx(anim, 'wave', to, 620 * k);
   quake(anim, 0.09, 380 * k);
   hit();
   await tween(380 * k, () => {});
@@ -102,9 +103,9 @@ export function drawMine(ctx, sh, { cell, ox, oy }) {
   ctx.restore();
 }
 
-// Ефекти на землі, під загонами: приціл на цілі й вирва після вибуху.
+// Ефекти на землі, під загонами: приціл на цілі, вирва після вибуху й хвиля, що накриває сусідні клітинки.
 export function drawGround(ctx, f, t, { cell, ox, oy }) {
-  if (f.kind !== 'target' && f.kind !== 'crater') return;
+  if (!['target', 'crater', 'wave'].includes(f.kind)) return;
   const cx = ox + (f.x + 0.5) * cell, cy = oy + (f.y + 0.8) * cell;
   ctx.save();
   if (f.kind === 'target') {
@@ -113,6 +114,13 @@ export function drawGround(ctx, f, t, { cell, ox, oy }) {
     const r = cell * (0.62 - 0.14 * Math.min(1, t * 3));
     ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.4, 0, 0, 7); ctx.stroke();
     for (const [x, y] of [[1, 0], [-1, 0], [0, 0.4], [0, -0.4]]) { ctx.beginPath(); ctx.moveTo(cx + x * r * 0.72, cy + y * r * 0.72); ctx.lineTo(cx + x * r * 1.2, cy + y * r * 1.2); ctx.stroke(); }
+  } else if (f.kind === 'wave') {
+    const q = easeOut(t), y = cy - cell * 0.3, r = cell * (0.3 + 1.25 * q);
+    const g = ctx.createRadialGradient(cx, y, r * 0.35, cx, y, r);
+    g.addColorStop(0, 'rgba(255,170,70,0)'); g.addColorStop(0.75, `rgba(255,150,50,${0.5 * (1 - t)})`); g.addColorStop(1, 'rgba(255,220,150,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, y, r, 0, 7); ctx.fill();
+    ctx.globalAlpha = 0.9 * (1 - t); ctx.strokeStyle = '#ffe0a0'; ctx.lineWidth = cell * 0.05 * (1 - t);
+    ctx.beginPath(); ctx.arc(cx, y, r * 0.86, 0, 7); ctx.stroke();
   } else {
     ctx.globalAlpha = t < 0.6 ? 0.75 : 0.75 * (1 - (t - 0.6) / 0.4);
     ctx.translate(cx, cy); ctx.scale(1, 0.4);
@@ -132,7 +140,7 @@ const blob = (ctx, x, y, r, color, a) => {
 
 // Ефекти поверх загонів. true — цей ефект звідси (решту малює view.js).
 export function drawGunnerFx(ctx, f, t, { cell, ox, oy }) {
-  if (f.kind === 'target' || f.kind === 'crater') return true;
+  if (['target', 'crater', 'wave'].includes(f.kind)) return true;
   if (!['muzzle', 'puff', 'blast', 'bonk'].includes(f.kind)) return false;
   const point = f.kind === 'muzzle' || f.kind === 'puff'; // ці задано точкою, інші — клітинкою
   const cx = ox + (f.x + (point ? 0 : 0.5)) * cell, cy = oy + (f.y + (point ? 0 : 0.6)) * cell;
