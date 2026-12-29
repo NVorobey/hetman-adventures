@@ -4,7 +4,7 @@ import { TROOP_BY_ID, troopWeight } from './troops.js';
 import { hireLimit, battleCount, authorityCap, canGarrison } from './army.js';
 import { upkeepLines, formatMoney } from './economy.js';
 import { WORKERS } from './workers.js';
-import { SPELLS, SPELL_BY_ID, spellDescription, spellLimit, spellCount } from './spells.js';
+import { SPELL_BY_ID, citySpells, spellDescription, spellLimit, spellCount } from './spells.js';
 import { spellIcon } from './art/spell-icons.js';
 import { GOODS, buyPrice, sellPrice } from './trade.js';
 import { troopPortrait } from './sprites.js';
@@ -140,14 +140,15 @@ export function buildArmyView(state, onDismiss, onToggle, onDetails) {
 // Крамниця чар у місті — як найм робітників: кошик (− / +), гроші списуються лише після «Купити».
 // Загальна кількість чар у героя обмежена магічною силою (spellLimit). onBuy(cart) — cart: { spellId: кількість }.
 // onDetails(id, cart) — натиснули на значок чар (відкривається вікно купівлі цих чар з описом); start — кошик, щоб не губити вибір.
-export function buildSpellShopView(state, onBuy, onDetails = null, start = null) {
+export function buildSpellShopView(state, city, onBuy, onDetails = null, start = null) {
   const root = el('div', 'hire');
+  const goods = citySpells(city); // у місті лише кілька видів чар
   const gold = state.economy.gold, limit = spellLimit(state.hero), have = spellCount(state.spells);
   root.append(el('div', '', `Гроші: ${formatMoney(gold)} · Магічна сила: ${state.hero.magic}`));
-  const cart = Object.fromEntries(SPELLS.map((s) => [s.id, start?.[s.id] ?? 0]));
-  const picked = () => SPELLS.reduce((a, s) => a + cart[s.id], 0);
-  if (picked() > limit - have) for (const s of SPELLS) cart[s.id] = 0; // кошик більше не вміщується (щойно купили окремо)
-  const cost = () => SPELLS.reduce((a, s) => a + cart[s.id] * s.price, 0);
+  const cart = Object.fromEntries(goods.map((s) => [s.id, start?.[s.id] ?? 0]));
+  const picked = () => goods.reduce((a, s) => a + cart[s.id], 0);
+  if (picked() > limit - have) for (const s of goods) cart[s.id] = 0; // кошик більше не вміщується (щойно купили окремо)
+  const cost = () => goods.reduce((a, s) => a + cart[s.id] * s.price, 0);
   const room = (s) => Math.min(limit - have - picked(), Math.floor((gold - cost()) / s.price));
   const limitEl = el('div', 'hire-note');
   const table = el('table', 'army-list spell-shop');
@@ -165,7 +166,7 @@ export function buildSpellShopView(state, onBuy, onDetails = null, start = null)
     buy.textContent = n ? `Купити за ${formatMoney(c)}` : 'Купити';
     buy.disabled = !n;
   };
-  for (const s of SPELLS) {
+  for (const s of goods) {
     const tr = el('tr');
     const cell = el('td');
     const count = el('span', 'cart-count', '0');

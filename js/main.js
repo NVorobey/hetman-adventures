@@ -310,8 +310,8 @@ function openSpellShop(city, cart = null) {
   input.setEnabled(false);
   ui.open({
     heading: `${city.name}: чари`,
-    text: 'Чари одноразові; їхня сила залежить від магічної сили.',
-    content: buildSpellShopView(state, (cart) => {
+    text: `У цьому місті продають лише такі чари (видів: ${city.spells.length}); в інших містах вибір інший. Чари одноразові; їхня сила залежить від магічної сили.`,
+    content: buildSpellShopView(state, city, (cart) => {
       // Гроші списуються лише тут — після підтвердження всього вибору.
       const got = Object.entries(cart).filter(([, n]) => n > 0).map(([id, n]) => [id, buySpell(state, id, n)]).filter(([, n]) => n > 0);
       if (got.length) {
@@ -356,7 +356,7 @@ function openSpells() {
   input.setEnabled(false);
   ui.open({
     heading: 'Чари',
-    text: `Магічна сила: ${state.hero.magic}. Чар у вас: ${spellCount(state.spells)} з ${spellLimit(state.hero)} (ліміт залежить від магічної сили). Чари одноразові, купуються в містах; чари на марші трапляються й у скринях. Бойові чари застосовуються в бою кнопкою «Чари» (одні за раунд).`,
+    text: `Магічна сила: ${state.hero.magic}. Чар у вас: ${spellCount(state.spells)} з ${spellLimit(state.hero)} (ліміт залежить від магічної сили). Чари одноразові, купуються в містах (у кожному — лише кілька видів); чари на марші трапляються й у скринях. Бойові чари застосовуються в бою кнопкою «Чари» (одні за раунд).`,
     buttons: SPELLS.map((sp) => ({
       label: `${sp.name} (є ${state.spells[sp.id]})${sp.type === 'battle' ? ' — у бою' : ''}`,
       note: spellDescription(sp.id, state.hero),

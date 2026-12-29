@@ -7,6 +7,7 @@ import { CONTINENTS } from './continents.js';
 import { generateContinent } from './mapgen.js';
 import { initCityWorkers } from './workers.js';
 import { initMarkets } from './trade.js';
+import { initCitySpells } from './spells.js';
 import { initChests, freeTiles } from './chests.js';
 import { initScrolls } from './scrolls.js';
 import { placeEnemies } from './enemies.js';
@@ -31,6 +32,7 @@ function buildContinent(index, hoursLeft, test, random) {
   const at = { ...map.start };
   initCityWorkers(map);
   initMarkets(map);
+  initCitySpells(map, random);
   initChests(map, at, hoursLeft, random);
   initScrolls(map, hoursLeft, random);
   placeEnemies(map, at, [], random);

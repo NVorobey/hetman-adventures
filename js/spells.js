@@ -36,6 +36,20 @@ export const SPELLS = [
 export const SPELL_BY_ID = Object.fromEntries(SPELLS.map((s) => [s.id, s]));
 export const emptySpells = () => Object.fromEntries(SPELLS.map((s) => [s.id, 0]));
 
+// Крамниця чар: у кожному місті продають лише citySpellKinds випадкових видів; їх визначають, коли створюється місто.
+// city.spells — список id.
+export function initCitySpells(map, random = Math.random) {
+  for (const c of map.cities) {
+    const pool = SPELLS.map((s) => s.id);
+    c.spells = [];
+    while (pool.length && c.spells.length < OPTIONS.citySpellKinds) {
+      c.spells.push(...pool.splice(Math.floor(random() * pool.length), 1));
+    }
+  }
+}
+// Чари, які продають у місті (у порядку загального списку).
+export const citySpells = (city) => SPELLS.filter((s) => city.spells.includes(s.id));
+
 // Ураган завжди діє на сусідні клітинки.
 export const hurricaneRadius = () => 1;
 
