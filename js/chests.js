@@ -75,12 +75,20 @@ function pickWeighted(weights, random) {
   return entries[entries.length - 1][0];
 }
 
+// Скільки авторитету ще можуть дати скрині цього континенту (map.chestAuthority — скільки вже дали).
+export function chestAuthorityLeft(map) {
+  const limits = OPTIONS.chestAuthorityLimit;
+  return Math.max(0, (limits[map.index ?? 0] ?? limits[limits.length - 1]) - (map.chestAuthority ?? 0));
+}
+
 // Шанси вмісту скрині (у %, разом 100) — залежать від стану героя в момент відкриття:
 // є загони понад авторитет (вийшли з-під контролю) — авторитет ×chestAuthorityWildMult;
-// тижневе утримання армії ≥ зарплати — підвищення зарплати ×chestSalaryUpkeepMult. Гроші — решта.
-export function chestWeights(economy, hero, army = []) {
+// тижневе утримання армії ≥ зарплати — підвищення зарплати ×chestSalaryUpkeepMult;
+// скрині континенту вже віддали весь авторитет (authorityLeft = 0) — авторитету немає. Гроші — решта.
+export function chestWeights(economy, hero, army = [], authorityLeft = Infinity) {
   const w = { ...OPTIONS.chestWeights };
   if (army.some((u) => u.count > authorityCap(hero, u.troop))) w.authority *= OPTIONS.chestAuthorityWildMult;
+  if (authorityLeft <= 0) w.authority = 0;
   const upkeep = upkeepLines(army).reduce((a, l) => a + l.total, 0);
   if (upkeep > 0 && upkeep >= economy.salary) w.salary *= OPTIONS.chestSalaryUpkeepMult;
   w.gold = Math.max(0, 100 - w.salary - w.authority - w.spell);
@@ -90,7 +98,8 @@ export function chestWeights(economy, hero, army = []) {
 // Відкриває скриню: прибирає з карти, вміст вирішується саме зараз. Повертає опис знахідки.
 export function openChest(map, chest, economy, hero, random = Math.random, spells = null, army = []) {
   map.chests = map.chests.filter((c) => c !== chest);
-  const kind = pickWeighted(chestWeights(economy, hero, army), random);
+  const authorityLeft = chestAuthorityLeft(map);
+  const kind = pickWeighted(chestWeights(economy, hero, army, authorityLeft), random);
   // Чари, лише якщо є місце (ліміт від магічної сили); інакше в скрині гроші.
   if (kind === 'spell' && spells && spellCount(spells) < spellLimit(hero)) {
     const sp = randomMarchSpell(random);
@@ -105,7 +114,8 @@ export function openChest(map, chest, economy, hero, random = Math.random, spell
     return { kind, amount: add, total: economy.salary };
   }
   if (kind === 'authority') {
-    const add = Math.round(rnd(OPTIONS.chestAuthority[0], OPTIONS.chestAuthority[1], random) * mult);
+    const add = Math.min(authorityLeft, Math.round(rnd(OPTIONS.chestAuthority[0], OPTIONS.chestAuthority[1], random) * mult));
+    map.chestAuthority = (map.chestAuthority ?? 0) + add;
     hero.authority += add;
     return { kind, amount: add, total: hero.authority };
   }

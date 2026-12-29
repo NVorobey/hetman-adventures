@@ -34,6 +34,7 @@ function serializeMap(map) {
     dwellings: map.dwellings.map((d) => ({ ...d })),
     chests: map.chests.map((c) => ({ x: c.x, y: c.y })),
     nextChestAt: map.nextChestAt,
+    chestAuthority: map.chestAuthority ?? 0,
     wizards: [], // чарівники в збереження не потрапляють (від Миколи): після завантаження їх немає
     nextWizardAt: map.nextWizardAt,
     enemies: map.enemies.map((e) => ({
@@ -108,6 +109,7 @@ function deserializeMap(m) {
     dwellings: (m.dwellings ?? []).map((d) => ({ ...d })),
     chests: m.chests.map((c) => ({ x: c.x, y: c.y })),
     nextChestAt: m.nextChestAt,
+    chestAuthority: m.chestAuthority ?? 0, // старі збереження: відлік починається з нуля
     wizards: m.wizards.map((w) => ({ ...w })),
     nextWizardAt: m.nextWizardAt,
     enemies: m.enemies === null ? null : m.enemies.map((e) => ({
