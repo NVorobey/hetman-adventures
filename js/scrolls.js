@@ -46,7 +46,8 @@ export const SCROLL_CONTENTS = [
     id: 'authority',
     available: () => true,
     apply(state) {
-      const add = Math.max(1, Math.round(state.hero.authority * OPTIONS.scrollAuthorityPercent / 100));
+      const max = OPTIONS.scrollAuthorityMax[state.map.index ?? 0] ?? Infinity; // межа на один сувій за континентом
+      const add = Math.min(max, Math.max(1, Math.round(state.hero.authority * OPTIONS.scrollAuthorityPercent / 100)));
       state.hero.authority += add;
       return `Гонець приніс звістку: ваш авторитет у військах зростає! Авторитет +${add} (тепер ${state.hero.authority}).`;
     },

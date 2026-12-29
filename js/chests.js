@@ -105,8 +105,7 @@ export function openChest(map, chest, economy, hero, random = Math.random, spell
     return { kind, amount: add, total: economy.salary };
   }
   if (kind === 'authority') {
-    const max = OPTIONS.chestAuthorityMax[map.index ?? 0] ?? Infinity; // межа на одну скриню за континентом
-    const add = Math.min(max, Math.round(rnd(OPTIONS.chestAuthority[0], OPTIONS.chestAuthority[1], random) * mult));
+    const add = Math.round(rnd(OPTIONS.chestAuthority[0], OPTIONS.chestAuthority[1], random) * mult);
     hero.authority += add;
     return { kind, amount: add, total: hero.authority };
   }
