@@ -2,7 +2,7 @@
 // на випадковій вільній прохідній клітинці. Вміст визначається при відкритті.
 import { OPTIONS } from './config.js';
 import { isBridge } from './terrain.js';
-import { isPassable, cityAt, castleCovering, isTeleport } from './map.js';
+import { isPassable, cityAt, castleCovering, isTeleport, isPortalTile, isPortalApproach } from './map.js';
 import { randomMarchSpell, spellLimit, spellCount } from './spells.js';
 import { continentOf } from './continents.js';
 import { authorityCap } from './army.js';
@@ -28,7 +28,7 @@ export function freeTiles(map, hero) {
       if (map.enemies?.some((e) => e.x === x && e.y === y)) continue;
       if (map.wizards?.some((e) => e.x === x && e.y === y)) continue;
       if (map.scrolls?.some((e) => e.x === x && e.y === y)) continue;
-      if (castleCovering(map, x, y) || isTeleport(map, x, y)) continue;
+      if (castleCovering(map, x, y) || isTeleport(map, x, y) || isPortalTile(x, y) || isPortalApproach(x, y)) continue;
       if (hero && Math.abs(hero.x - x) <= 1 && Math.abs(hero.y - y) <= 1) continue;
       out.push({ x, y });
     }

@@ -21,6 +21,7 @@ export function createBattle(squadsA, squadsB, playerSide, random = Math.random)
     units: [], obstacles: new Set(), playerSide, random,
     nextSide: 'A', current: null, log: [], over: null, round: 0,
     spells: {}, spellsUsed: {}, magic: 0, castRound: -1, // бойові чари героя (див. battle/spells.js)
+    aloneSince: { A: null, B: null }, // з якого раунду невразливі, лишившись самі, не завдають шкоди (див. canFightOn)
     events: [], // для анімації: { type: 'move' | 'hit' | 'regen', … } — екран бою забирає й програє їх
   };
   const place = (squads, side, x) => {
@@ -102,10 +103,28 @@ export function selectUnit(b, v) {
   return true;
 }
 
-// Чи скінчився бій (котрась сторона знищена). Повертає true, якщо так.
+export const isInvulnerable = (u) => !!troopOf(u).invulnerable;
+
+// Чи може сторона битися далі. Невразливого воїна не здолати, тож, лишившись на полі сам, він воює, доки завдає шкоди;
+// якщо OPTIONS.invulnerableIdleRounds раундів поспіль лише чекає (або скінчилися постріли) — відходить неушкодженим.
+// Шкода скінченна, тож бій завжди завершується.
+function canFightOn(b, side) {
+  const own = alive(b, side);
+  if (!own.length) return false;
+  if (!own.every(isInvulnerable)) { b.aloneSince[side] = null; return true; }
+  b.aloneSince[side] ??= b.round;
+  return own.some((u) => u.shots > 0) && b.round - b.aloneSince[side] < OPTIONS.invulnerableIdleRounds;
+}
+
+// Чи скінчився бій (котрась сторона знищена або відійшла). Повертає true, якщо так.
 export function checkOver(b) {
   if (!alive(b, 'A').length) b.over = { winner: 'B' };
   else if (!alive(b, 'B').length) b.over = { winner: 'A' };
+  else for (const side of ['A', 'B']) {
+    if (b.over || canFightOn(b, side)) continue;
+    b.over = { winner: enemySide(side) };
+    b.log.push(`${nameOf(b, alive(b, side)[0])} лишився сам і відходить неушкодженим`);
+  }
   return !!b.over;
 }
 
@@ -172,6 +191,7 @@ function damage(b, att, def, ranged) {
   const ta = troopOf(att), td = troopOf(def);
   const [mn, mx] = ranged ? ta.shot : ta.dmg;
   let per = mn + b.random() * (mx - mn);
+  if (ta.exact) return Math.max(1, Math.round(att.count * per));
   if (!ranged && ta.shots && !ta.thrower) per /= 2; // стрільці врукопаш слабші (метальники каміння — ні)
   const defense = td.def * (def.defending ? 1.5 : 1);
   const mod = Math.min(3, Math.max(0.3, 1 + 0.1 * (ta.att - defense)));
@@ -197,12 +217,18 @@ export const verb = (u, many, one) => (troopOf(u).single ? one : many);
 export const hpPercent = (u) => Math.max(1, Math.round(((u.count - 1) * troopOf(u).hp + u.hpTop) / (u.startCount * troopOf(u).hp) * 100));
 
 function strike(b, att, def, ranged) {
+  if (isInvulnerable(def)) {
+    b.events.push({ type: 'hit', att: att.id, def: def.id, ranged, killed: 0, before: def.count, after: def.count, hp: 100, stone: true });
+    b.log.push(`${nameOf(b, att)} ${ranged ? verb(att, 'стріляють у', 'стріляє у') : verb(att, 'б\u2019ють', 'б\u2019є')} ${nameOf(b, def)}: невразливий`);
+    return 0;
+  }
   if (def.stone) { // кам'яна шкіра: удар не шкодить
     b.events.push({ type: 'hit', att: att.id, def: def.id, ranged, killed: 0, before: def.count, after: def.count, hp: hpPercent(def), stone: true });
     b.log.push(`${nameOf(b, att)} ${ranged ? verb(att, 'стріляють у', 'стріляє у') : verb(att, 'б\u2019ють', 'б\u2019є')} ${nameOf(b, def)}: кам\u2019яна шкіра — без шкоди`);
     return 0;
   }
   const dmg = damage(b, att, def, ranged);
+  b.aloneSince[att.side] = null;
   const wasWild = isWild(def);
   const before = def.count;
   const killed = hurt(def, dmg);
@@ -303,13 +329,13 @@ export function actEndTurn(b) {
   const u = currentUnit(b);
   const skipped = alive(b, u.side).filter((v) => !v.acted);
   const n = skipped.length, word = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'загони' : 'загонів';
-  b.log.push(n > 1 ? `Хід завершено: ${n} ${word} пропускають` : `${nameOf(b, u)} чекають`);
+  b.log.push(n > 1 ? `Хід завершено: ${n} ${word} пропускають` : `${nameOf(b, u)} ${verb(u, 'чекають', 'чекає')}`);
   for (const v of skipped) if (v !== u) v.acted = true;
   endTurn(b);
 }
 export function actDefend(b) {
   const u = currentUnit(b);
-  b.log.push(`${nameOf(b, u)} захищаються`);
+  b.log.push(`${nameOf(b, u)} ${verb(u, 'захищаються', 'захищається')}`);
   endTurn(b);
   u.defending = true; // після endTurn, бо nextTurn скидає прапорець лише загону, що ходить
 }
@@ -340,14 +366,21 @@ function wildAct(b, u) {
 export function aiAct(b) {
   const u = currentUnit(b);
   if (isWild(u)) return wildAct(b, u);
-  const foes = alive(b, enemySide(u.side));
+  const all = alive(b, enemySide(u.side)), soft = all.filter((v) => !isInvulnerable(v));
+  // Невразливого не б'ють: шкоди не буде, а відповідь болюча. Якщо лишився тільки він — обступають, щоб не стріляв.
+  if (!soft.length && all.length) return approach(b, u, all);
+  const foes = soft;
   if (canShoot(b, u)) {
     return actShoot(b, foes.reduce((a, e) => (value(e) > value(a) ? e : a)));
   }
   const reach = reachable(b, u);
   const targets = foes.filter((e) => meleeFrom(b, u, e, reach));
   if (targets.length) return actAttack(b, targets.reduce((a, e) => (value(e) > value(a) ? e : a)));
-  // Іти до найближчого ворога.
+  return approach(b, u, foes, reach);
+}
+
+// Іти до найближчого ворога; ближче не підійти — чекати.
+function approach(b, u, foes, reach = reachable(b, u)) {
   let best = null, bestD = Infinity;
   for (const k of reach.keys()) {
     const [x, y] = k.split(',').map(Number);

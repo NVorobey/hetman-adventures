@@ -1,6 +1,6 @@
 // Шар малювання. Логіка гри нічого не знає про canvas —
 // згодом прості фігури тут можна буде замінити на якісні спрайти.
-import { CONFIG } from './config.js';
+import { CONFIG, OPTIONS } from './config.js';
 import { TERRAIN } from './terrain.js';
 import { heroDrawPos } from './hero.js';
 import { TROOP_BY_ID } from './troops.js';
@@ -10,6 +10,7 @@ import { continentOf } from './continents.js';
 import { PAIR_COLORS } from './teleports.js';
 import { createGround } from './art/ground.js';
 import { drawObject } from './art/objects.js';
+import { drawPortal } from './reception.js';
 
 const DARK_COLORS = { grass: '#5b5a66', desert: '#8a7a78', forest: '#33323f', mountain: '#7d7690', water: '#262a48' };
 const overviewColor = (id, dark) => (dark && DARK_COLORS[id]) || TERRAIN[id].color;
@@ -209,6 +210,10 @@ export function createRenderer(canvas) {
     }
     const ship = state.ship && (state.ship.continent ?? 0) === (state.world?.current ?? 0) ? state.ship : null;
     if (ship && !hero.onShip && near(ship)) drawShip(sx(ship.x), sy(ship.y), t, time);
+    if (state.portal) { // пасхалка: портал розкривається за спиною героя
+      const k = Math.min(1, Math.max(0, (time - state.portal.at) / OPTIONS.portalOpenDelay));
+      drawPortal(ctx, sx(state.portal.x) + t * 0.5, sy(state.portal.y) + t * 0.45, t * 0.46, t * 0.62, time, 1 - (1 - k) ** 3);
+    }
     const hp = heroDrawPos(hero);
     const hx = sx(hp.x), hy = sy(hp.y);
     if (hero.onShip) { // герой на кораблі: менша фігура на палубі

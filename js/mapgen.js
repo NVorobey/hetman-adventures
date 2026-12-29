@@ -148,6 +148,39 @@ function carveLake(T, w, h, random) {
   return path;
 }
 
+// Пасхалка (portal.js): на клітинку portalTile має бути як зайти з півдня, тож до її південної сусідки потрібен
+// пішохідний шлях із головної області. Якщо її відділяє лише вузька смуга лісу чи гір (до 4 клітинок) — прорубуємо стежку; якщо там вода чи глухий кут — false (інша спроба).
+function openPortalTile(T, w, h) {
+  const mainArea = () => {
+    const c = components(w, h, (i) => T[i] === '.' || T[i] === ':');
+    const main = c.sizes.indexOf(Math.max(...c.sizes));
+    return (i) => main >= 0 && c.label[i] === main;
+  };
+  const portal = OPTIONS.portalTile[1] * w + OPTIONS.portalTile[0], start = portal + w;
+  if (T[start] === '~' || T[portal] === '~') return false;
+  if (T[portal] !== ':') T[portal] = '.';
+  const isMain = mainArea();
+  const from = new Map([[start, null]]);
+  let layer = [start];
+  for (let d = 0; d <= 4; d++) {
+    const next = [];
+    for (const j of layer) {
+      if (isMain(j)) {
+        for (let k = j; k !== null; k = from.get(k)) if (T[k] !== ':') T[k] = '.';
+        return true;
+      }
+      const x = j % w, y = (j - x) / w;
+      for (const [dx, dy] of N4) {
+        const n = (y + dy) * w + x + dx;
+        if (from.has(n) || T[n] === '~') continue;
+        from.set(n, j); next.push(n);
+      }
+    }
+    layer = next;
+  }
+  return false;
+}
+
 // Одна спроба. Повертає опис карти або null, якщо вийшло погано.
 function attempt(cont, random) {
   const [w, h] = OPTIONS.continentSize;
@@ -205,6 +238,9 @@ function attempt(cont, random) {
   // Перешийок між озером і морем — гори (каменярі знесуть, землекопи прокопають канал).
   isthmus.forEach((i) => { T[i] = '^'; });
 
+  if (!openPortalTile(T, w, h)) return null;
+  const portal = OPTIONS.portalTile[1] * w + OPTIONS.portalTile[0]; // тут і південніше не буде ні міста, ні пірамідки, ні старту
+
   // Область, по якій можна ходити (рівнина й пустеля). Старт — у найбільшій.
   const walk = components(w, h, (i) => T[i] === '.' || T[i] === ':');
   const main = walk.sizes.indexOf(Math.max(...walk.sizes));
@@ -216,9 +252,9 @@ function attempt(cont, random) {
   const grassNear = (i) => { const [x, y] = xy(i); return N4.filter(([dx, dy]) => T[(y + dy) * w + x + dx] === '.').map(([dx, dy]) => (y + dy) * w + x + dx); };
   const groundNear = (i) => { const [x, y] = xy(i); return N4.filter(([dx, dy]) => '.:'.includes(T[(y + dy) * w + x + dx])).map(([dx, dy]) => (y + dy) * w + x + dx); };
   const pick = (list) => list[Math.floor(random() * list.length)];
-  const grass = all.filter((i) => T[i] === '.' && grassNear(i).length >= 1);
+  const grass = all.filter((i) => i !== portal && i !== portal + w && T[i] === '.' && grassNear(i).length >= 1);
   // На континенті з піщаним берегом порти стоять на піску біля моря (поруч має бути куди стати герою).
-  const sandPort = cont.coastSand ? all.filter((i) => T[i] === ':' && coastal(i) && groundNear(i).length >= 1) : [];
+  const sandPort = cont.coastSand ? all.filter((i) => i !== portal && i !== portal + w && T[i] === ':' && coastal(i) && groundNear(i).length >= 1) : [];
   const taken = [];
   const farFrom = (i, r) => taken.every((t) => dist(i, t) >= r);
 
@@ -237,7 +273,7 @@ function attempt(cont, random) {
       && !placeCity(() => true)) return null;
   }
   // Герой стоїть поруч із першим містом.
-  const hero = pick((cont.coastSand ? groundNear : grassNear)(cities[0]).filter((i) => !cities.includes(i)));
+  const hero = pick((cont.coastSand ? groundNear : grassNear)(cities[0]).filter((i) => i !== portal && i !== portal + w && !cities.includes(i)));
   if (hero === undefined) return null;
   taken.push(hero);
   // Пірамідки: половина в головній області.

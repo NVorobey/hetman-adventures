@@ -13,13 +13,15 @@ import { initScrolls } from './scrolls.js';
 import { placeEnemies } from './enemies.js';
 import { pierOf } from './ship.js';
 import { placeCastles } from './villains.js';
+import { portalReachable } from './portal.js';
 import { placeTeleports } from './teleports.js';
 
 // Новий континент з усім вмістом. test — перший континент береться з ручної тестової карти.
 export function createContinent(index, hoursLeft, test = false, random = Math.random) {
   for (;;) {
     const map = buildContinent(index, hoursLeft, test, random);
-    if (!CONTINENTS[index].dark || map.castles.length) return map; // без Темного замку гру не пройти — генеруємо ще раз
+    if (CONTINENTS[index].dark && !map.castles.length) continue; // без Темного замку гру не пройти — генеруємо ще раз
+    if ((index === 0 && test) || portalReachable(map)) return map; // дорогу до порталу міг перекрити замок
   }
 }
 
