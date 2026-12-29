@@ -26,6 +26,7 @@ export function dirFromVector(vx, vy) {
 export function createInput(canvas, dpad, opts) {
   const heldKeys = new Set();
   let pointerDir = null;   // напрямок від дотику/миші по карті
+  let activePointer = null; // палець чи миша, що веде героя
   let dpadDir = null;      // напрямок від екранного хрестика
   let latched = null;      // останній натиснутий напрямок (щоб короткий тап теж зробив крок)
   let lastPress = 0;       // коли було останнє натискання (для комбінацій клавіш)
@@ -45,6 +46,12 @@ export function createInput(canvas, dpad, opts) {
     lastPress = performance.now();
   }
 
+  // Забути все, що затиснуто: щоб рухатися далі, треба натиснути знову.
+  function releaseAll() {
+    heldKeys.clear();
+    activePointer = null; pointerDir = null; dpadDir = null; latched = null;
+  }
+
   // --- клавіатура ---
   window.addEventListener('keydown', (e) => {
     // Набір у полі вводу (кількість військ тощо) — не чіпаємо.
@@ -57,16 +64,19 @@ export function createInput(canvas, dpad, opts) {
       return;
     }
     if (!KEY_DIRS[e.code]) return;
-    e.preventDefault();
-    if (e.repeat) return;
+    if (!e.metaKey && !e.ctrlKey && !e.altKey) e.preventDefault();
+    // З Cmd/Ctrl/Alt це скорочення браузера, а не рух; до того ж на Mac із затиснутим Cmd keyup не приходить.
+    if (e.repeat || !enabled || e.metaKey || e.ctrlKey || e.altKey) return;
     heldKeys.add(e.code);
     press(keyboardDir());
   });
-  window.addEventListener('keyup', (e) => heldKeys.delete(e.code));
-  window.addEventListener('blur', () => { heldKeys.clear(); pointerDir = null; dpadDir = null; });
+  window.addEventListener('keyup', (e) => {
+    // Відпустили Cmd: keyup клавіш, які відпустили разом із ним, на Mac загублено — вважаємо відпущеними всі.
+    if (e.key === 'Meta') heldKeys.clear(); else heldKeys.delete(e.code);
+  });
+  window.addEventListener('blur', releaseAll);
 
   // --- дотик / миша по карті: рух у бік пальця, поки тримаєш ---
-  let activePointer = null;
   function pointerToDir(e) {
     const r = canvas.getBoundingClientRect();
     const c = opts.getHeroScreenCenter();
@@ -76,6 +86,7 @@ export function createInput(canvas, dpad, opts) {
     return dirFromVector(vx, vy);
   }
   canvas.addEventListener('pointerdown', (e) => {
+    if (!enabled || e.button !== 0 || e.ctrlKey) return; // правий клік відкриває меню браузера, і pointerup губиться
     activePointer = e.pointerId;
     canvas.setPointerCapture(e.pointerId);
     pointerDir = pointerToDir(e);
@@ -94,6 +105,7 @@ export function createInput(canvas, dpad, opts) {
       const dir = { dx: Number(btn.dataset.dx), dy: Number(btn.dataset.dy) };
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        if (!enabled) return;
         btn.setPointerCapture(e.pointerId);
         btn.classList.add('active');
         dpadDir = dir;
@@ -117,7 +129,9 @@ export function createInput(canvas, dpad, opts) {
       latched = null;
       return dir;
     },
-    setEnabled(v) { enabled = v; if (!v) latched = null; },
+    // Вимкнення (відкрилося вікно) забуває затиснуте: інакше після закриття вікна біля замку чи ворога
+    // герой одразу крокував би туди знову, і вікно відкривалося б без кінця.
+    setEnabled(v) { enabled = v; if (!v) releaseAll(); },
     onConfirm(f) { listeners.confirm.push(f); },
   };
 }
