@@ -31,7 +31,7 @@ import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, spellDescription, spellLimit, spellCount, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { isGate, gateTargets, castGate } from './gates.js';
-import { castReinforce } from './reinforce.js';
+import { castReinforce, reinforceOptions, nextReinforce } from './reinforce.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildIntroView, needsIntro, markIntroSeen } from './intro.js';
 import { buildTroopView } from './troop-view.js';
@@ -398,20 +398,34 @@ function castMarchSpell(id) {
   ui.open({ heading: sp.name, text, closeLabel: 'Далі' }, afterAction);
 }
 
-// «Дати військо»: загін приєднується до армії героя.
+// «Дати військо»: вибір війська; чари витрачаються лише після вибору.
 function callTroops() {
-  const got = castReinforce(state);
-  if (!got) {
-    ui.toast('Авторитет не дозволяє взяти більше війська — чари не витрачено');
-    resumeInput();
-    return;
-  }
+  const { hero } = state, next = nextReinforce(hero);
+  input.setEnabled(false);
+  ui.open({
+    heading: SPELL_BY_ID.troops.name,
+    text: `Кого покликати? Магічна сила: ${hero.magic}.`
+      + (next ? `\nПри магії ${next.magic} додадуться війська континенту «${CONTINENTS[next.continent].name}».` : ''),
+    fromTop: true,
+    buttons: reinforceOptions(state).map((o) => ({
+      label: `${TROOP_BY_ID[o.troop].name} × ${formatMoney(o.count || o.want)}`,
+      note: `«${CONTINENTS[o.continent].name}»` + (!o.count ? ' · авторитет не дозволяє' : o.count < o.want ? ` · магія дає ${formatMoney(o.want)}, обмежує авторитет` : ''),
+      disabled: !o.count,
+      onClick() { ui.replaceClose(); takeReinforcement(o.troop); },
+    })),
+    closeLabel: 'Назад',
+  }, openSpells);
+}
+
+function takeReinforcement(troop) {
+  const got = castReinforce(state, troop);
+  if (!got) { resumeInput(); return; }
   spendTime(OPTIONS.stepHours); // чари — дія, забирає годину
   autosaveSoon();
   input.setEnabled(false);
   ui.open({
     heading: SPELL_BY_ID.troops.name,
-    text: `До вас приєдналися: ${squadList([got])}.${got.inBattle ? '' : '\nУ бою вже повний склад, тож загін пішов у запас.'}`,
+    text: `До вас приєдналися: ${squadList([got])}.${got.inBattle ? '' : '\nЦей загін — у запасі: у бою вже повний склад.'}`,
     closeLabel: 'Далі',
   }, afterAction);
 }
