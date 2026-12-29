@@ -94,6 +94,8 @@ export const OPTIONS = {
   spellFireballPerMagic: 12,    // «Вогняна куля»: шкода кожному загону = магія × 12
   spellLimitPerMagic: 1,        // скільки чар (усіх разом) може мати герой: магічна сила × 1
   spellCloneMinPercent: 10,     // «Розмноження»: щонайменше +10% (далі — магія ÷ 255)
+  spellTroopsGoldPerMagic: 100, // «Дати військо»: загін вартістю магія × 100 грошинок
+  spellTroopsMagicStep: 5,      // магія 10 — війська першого континенту, кожні +5 — ще й наступного
   spellHealPerMagic: 25,        // «Жива вода»: здоров'я = магія × 25
   battleSpellsPerRound: 1,      // скільки бойових чар герой може застосувати за раунд
   attentionRadius: 2, // «Струнко»: радіус дії навколо героя

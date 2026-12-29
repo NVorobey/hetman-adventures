@@ -26,15 +26,22 @@ export function hireLimit({ army, economy, hero }, troopId, stock) {
   return { max, by, limits };
 }
 
+// Додає солдатів до загону (або створює новий) і повертає загін.
+// Новий загін іде в бойовий склад, якщо там є місце, інакше — у запас.
+export function addTroops(army, troop, count) {
+  let squad = army.find((u) => u.troop === troop);
+  if (squad) squad.count += count;
+  else army.push(squad = { troop, count, inBattle: battleCount(army) < OPTIONS.battleSquads });
+  return squad;
+}
+
 // Наймає n солдатів (n уже перевірено через hireLimit). Повертає вартість.
 export function hire({ army, economy }, dwelling, n) {
   const t = TROOP_BY_ID[dwelling.troop];
   const cost = t.price * n;
   economy.gold -= cost;
   dwelling.stock -= n;
-  const squad = army.find((u) => u.troop === t.id);
-  // Новий загін іде в бойовий склад, якщо там є місце, інакше — у запас.
-  if (squad) squad.count += n; else army.push({ troop: t.id, count: n, inBattle: battleCount(army) < OPTIONS.battleSquads });
+  addTroops(army, t.id, n);
   return cost;
 }
 
@@ -81,8 +88,6 @@ export function takeFromCastle(army, castle, troopId) {
   const i = castle.army.findIndex((u) => u.troop === troopId);
   if (i < 0) return false;
   const [g] = castle.army.splice(i, 1);
-  const u = army.find((x) => x.troop === troopId);
-  if (u) u.count += g.count;
-  else army.push({ troop: troopId, count: g.count, inBattle: battleCount(army) < OPTIONS.battleSquads });
+  addTroops(army, troopId, g.count);
   return true;
 }
