@@ -30,6 +30,7 @@ import { VILLAIN_BY_ID, MAP_PIECES, castleAt, castleOf, castleSeen, placeCastles
 import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, spellDescription, spellLimit, spellCount, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
+import { isGate, gateTargets, castGate } from './gates.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildIntroView, needsIntro, markIntroSeen } from './intro.js';
 import { buildTroopView } from './troop-view.js';
@@ -371,6 +372,7 @@ const squadsWord = (n) => (n === 1 ? 'ворожий загін' : `${n} вор�
 function castMarchSpell(id) {
   const sp = SPELL_BY_ID[id];
   if (!sp || !state.spells[id]) return;
+  if (isGate(id)) { openGate(id); return; }
   if (!enemiesInRadius(state, id).length) {
     ui.toast(`Поруч немає ворогів — чари «${sp.name}» не знадобились`); // закляття не витрачаємо
     resumeInput();
@@ -392,6 +394,46 @@ function castMarchSpell(id) {
   autosaveSoon();
   input.setEnabled(false);
   ui.open({ heading: sp.name, text, closeLabel: 'Далі' }, afterAction);
+}
+
+// Чари переходу: вибір міста чи замку. Чари витрачаються лише після вибору.
+function openGate(id) {
+  const targets = gateTargets(state, id), town = id === 'towngate';
+  if (!targets.length) {
+    ui.toast(town ? 'На цьому континенті ви ще не бачили жодного міста' : 'На цьому континенті ви ще не бачили жодного замку');
+    resumeInput();
+    return;
+  }
+  input.setEnabled(false);
+  ui.open({
+    heading: SPELL_BY_ID[id].name,
+    text: town ? 'До якого міста перейти?' : 'До якого замку перейти?',
+    fromTop: true,
+    buttons: targets.map((t, i) => ({
+      number: i + 1,
+      label: town ? t.city.name : VILLAIN_BY_ID[t.castle.villain].final ? 'Темний замок' : `Замок: ${VILLAIN_BY_ID[t.castle.villain].name}`,
+      note: [t.here ? 'ви зараз тут' : !t.spot ? 'підступи до замку зайняті' : '', town || !t.castle.captured ? '' : t.castle.occupied ? 'зайняли розбійники' : 'захоплений вами',
+        `клітинка (${(t.city ?? t.castle).x}, ${(t.city ?? t.castle).y})`].filter(Boolean).join(' · '),
+      current: t.here,
+      disabled: t.here || !t.spot,
+      onClick() { ui.replaceClose(); passGate(id, t); },
+    })),
+    closeLabel: 'Назад',
+  }, openSpells);
+}
+
+function passGate(id, target) {
+  if (!castGate(state, id, target)) { resumeInput(); return; }
+  spendTime(OPTIONS.stepHours); // чари — дія, забирає годину
+  ambush = null; // переслідувачі лишилися там
+  afterStateChange();
+  autosaveSoon();
+  ui.toast(target.city ? `Ви перейшли до міста ${target.city.name}` : 'Ви перейшли до замку');
+  showWeekReports(() => {
+    if (isTimeOver(state.clock)) gameOverByTime();
+    else if (target.city) enterCity(target.city);
+    else resumeInput();
+  });
 }
 document.getElementById('spells-btn').addEventListener('click', openSpells);
 

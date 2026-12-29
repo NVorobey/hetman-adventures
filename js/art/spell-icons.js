@@ -4,7 +4,8 @@
 const BG = { // фон значка: [світлий центр, темний край]
   hurricane: ['#6f8aa8', '#1d2838'], attention: ['#b48a3c', '#3a2810'], lightning: ['#4a5fb8', '#121838'],
   fireball: ['#b0461c', '#2c0e06'], ice: ['#6cb6dc', '#12324a'], stoneskin: ['#8a8378', '#2a2622'],
-  livewater: ['#3c9c5c', '#0e2c18'], clone: ['#b8962e', '#33270a'], leap: ['#8a4cc0', '#1e0c34'],
+  livewater: ['#3c9c5c', '#0e2c18'], clone: ['#b8962e', '#33270a'],
+  towngate: ['#3f8fa0', '#0c2830'], castlegate: ['#7a5ab0', '#1c1034'], leap: ['#8a4cc0', '#1e0c34'],
 };
 
 function frame(ctx, s, [light, dark]) {
@@ -17,7 +18,52 @@ function frame(ctx, s, [light, dark]) {
 
 const glow = (ctx, color, blur) => { ctx.shadowColor = color; ctx.shadowBlur = blur; };
 
+// Портал для чар переходу: сяйна арка, крізь яку видно місто чи замок.
+function portal(ctx, s, light, color, inside) {
+  const arch = (r, top) => {
+    ctx.beginPath(); ctx.moveTo(s * (0.5 - r), s * 0.86); ctx.lineTo(s * (0.5 - r), s * top);
+    ctx.arc(s * 0.5, s * top, s * r, Math.PI, 0); ctx.lineTo(s * (0.5 + r), s * 0.86); ctx.closePath();
+  };
+  arch(0.34, 0.46);
+  const g = ctx.createLinearGradient(0, s * 0.12, 0, s * 0.86);
+  g.addColorStop(0, color); g.addColorStop(1, light);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.clip(); inside(); ctx.restore();
+  arch(0.34, 0.46);
+  glow(ctx, light, s * 0.1);
+  ctx.strokeStyle = light; ctx.lineWidth = s * 0.05; ctx.lineJoin = 'round'; ctx.stroke(); ctx.shadowBlur = 0;
+}
+const poly = (ctx, s, color, pts) => {
+  ctx.fillStyle = color; ctx.beginPath(); for (const [x, y] of pts) ctx.lineTo(s * x, s * y); ctx.closePath(); ctx.fill(); ctx.stroke();
+};
+
 const DRAW = {
+  towngate(ctx, s) { // хатки під стріхами й дзвіниця
+    portal(ctx, s, '#d6fbff', '#1f6f86', () => {
+      ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = s * 0.018; ctx.lineJoin = 'round';
+      poly(ctx, s, '#efe3c8', [[0.44, 0.42], [0.58, 0.42], [0.58, 0.8], [0.44, 0.8]]);
+      poly(ctx, s, '#3f9a5a', [[0.41, 0.42], [0.51, 0.2], [0.61, 0.42]]);
+      poly(ctx, s, '#f6eedb', [[0.21, 0.62], [0.43, 0.62], [0.43, 0.84], [0.21, 0.84]]);
+      poly(ctx, s, '#d9a441', [[0.17, 0.63], [0.32, 0.46], [0.47, 0.63]]);
+      poly(ctx, s, '#f6eedb', [[0.55, 0.64], [0.79, 0.64], [0.79, 0.84], [0.55, 0.84]]);
+      poly(ctx, s, '#c0562e', [[0.51, 0.65], [0.67, 0.49], [0.83, 0.65]]);
+      ctx.fillStyle = '#3a2414';
+      ctx.fillRect(s * 0.29, s * 0.7, s * 0.07, s * 0.14); ctx.fillRect(s * 0.64, s * 0.7, s * 0.07, s * 0.14); ctx.fillRect(s * 0.485, s * 0.47, s * 0.05, s * 0.08);
+    });
+  },
+  castlegate(ctx, s) { // мури з двома вежами й брамою
+    portal(ctx, s, '#f0dcff', '#4a2a86', () => {
+      ctx.strokeStyle = '#1e1826'; ctx.lineWidth = s * 0.018; ctx.lineJoin = 'round';
+      poly(ctx, s, '#a49cac', [[0.34, 0.56], [0.41, 0.56], [0.41, 0.51], [0.47, 0.51], [0.47, 0.56], [0.53, 0.56], [0.53, 0.51], [0.59, 0.51], [0.59, 0.56], [0.66, 0.56], [0.66, 0.84], [0.34, 0.84]]);
+      for (const x of [0.29, 0.71]) {
+        poly(ctx, s, '#bcb4c4', [[x - 0.08, 0.44], [x + 0.08, 0.44], [x + 0.08, 0.84], [x - 0.08, 0.84]]);
+        poly(ctx, s, '#b8322a', [[x - 0.1, 0.44], [x, 0.26], [x + 0.1, 0.44]]);
+        ctx.fillStyle = '#2a2034'; ctx.fillRect(s * (x - 0.02), s * 0.53, s * 0.04, s * 0.09);
+      }
+      ctx.fillStyle = '#3a2414'; ctx.beginPath(); ctx.moveTo(s * 0.42, s * 0.84); ctx.lineTo(s * 0.42, s * 0.7);
+      ctx.arc(s * 0.5, s * 0.7, s * 0.08, Math.PI, 0); ctx.lineTo(s * 0.58, s * 0.84); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+  },
   hurricane(ctx, s) { // вихор: спіраль із кількох дуг
     ctx.lineCap = 'round';
     for (let i = 0; i < 5; i++) {
