@@ -5,7 +5,7 @@ const BG = { // фон значка: [світлий центр, темний к
   hurricane: ['#6f8aa8', '#1d2838'], attention: ['#b48a3c', '#3a2810'], lightning: ['#4a5fb8', '#121838'],
   fireball: ['#b0461c', '#2c0e06'], ice: ['#6cb6dc', '#12324a'], stoneskin: ['#8a8378', '#2a2622'],
   livewater: ['#3c9c5c', '#0e2c18'], clone: ['#b8962e', '#33270a'],
-  towngate: ['#3f8fa0', '#0c2830'], castlegate: ['#7a5ab0', '#1c1034'], leap: ['#8a4cc0', '#1e0c34'],
+  towngate: ['#3f8fa0', '#0c2830'], castlegate: ['#7a5ab0', '#1c1034'], troops: ['#4f8a4a', '#14280f'], leap: ['#8a4cc0', '#1e0c34'],
 };
 
 function frame(ctx, s, [light, dark]) {
@@ -38,6 +38,20 @@ const poly = (ctx, s, color, pts) => {
 };
 
 const DRAW = {
+  troops(ctx, s) { // корогва й троє списників під нею
+    ctx.strokeStyle = '#1c1206'; ctx.lineWidth = s * 0.018; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    poly(ctx, s, '#d8b45a', [[0.485, 0.1], [0.515, 0.1], [0.515, 0.6], [0.485, 0.6]]);
+    poly(ctx, s, '#c0322a', [[0.515, 0.13], [0.86, 0.16], [0.77, 0.25], [0.86, 0.35], [0.515, 0.38]]);
+    ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(s * 0.64, s * 0.255, s * 0.055, 0, 7); ctx.fill();
+    const man = (x, y, coat) => {
+      poly(ctx, s, '#8a5a2a', [[x - 0.125, y - 0.3], [x - 0.1, y - 0.3], [x - 0.1, y + 0.24], [x - 0.125, y + 0.24]]);
+      poly(ctx, s, '#e4e8ee', [[x - 0.145, y - 0.29], [x - 0.112, y - 0.4], [x - 0.08, y - 0.29]]);
+      poly(ctx, s, coat, [[x - 0.08, y], [x + 0.08, y], [x + 0.12, y + 0.24], [x - 0.12, y + 0.24]]);
+      ctx.fillStyle = '#e8b890'; ctx.beginPath(); ctx.arc(s * x, s * (y - 0.06), s * 0.07, 0, 7); ctx.fill(); ctx.stroke();
+      poly(ctx, s, '#2a2a2a', [[x - 0.075, y - 0.09], [x - 0.055, y - 0.18], [x + 0.055, y - 0.18], [x + 0.075, y - 0.09]]);
+    };
+    man(0.29, 0.6, '#2f5f9f'); man(0.75, 0.6, '#2f5f9f'); man(0.52, 0.65, '#d9a441');
+  },
   towngate(ctx, s) { // хатки під стріхами й дзвіниця
     portal(ctx, s, '#d6fbff', '#1f6f86', () => {
       ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = s * 0.018; ctx.lineJoin = 'round';

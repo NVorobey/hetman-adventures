@@ -31,6 +31,7 @@ import { teleportAt, partnerOf, placeTeleports } from './teleports.js';
 import { createWorld, completeWorld, createContinent, enterContinent, randomSpot, portsOf } from './world.js';
 import { SPELLS, SPELL_BY_ID, spellDescription, spellLimit, spellCount, emptySpells, castHurricane, castAttention, buySpell, enemiesInRadius, attentionTurns } from './spells.js';
 import { isGate, gateTargets, castGate } from './gates.js';
+import { castReinforce } from './reinforce.js';
 import { wizardAt, tickWizards, removeWizard, goodGifts, applyGift, badCurse, doubleWorkers } from './wizards.js';
 import { buildIntroView, needsIntro, markIntroSeen } from './intro.js';
 import { buildTroopView } from './troop-view.js';
@@ -373,6 +374,7 @@ function castMarchSpell(id) {
   const sp = SPELL_BY_ID[id];
   if (!sp || !state.spells[id]) return;
   if (isGate(id)) { openGate(id); return; }
+  if (id === 'troops') { callTroops(); return; }
   if (!enemiesInRadius(state, id).length) {
     ui.toast(`Поруч немає ворогів — чари «${sp.name}» не знадобились`); // закляття не витрачаємо
     resumeInput();
@@ -394,6 +396,24 @@ function castMarchSpell(id) {
   autosaveSoon();
   input.setEnabled(false);
   ui.open({ heading: sp.name, text, closeLabel: 'Далі' }, afterAction);
+}
+
+// «Дати військо»: загін приєднується до армії героя.
+function callTroops() {
+  const got = castReinforce(state);
+  if (!got) {
+    ui.toast('Авторитет не дозволяє взяти більше війська — чари не витрачено');
+    resumeInput();
+    return;
+  }
+  spendTime(OPTIONS.stepHours); // чари — дія, забирає годину
+  autosaveSoon();
+  input.setEnabled(false);
+  ui.open({
+    heading: SPELL_BY_ID.troops.name,
+    text: `До вас приєдналися: ${squadList([got])}.${got.inBattle ? '' : '\nУ бою вже повний склад, тож загін пішов у запас.'}`,
+    closeLabel: 'Далі',
+  }, afterAction);
 }
 
 // Чари переходу: вибір міста чи замку. Чари витрачаються лише після вибору.
