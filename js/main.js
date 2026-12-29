@@ -400,7 +400,7 @@ function castMarchSpell(id) {
 function openGate(id) {
   const targets = gateTargets(state, id), town = id === 'towngate';
   if (!targets.length) {
-    ui.toast(town ? 'На цьому континенті ви ще не бачили жодного міста' : 'На цьому континенті ви ще не бачили жодного замку');
+    ui.toast(town ? 'Ви ще не бачили жодного міста' : 'Ви ще не бачили жодного замку');
     resumeInput();
     return;
   }
@@ -412,7 +412,7 @@ function openGate(id) {
     buttons: targets.map((t, i) => ({
       number: i + 1,
       label: town ? t.city.name : VILLAIN_BY_ID[t.castle.villain].final ? 'Темний замок' : `Замок: ${VILLAIN_BY_ID[t.castle.villain].name}`,
-      note: [t.here ? 'ви зараз тут' : !t.spot ? 'підступи до замку зайняті' : '', town || !t.castle.captured ? '' : t.castle.occupied ? 'зайняли розбійники' : 'захоплений вами',
+      note: [`«${CONTINENTS[t.continent].name}»`, t.here ? 'ви зараз тут' : !t.spot ? 'підступи до замку зайняті' : '', town || !t.castle.captured ? '' : t.castle.occupied && t.continent === state.world.current ? 'зайняли розбійники' : 'захоплений вами',
         `клітинка (${(t.city ?? t.castle).x}, ${(t.city ?? t.castle).y})`].filter(Boolean).join(' · '),
       current: t.here,
       disabled: t.here || !t.spot,
@@ -423,12 +423,14 @@ function openGate(id) {
 }
 
 function passGate(id, target) {
+  const from = state.world.current;
   if (!castGate(state, id, target)) { resumeInput(); return; }
   spendTime(OPTIONS.stepHours); // чари — дія, забирає годину
   ambush = null; // переслідувачі лишилися там
   afterStateChange();
   autosaveSoon();
-  ui.toast(target.city ? `Ви перейшли до міста ${target.city.name}` : 'Ви перейшли до замку');
+  ui.toast((target.city ? `Ви перейшли до міста ${target.city.name}` : 'Ви перейшли до замку')
+    + (state.world.current !== from ? `. Континент «${state.map.name}»` : ''));
   showWeekReports(() => {
     if (isTimeOver(state.clock)) gameOverByTime();
     else if (target.city) enterCity(target.city);
@@ -1172,7 +1174,7 @@ function openMenu() {
 }
 
 // Перехід на інший континент з меню — лише коли герой на кораблі: разом із кораблем у лівий верхній кут
-// (перша клітинка води звідти). Пішки на інший континент можна потрапити лише з добрим чарівником.
+// (перша клітинка води звідти). Без корабля — лише чарами переходу (gates.js) або через злого чарівника.
 function openJump() {
   ui.open({
     heading: 'Інший континент',
