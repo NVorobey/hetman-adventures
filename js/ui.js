@@ -99,7 +99,7 @@ export function createUI() {
       readyAt = performance.now() + (careful ? CONFIG.carefulDelay * 1000 : 0);
       anyClick = closeOnClick;
       if (fromTop) modal.firstElementChild.scrollTop = 0;
-      (actions.querySelector('button:not(:disabled)') ?? content.querySelector('button:not(:disabled):not(.troop-zoom)') ?? closeBtn)
+      (actions.querySelector('button:not(:disabled)') ?? content.querySelector('button:not(:disabled):not(.troop-zoom):not(.picture-zoom)') ?? closeBtn)
         .focus({ preventScroll: true });
     },
     close,

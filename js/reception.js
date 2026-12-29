@@ -3,6 +3,7 @@
 import { parseNumber, parseName } from './portal.js';
 import { drawObject, whenObjectsReady } from './art/objects.js';
 import { drawSprite, whenTroopsReady } from './sprites.js';
+import { zoomablePicture } from './picture-zoom.js';
 
 const W = 500, H = 230; // поле малюнка в одиницях; на canvas — удвічі більше
 
@@ -163,7 +164,56 @@ function drawReception(c) {
   drawObject(g, 'hero', 38, 110, 104);
 }
 
-// Кабінет: мапа, полиця, ящик із мінами й сам Рудий Артилерист.
+const path = (g) => ({
+  shape: (fill, d) => { g.fillStyle = fill; g.fill(new Path2D(d)); },
+  line: (color, width, d) => { g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(d)); },
+});
+
+// Рудий кіт сидить на килимі; (x, y) — середина знизу.
+function drawSittingCat({ g, oval }, x, y) {
+  const { shape, line } = path(g), fur = '#e8903a', dark = '#b8621c', edge = '#6b3510';
+  g.save(); g.translate(x, y);
+  oval(1, 0, 19, 3.6, 'rgba(30,10,5,0.35)');
+  line(edge, 8.4, 'M10 -4 C24 -2 25 -14 19 -22'); line(fur, 6.4, 'M10 -4 C24 -2 25 -14 19 -22'); line('#fff1dc', 5.4, 'M20.4 -19.4 L19 -22');
+  const body = 'M-7 -30 C-15 -18 -16 -2 -10 0 L11 0 C17 -3 15 -19 7 -30 Z';
+  shape(fur, body); line(edge, 1.2, body);
+  line(dark, 1.8, 'M13 -14 L8.6 -13 M13.4 -9 L9 -8.6 M-13 -14 L-9.6 -13');
+  shape('#fff1dc', 'M-5 -28 C-8 -18 -5 -11 0 -11 C5 -11 8 -18 5 -28 Z');
+  line(edge, 0.9, 'M0 -10 L0 -1'); oval(-4.2, -1.4, 4.6, 2.6, '#fff1dc'); oval(4.2, -1.4, 4.6, 2.6, '#fff1dc');
+  line(edge, 0.7, 'M-5.4 -0.6 L-5.4 -2 M-3 -0.6 L-3 -2 M3 -0.6 L3 -2 M5.4 -0.6 L5.4 -2');
+  const head = 'M-11.5 -37 L-11 -52 L-4.6 -47.4 Q0 -48.6 4.6 -47.4 L11 -52 L11.5 -37 C11.5 -30 6 -26.5 0 -26.5 C-6 -26.5 -11.5 -30 -11.5 -37 Z';
+  shape(fur, head); line(edge, 1.2, head);
+  shape('#f3b0a0', 'M-9.4 -48.6 L-9.2 -43.6 L-6.2 -46.2 Z M9.4 -48.6 L9.2 -43.6 L6.2 -46.2 Z');
+  line(dark, 1.5, 'M0 -47 L0 -43.4 M-3 -46.4 L-2.6 -43.8 M3 -46.4 L2.6 -43.8 M-10.6 -36 L-8 -35.8 M10.6 -36 L8 -35.8');
+  oval(-4.6, -38.4, 2.7, 3, '#d8e86a'); oval(4.6, -38.4, 2.7, 3, '#d8e86a'); oval(-4.6, -38.2, 1.1, 2.5, '#1d1712'); oval(4.6, -38.2, 1.1, 2.5, '#1d1712');
+  oval(-2.3, -31.8, 3, 2.3, '#fff1dc'); oval(2.3, -31.8, 3, 2.3, '#fff1dc');
+  shape('#c9545a', 'M-1.6 -34.4 L1.6 -34.4 L0 -32.6 Z'); line(edge, 0.8, 'M0 -32.6 L0 -31.6 M-2.4 -30.8 Q-1 -30 0 -31.6 Q1 -30 2.4 -30.8');
+  line('rgba(255,255,255,0.8)', 0.5, 'M-5 -32.4 L-14 -34 M-5 -31.4 L-13.6 -30.6 M5 -32.4 L14 -34 M5 -31.4 L13.6 -30.6');
+  g.restore();
+}
+
+// Сірий смугастий кіт спить на паперах; (x, y) — середина знизу.
+function drawSleepingCat({ g, oval }, x, y) {
+  const { shape, line } = path(g), fur = '#8d939b', dark = '#5c626b', edge = '#33373d';
+  g.save(); g.translate(x, y);
+  const body = 'M-15 0 C-20 -13 -4 -21 10 -19 C25 -17 30 -7 26 0 Z';
+  shape(fur, body); line(edge, 1.2, body);
+  line(dark, 2, 'M4 -18.4 C5 -15 5 -13 4 -11 M10.5 -18.4 C12 -15 12 -13 11 -11 M17 -16.8 C19 -14 19 -12 18 -10');
+  line(edge, 7, 'M24 -3 C14 -1.6 6 -2 -1 -2.6'); line(fur, 5, 'M24 -3 C14 -1.6 6 -2 -1 -2.6'); line(dark, 5, 'M3 -2.4 L-1 -2.6');
+  const head = 'M-25.6 -8 L-25.4 -19 L-19.6 -15.6 Q-15.6 -16.8 -11.8 -15.6 L-6 -19 L-5.8 -8 C-5.8 -2.4 -10 0 -15.7 0 C-21.4 0 -25.6 -2.4 -25.6 -8 Z';
+  shape(fur, head); line(edge, 1.2, head);
+  shape('#e2a7a7', 'M-23.8 -16.2 L-23.6 -12.6 L-21.2 -14.4 Z M-7.6 -16.2 L-7.8 -12.6 L-10.2 -14.4 Z');
+  line(dark, 1.4, 'M-15.7 -15.4 L-15.7 -12.4 M-18.4 -15 L-18 -12.8 M-13 -15 L-13.4 -12.8');
+  line(edge, 1.1, 'M-21.6 -8.2 Q-19.8 -6.4 -18 -8.2 M-13.4 -8.2 Q-11.6 -6.4 -9.8 -8.2');
+  oval(-17.4, -3.8, 2.3, 1.8, '#e9ecef'); oval(-14, -3.8, 2.3, 1.8, '#e9ecef');
+  shape('#c9747a', 'M-17 -6 L-14.4 -6 L-15.7 -4.4 Z');
+  line('rgba(255,255,255,0.75)', 0.5, 'M-19.6 -4.4 L-27.6 -5.4 M-19.6 -3.4 L-27 -2.4 M-11.8 -4.4 L-4 -5.4 M-11.8 -3.4 L-4.4 -2.4');
+  g.fillStyle = '#f6f1dc'; g.textAlign = 'center';
+  for (const [dx, dy, size] of [[-1, -22, 8], [5, -28, 10], [12, -35, 12]]) { g.font = `700 ${size}px system-ui, sans-serif`; g.fillText('z', dx, dy); }
+  g.restore();
+}
+
+// Кабінет: мапа, полиця, ящик із мінами, двоє котів і сам Рудий Артилерист.
 function drawOffice(c) {
   const t = tools(c), { g, box, oval, vert, label } = t;
   walls(t, '#a9b39a', '#8c977c');
@@ -185,12 +235,14 @@ function drawOffice(c) {
   box(41, 162, 54, 34, 'rgba(30,14,4,0.25)', 2); box(103, 162, 54, 34, 'rgba(30,14,4,0.25)', 2); oval(68, 179, 3, 3, '#e9c65d'); oval(130, 179, 3, 3, '#e9c65d');
   box(46, 141, 44, 5, '#f4eedd', 1); box(50, 138, 38, 4, '#e3dac0', 1);
   g.strokeStyle = '#d9dde2'; g.lineWidth = 3; g.beginPath(); g.arc(150, 138, 5, -1.4, 1.4); g.stroke(); box(134, 129, 16, 17, '#d9dde2', 2);
+  drawSleepingCat(t, 70, 139);
   // Ящик із мінами
   for (let i = 0; i < 4; i++) { const x = 404 + i * 19; g.fillStyle = '#4c5638'; g.beginPath(); g.moveTo(x, 142); g.quadraticCurveTo(x + 8, 152, x + 5, 166); g.lineTo(x - 5, 166); g.quadraticCurveTo(x - 8, 152, x, 142); g.fill(); box(x - 5.6, 157, 11.2, 3, '#d9a83a'); }
   box(388, 164, 92, 42, vert(164, 206, '#6f7a48', '#4f5a32'), 2); box(388, 178, 92, 3, 'rgba(20,25,5,0.4)'); label('МІНИ', 434, 192, 12, '#e8e2c0');
   // Гетьман і господар кабінету
   drawObject(g, 'hero', 176, 126, 84);
   drawSprite(g, 'artillerist', 246, 42, 168, true);
+  drawSittingCat(t, 374, 216);
 }
 
 const el = (tag, cls, text) => {
@@ -200,19 +252,15 @@ const el = (tag, cls, text) => {
   return e;
 };
 
-function room(draw, about) {
-  const c = el('canvas', 'reception-room');
-  c.width = W * 2; c.height = H * 2;
-  c.setAttribute('role', 'img');
-  c.setAttribute('aria-label', about);
-  draw(c);
+function room(draw, about, onClose) {
+  const { root, redraw } = zoomablePicture({ draw, width: W, height: H, about, onClose });
   // Атласи могли ще не завантажитись — тоді домалюємо людей пізніше.
-  whenObjectsReady(() => draw(c)); whenTroopsReady(() => draw(c));
-  return c;
+  whenObjectsReady(redraw); whenTroopsReady(redraw);
+  return root;
 }
 
-// Кімната, репліка й поле. parse(текст) → відповідь або null (порожньо — це ще не відповідь); onAnswer(відповідь).
-function riddle({ picture, speech, name, field, parse, onAnswer }) {
+// Кімната (picture — малюнок, about — що на ньому), репліка й поле. parse(текст) → відповідь або null (порожньо — це ще не відповідь); onAnswer(відповідь).
+function riddle({ picture, about, speech, name, field, parse, onAnswer }) {
   const root = el('div', 'reception');
   const form = el('form', 'reception-form');
   const label = el('label', '', name);
@@ -226,18 +274,20 @@ function riddle({ picture, speech, name, field, parse, onAnswer }) {
     if (answer === null) { input.value = ''; input.focus(); return; }
     onAnswer(answer);
   });
-  root.append(picture, el('p', '', speech), form);
+  // Роздивився картинку — і можна далі писати відповідь; на телефоні поле саме не відкриваємо, щоб не вискакувала клавіатура.
+  const back = () => { if (!window.matchMedia('(pointer: coarse)').matches) input.focus(); };
+  root.append(room(picture, about, back), el('p', '', speech), form);
   return { root, input };
 }
 
 export const buildReceptionView = (onAnswer) => riddle({
-  picture: room(drawReception, 'Приймальня: за столом сидить чергова у формі, на дошці — «Бригада № ??»'),
+  picture: drawReception, about: 'Приймальня: за столом сидить чергова у формі, на дошці — «Бригада № ??»',
   speech: 'Чергова підводить очі від паперів: «Добридень! Далі пускаю лише своїх. Який номер нашої бригади?»',
   name: 'Номер бригади', field: { inputMode: 'numeric', maxLength: 6 }, parse: parseNumber, onAnswer,
 });
 
 export const buildOfficeView = (onAnswer) => riddle({
-  picture: room(drawOffice, 'Кабінет: біля міномета стоїть рудобородий артилерист'),
+  picture: drawOffice, about: 'Кабінет: біля міномета стоїть рудобородий артилерист, рудий кіт сидить на килимі, сірий спить на столі',
   speech: '«Свої!» — і вас ведуть на прийом до самого Рудого Артилериста, капітана мінометної батареї. Той мружиться: «Бригаду знаєте. А мене як звати?»',
   name: 'Його ім\u2019я', field: { maxLength: 20, className: 'wide' }, parse: parseName, onAnswer,
 });
