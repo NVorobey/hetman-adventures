@@ -169,9 +169,9 @@ const path = (g) => ({
   line: (color, width, d) => { g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(d)); },
 });
 
-// Рудий кіт сидить на килимі; (x, y) — середина знизу.
+// Коричневий кіт сидить на килимі; (x, y) — середина знизу.
 function drawSittingCat({ g, oval }, x, y) {
-  const { shape, line } = path(g), fur = '#e8903a', dark = '#b8621c', edge = '#6b3510';
+  const { shape, line } = path(g), fur = '#8a5a3a', dark = '#57341d', edge = '#331c0e';
   g.save(); g.translate(x, y);
   oval(1, 0, 19, 3.6, 'rgba(30,10,5,0.35)');
   line(edge, 8.4, 'M10 -4 C24 -2 25 -14 19 -22'); line(fur, 6.4, 'M10 -4 C24 -2 25 -14 19 -22'); line('#fff1dc', 5.4, 'M20.4 -19.4 L19 -22');
@@ -287,7 +287,7 @@ export const buildReceptionView = (onAnswer) => riddle({
 });
 
 export const buildOfficeView = (onAnswer) => riddle({
-  picture: drawOffice, about: 'Кабінет: біля міномета стоїть рудобородий артилерист, рудий кіт сидить на килимі, сірий спить на столі',
+  picture: drawOffice, about: 'Кабінет: біля міномета стоїть рудобородий артилерист, коричневий кіт сидить на килимі, сірий спить на столі',
   speech: '«Свої!» — і вас ведуть на прийом до самого Рудого Артилериста, капітана мінометної батареї. Той мружиться: «Бригаду знаєте. А мене як звати?»',
   name: 'Його ім\u2019я', field: { maxLength: 20, className: 'wide' }, parse: parseName, onAnswer,
 });
