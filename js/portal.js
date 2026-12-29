@@ -25,9 +25,12 @@ export const isBrigade = (n) => n === OPTIONS.portalAnswer;
 
 // Ім'я без зайвих пробілів або null, якщо поле порожнє.
 export const parseName = (text) => text.trim().replace(/\s+/g, ' ') || null;
-// Великі й малі літери не розрізняємо; латинську i, схожу на українську, теж приймаємо.
-const plain = (name) => name.toLowerCase().replaceAll('i', 'і').replace(/[^а-яіїєґ]/g, '');
-export const isName = (name) => plain(name) === plain(OPTIONS.portalName);
+// Великі й малі літери, пробіли та розділові знаки не мають значення. Кирилицею — повне ім'я або коротке (латинську i,
+// схожу на українську, теж приймаємо), латинкою — транслітерація чи англійське написання.
+const letters = (name) => name.toLowerCase().replace(/[^\p{L}]/gu, '');
+const cyrillic = (name) => letters(name).replaceAll('i', 'і');
+export const isName = (name) => [OPTIONS.portalName, OPTIONS.portalNickname].some((n) => cyrillic(n) === cyrillic(name))
+  || OPTIONS.portalNameLatin.test(letters(name));
 
 // Рудий Артилерист стає до війська. Повертає його загін { troop, count, inBattle }.
 export const joinArtillerist = (state) => addTroops(state.army, ARTILLERIST.id, 1);
