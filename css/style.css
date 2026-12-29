@@ -304,12 +304,12 @@ body.overview .top-buttons { grid-template-columns: repeat(2, auto); }
 .picture-zoom canvas { display: block; width: 100%; }
 .picture-zoom-mark { position: absolute; left: 6px; bottom: 6px; width: 28px; height: 28px; padding: 5px; box-sizing: border-box; border-radius: 50%; background: rgba(27, 31, 42, 0.8); }
 .picture-zoom-mark svg { display: block; width: 100%; fill: none; stroke: #f2d98a; stroke-width: 2.4; stroke-linecap: round; }
-/* Картинка на весь екран (js/picture-zoom.js): вписана цілком; на вертикальному екрані повернута боком */
+/* Картинка на весь екран (js/picture-zoom.js): вписана цілком; на телефоні, що стоїть вертикально, повернута боком (на ПК — ніколи: монітор не повернеш) */
 .picture-view { --w: min(100vw - 16px, (100dvh - 16px) * var(--ratio)); position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
   margin: 0; padding: 0; border: 0; background: rgba(0, 0, 0, 0.88); overflow: hidden; cursor: zoom-out; }
 .picture-view::backdrop { background: none; }
 .picture-view canvas { position: absolute; left: 50%; top: 50%; width: var(--w); height: calc(var(--w) / var(--ratio)); transform: translate(-50%, -50%); border-radius: 8px; }
-@media (orientation: portrait) {
+@media (orientation: portrait) and (pointer: coarse) {
   .picture-view { --w: min(100dvh - 16px, (100vw - 16px) * var(--ratio)); }
   .picture-view canvas { transform: translate(-50%, -50%) rotate(90deg); }
 }

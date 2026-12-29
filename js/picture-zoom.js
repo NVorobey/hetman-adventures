@@ -11,7 +11,8 @@ function canvasFor(draw, width, height, about) {
   return c;
 }
 
-// На вузькому (вертикальному) екрані широка картинка лягає боком — так вона вдвічі більша; повернутий телефон показує її рівно.
+// На телефоні, що стоїть вертикально, широка картинка лягає боком — так вона вдвічі більша; повернутий телефон показує її рівно.
+// На ПК, хоч яке вузьке вікно, — завжди рівно (умова — в css/style.css).
 function showBig({ draw, width, height, about, onClose }) {
   const view = document.createElement('dialog');
   view.className = 'picture-view';
