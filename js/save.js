@@ -6,11 +6,11 @@
 import { TERRAIN, TERRAIN_BY_CHAR, LEGACY_CHARS } from './terrain.js';
 import { initCityWorkers, emptyWorkers } from './workers.js';
 import { initMarkets, emptyCargo } from './trade.js';
-import { emptySpells, initCitySpells } from './spells.js';
+import { emptySpells } from './spells.js';
 import { OPTIONS } from './config.js';
 import { dwellingMax } from './troops.js';
 
-export const SAVE_VERSION = 25; // 25: види чар у містах; 24: вороги на карті ×4; 23: вороги ×1,5 і 4–5 загонів; 16–17: слабші й численніші вороги на карті; 18: сильніші гарнізони замків; 19–21: нова місцевість континентів; 22: фінал
+export const SAVE_VERSION = 24; // 24: вороги на карті ×4; 23: вороги ×1,5 і 4–5 загонів; 16–17: слабші й численніші вороги на карті; 18: сильніші гарнізони замків; 19–21: нова місцевість континентів; 22: фінал
 const KEY_PREFIX = 'kb2r.save.';
 export const SLOTS = { auto: 'auto', manual: 'manual' };
 
@@ -28,13 +28,12 @@ function serializeMap(map) {
     tiles: map.tiles.map((id) => CHAR_BY_TERRAIN[id]).join(''),
     explored: Array.from(map.explored).join(''),
     cities: map.cities.map((c) => ({
-      ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers }, spells: [...c.spells],
+      ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers },
       market: Object.fromEntries(Object.entries(c.market).map(([k, v]) => [k, { ...v }])),
     })),
     dwellings: map.dwellings.map((d) => ({ ...d })),
     chests: map.chests.map((c) => ({ x: c.x, y: c.y })),
     nextChestAt: map.nextChestAt,
-    chestAuthority: map.chestAuthority ?? 0,
     wizards: [], // чарівники в збереження не потрапляють (від Миколи): після завантаження їх немає
     nextWizardAt: map.nextWizardAt,
     enemies: map.enemies.map((e) => ({
@@ -103,13 +102,12 @@ function deserializeMap(m) {
     index: m.index ?? 0, name: m.name, width: m.width, height: m.height, tiles,
     explored: Uint8Array.from(m.explored, (ch) => (ch === '1' ? 1 : 0)),
     cities: m.cities.map((c) => ({
-      ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers }, spells: [...c.spells],
+      ...c, coast: c.coast && { ...c.coast }, workers: { ...c.workers },
       market: Object.fromEntries(Object.entries(c.market).map(([k, v]) => [k, { ...v }])),
     })),
     dwellings: (m.dwellings ?? []).map((d) => ({ ...d })),
     chests: m.chests.map((c) => ({ x: c.x, y: c.y })),
     nextChestAt: m.nextChestAt,
-    chestAuthority: m.chestAuthority ?? 0, // старі збереження: відлік починається з нуля
     wizards: m.wizards.map((w) => ({ ...w })),
     nextWizardAt: m.nextWizardAt,
     enemies: m.enemies === null ? null : m.enemies.map((e) => ({
@@ -179,7 +177,6 @@ function migrate(data) {
   if (data.version === 21) { data.victory = null; data.version = 22; } // до фіналу; Темний континент догенерує completeWorld
   if (data.version === 22) { for (const m of data.world.continents) m.enemies = null; data.version = 23; } // вороги ×1,5, по 4–5 загонів
   if (data.version === 23) { for (const m of data.world.continents) m.enemies = null; data.version = 24; } // вороги на карті ×4 (баланс)
-  if (data.version === 24) { for (const m of data.world.continents) initCitySpells(m); data.version = 25; } // до обмеження видів чар у місті
   if (data.version !== SAVE_VERSION) throw new Error(`Непідтримувана версія збереження: ${data.version}`);
   return data;
 }

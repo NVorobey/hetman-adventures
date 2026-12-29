@@ -37,9 +37,8 @@ export function createMapFromRows(def) {
   // Туман: 1 — клітинку вже бачили, 0 — ні. Частина стану гри (зберігатиметься).
   const explored = new Uint8Array(width * height);
 
-  // chests — скрині { x, y }; nextChestAt — коли з'явиться наступна;
-  // chestAuthority — скільки авторитету вже дали скрині цього континенту (див. chests.js).
-  return { name: def.name, width, height, tiles, cities, dwellings, chests: [], nextChestAt: 0, chestAuthority: 0, enemies: [], wizards: [], nextWizardAt: null, start, explored };
+  // chests — скрині { x, y }; nextChestAt — коли з'явиться наступна (див. chests.js).
+  return { name: def.name, width, height, tiles, cities, dwellings, chests: [], nextChestAt: 0, enemies: [], wizards: [], nextWizardAt: null, start, explored };
 }
 
 export function inBounds(map, x, y) {
