@@ -216,6 +216,29 @@ export const nameOf = (b, u) => `${troopOf(u).name}${u.side === b.playerSide ? '
 export const verb = (u, many, one) => (troopOf(u).single ? one : many);
 export const hpPercent = (u) => Math.max(1, Math.round(((u.count - 1) * troopOf(u).hp + u.hpTop) / (u.startCount * troopOf(u).hp) * 100));
 
+// Втрати загону словами: для журналу.
+const lossText = (def, killed) => (troopOf(def).single ? (def.count ? `здоров\u2019я ${hpPercent(def)}%` : 'переможено!')
+  : `${killed ? `−${killed}` : 'лише поранені'}${def.count ? '' : ' (знищено)'}`);
+
+// Клітинки, які зачіпає вибух міни в (x, y), крім самої цілі. Загони на них (і свої) дістають troop.splash шкоди.
+export const inBlast = (at, c) => cheb(at, c) === 1;
+
+// Вибух міни зачіпає всі загони довкола цілі — ворожі й свої. Дописує втрати в подію влучання (для анімації) і в журнал.
+function splash(b, att, target, event) {
+  const lines = [];
+  event.splash = [];
+  for (const v of alive(b)) {
+    if (v === att || !inBlast(target, v)) continue;
+    const before = v.count, safe = isInvulnerable(v) || !!v.stone, wasWild = isWild(v);
+    const killed = safe ? 0 : hurt(v, troopOf(att).splash);
+    event.splash.push({ def: v.id, killed, before, after: v.count, hp: isInvulnerable(v) ? 100 : hpPercent(v), stone: safe });
+    lines.push(`${nameOf(b, v)} ${safe ? 'без шкоди' : lossText(v, killed)}`);
+    if (!safe) b.aloneSince[att.side] = null;
+    if (wasWild && v.count > 0 && !isWild(v)) lines.push(`${nameOf(b, v)} знову слухаються героя`);
+  }
+  if (lines.length) b.log.push(`Вибух зачепив: ${lines.join('; ')}`);
+}
+
 function strike(b, att, def, ranged) {
   if (isInvulnerable(def)) {
     b.events.push({ type: 'hit', att: att.id, def: def.id, ranged, killed: 0, before: def.count, after: def.count, hp: 100, stone: true });
@@ -234,8 +257,7 @@ function strike(b, att, def, ranged) {
   const killed = hurt(def, dmg);
   b.events.push({ type: 'hit', att: att.id, def: def.id, ranged, killed, before, after: def.count, hp: hpPercent(def) });
   b.log.push(`${nameOf(b, att)} ${ranged ? verb(att, 'стріляють у', 'стріляє у') : verb(att, 'б\u2019ють', 'б\u2019є')} ${nameOf(b, def)}: `
-    + (troopOf(def).single ? (def.count ? `здоров\u2019я ${hpPercent(def)}%` : 'переможено!')
-      : `${killed ? `−${killed}` : 'лише поранені'}${def.count ? '' : ' (знищено)'}`));
+    + lossText(def, killed));
   if (wasWild && def.count > 0 && !isWild(def)) b.log.push(`${nameOf(b, def)} знову слухаються героя`);
   return killed;
 }
@@ -319,6 +341,7 @@ export function actShoot(b, enemy) {
   if (!canShootAt(b, u, enemy)) return false;
   u.shots--;
   strike(b, u, enemy, true);
+  if (troopOf(u).splash) splash(b, u, enemy, b.events.at(-1));
   endTurn(b);
   return true;
 }
