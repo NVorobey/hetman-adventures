@@ -2,7 +2,7 @@
 // Черговий питає номер бригади, далі Рудий Артилерист питає своє ім'я; хто вгадав обидва, до того він приєднується.
 // Тут лише правила; вікна відкриває main.js, малюнки кімнат — reception.js.
 import { OPTIONS } from './config.js';
-import { isPortalTile, isPassable, castleCovering } from './map.js';
+import { isPortalTile } from './map.js';
 import { ARTILLERIST } from './troops.js';
 import { addTroops } from './army.js';
 
@@ -15,20 +15,6 @@ export function hasArtillerist({ army, world }) {
 // Він один, тож портал відкривається, лише доки його немає (якщо розпустили — можна покликати знову).
 // step — останній крок героя { dx, dy }: рахується лише крок рівно з півдня на північ.
 export const portalOpensAt = (state, x, y, step) => isPortalTile(x, y) && step?.dx === 0 && step.dy === -1 && !hasArtillerist(state);
-
-// Чи дійде герой пішки від старту до порталу з півдня. Гори й воду враховує генератор (mapgen.js),
-// але замок, поставлений у вузькому проході, може перекрити дорогу — тоді world.js генерує континент ще раз.
-export function portalReachable(map) {
-  const [px, py] = OPTIONS.portalTile, seen = new Set(), stack = [[map.start.x, map.start.y]];
-  while (stack.length) {
-    const [x, y] = stack.pop(), k = y * map.width + x;
-    if (seen.has(k) || !isPassable(map, x, y) || castleCovering(map, x, y)) continue;
-    if (x === px && y === py + 1) return isPassable(map, px, py) && !castleCovering(map, px, py);
-    seen.add(k);
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if ((dx || dy) && !(x + dx === px && y + dy === py)) stack.push([x + dx, y + dy]);
-  }
-  return false;
-}
 
 // Номер із введеного тексту («28», « 28 », «28-ма») або null, якщо номера там немає.
 export function parseNumber(text) {

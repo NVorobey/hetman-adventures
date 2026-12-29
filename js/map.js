@@ -61,7 +61,7 @@ export function castleCovering(map, x, y) {
 export const isTeleport = (map, x, y) => !!map.teleports?.some((t) => t.x === x && t.y === y);
 
 // Клітинка пасхалки з порталом (див. portal.js) — та сама на кожному континенті; нічого іншого на ній не з'являється.
-// Клітинка на південь від неї теж вільна: портал відкривається, лише коли герой заходить звідти.
+// Клітинка на південь від неї теж без об'єктів (місцевість — будь-яка): портал відкривається, лише коли герой заходить звідти.
 export const isPortalApproach = (x, y) => isPortalTile(x, y - 1);
 export const isPortalTile = (x, y) => x === OPTIONS.portalTile[0] && y === OPTIONS.portalTile[1];
 
