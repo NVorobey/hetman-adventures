@@ -191,8 +191,12 @@ html, body {
 .battle[hidden] { display: none; }
 #battle-canvas { flex: 1 1 auto; min-height: 0; width: 100%; touch-action: none; }
 .battle-info { text-align: center; font-weight: 600; color: #f2c230; min-height: 1.3em; }
+@media (pointer: coarse) { .battle-info { min-height: 2.7em; } } /* на телефоні підказка часто на два рядки — поле під нею не має стрибати */
 .battle-log { white-space: pre-line; font-size: 13px; line-height: 1.35; min-height: 3.9em; opacity: 0.85; text-align: center; }
 .battle-actions { display: flex; gap: 6px; justify-content: center; }
+.battle-mortar { align-self: center; width: min(320px, 100%); padding: 9px 12px; background: #ff8a3c; font-size: 15px; }
+.battle-mortar[hidden] { display: none; }
+.battle-mortar.on { background: transparent; color: #ffc49a; box-shadow: inset 0 0 0 2px #ff8a3c; }
 .battle-spells { position: absolute; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   width: min(420px, calc(100% - 16px)); max-height: 70%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
   padding: 10px; background: #232838; border: 2px solid #c9a84a; border-radius: 10px; z-index: 5; }
