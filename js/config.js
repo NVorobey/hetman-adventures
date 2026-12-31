@@ -107,7 +107,7 @@ export const OPTIONS = {
   attentionMagicPerTurn: 10, // …+1 дія за кожні 10 магічної сили
   // Пасхалка: портал у приймальню (portal.js) — на цій клітинці кожного континенту
   portalTile: [28, 9],
-  portalAnswer: 28,            // номер бригади, який треба вгадати
+  portalAnswer: 24,            // номер бригади, який треба вгадати
   portalName: 'Тимофій',       // як звати Рудого Артилериста — друга загадка
   portalNickname: 'Тіма',      // так теж правильно
   // Те саме латинкою: Tymofii, Tymofiy, Tymofij, Timofiy, Timofey, Tima, Tyma; англійською — Timothy
