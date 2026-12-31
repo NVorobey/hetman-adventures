@@ -1,2 +1,2 @@
 // Тимчасово, на час налагодження: коміт, з якого зібрано гру. Оновлює tools/stamp-version.sh.
-export const BUILD = 'e6b0823';
+export const BUILD = '853752f';
