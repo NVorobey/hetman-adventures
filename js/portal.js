@@ -16,7 +16,7 @@ export function hasArtillerist({ army, world }) {
 // step — останній крок героя { dx, dy }: рахується лише крок рівно з півдня на північ.
 export const portalOpensAt = (state, x, y, step) => isPortalTile(x, y) && step?.dx === 0 && step.dy === -1 && !hasArtillerist(state);
 
-// Номер із введеного тексту («28», « 28 », «28-ма») або null, якщо номера там немає.
+// Номер із введеного тексту («24», « 24 », «24-та») або null, якщо номера там немає.
 export function parseNumber(text) {
   const m = /^\s*(\d{1,6})(?!\d)/.exec(text);
   return m ? Number(m[1]) : null;
